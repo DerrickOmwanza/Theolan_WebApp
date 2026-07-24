@@ -242,7 +242,9 @@ const ProductModel = {
         useProductsSelect = true;
         break;
       default:
-        query = query.orderBy('category', 'asc').orderBy('name', 'asc');
+        // Default sort: chronological by creation date (oldest first)
+        // This ensures newly created products appear at the end of the list
+        query = query.orderBy('created_at', 'asc');
     }
 
     const [data, countResult] = await Promise.all([
