@@ -13,9 +13,10 @@ if (databaseUrl) {
   connectionConfig = {
     host: url.hostname,
     port: url.port,
-    user: url.username,
-    password: url.password,
-    database: url.pathname.slice(1) // Remove leading slash
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    database: url.pathname.slice(1), // Remove leading slash
+    ssl: { rejectUnauthorized: false } // Required for Neon/Postgres hosts
   };
 } else {
   connectionConfig = {
