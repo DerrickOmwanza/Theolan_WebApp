@@ -73,6 +73,49 @@ const AdminInviteModel = {
   },
 
   /**
+   * List recent invites, newest first.
+   * The raw token is deliberately NOT selected — a listing endpoint must not
+   * hand out live invite tokens, since the token IS the credential.
+   */
+  listRecent: (limit = 25) => {
+    return db('admin_invites as ai')
+      .leftJoin('users as u', 'ai.invited_by', 'u.id')
+      .select(
+        'ai.id',
+        'ai.invited_name',
+        'ai.invited_phone',
+        'ai.invited_email',
+        'ai.status',
+        'ai.expires_at',
+        'ai.activated_at',
+        'ai.created_at',
+        'u.name as invited_by_name'
+      )
+      .orderBy('ai.created_at', 'desc')
+      .limit(limit);
+  },
+
+  /**
+   * Find an invite by its id.
+   */
+  findById: (id) => {
+    return db('admin_invites').where({ id }).first();
+  },
+
+  /**
+   * Revoke a pending invite by id — marks it expired so the link stops working.
+   * The row is kept for the audit trail rather than deleted.
+   * Returns the updated record, or undefined if it was not pending.
+   */
+  revokeById: async (id) => {
+    const [invite] = await db('admin_invites')
+      .where({ id, status: 'pending' })
+      .update({ status: 'expired' })
+      .returning(['id', 'invited_name', 'invited_email', 'status']);
+    return invite;
+  },
+
+  /**
    * Delete an invite (for cleanup).
    */
   delete: async (token) => {

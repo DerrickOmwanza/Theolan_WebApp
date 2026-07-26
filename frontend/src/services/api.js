@@ -297,6 +297,12 @@ export const adminApi = {
   // Public: set password and create the admin account
   activateInvite: (token, data) =>
     api.post(`/admin/invite/${token}/activate`, data),
+  // Admin-only: management
+  listAdmins: () => api.get("/admin/admins"),
+  setAdminStatus: (id, isActive) =>
+    api.patch(`/admin/admins/${id}/status`, { is_active: isActive }),
+  listInvites: () => api.get("/admin/invites"),
+  revokeInvite: (id) => api.delete(`/admin/invites/${id}`),
 };
 
 // ============================================================

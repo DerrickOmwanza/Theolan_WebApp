@@ -39,8 +39,8 @@ const adminSidebarLinks = [
     icon: "M3 7h18M3 11h18M3 15h18M3 19h18M9 7v10M15 7v10",
   },
   {
-    to: "/admin/invite",
-    label: "Invite Admin",
+    to: "/admin/admins",
+    label: "Administrators",
     icon: "M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z",
   },
 ];

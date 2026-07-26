@@ -44,7 +44,7 @@ import AnalyticsPage from "./pages/admin/AnalyticsPage.jsx";
 import SettingsPage from "./pages/admin/SettingsPage.jsx";
 import AdminGalleryPage from "./pages/admin/AdminGalleryPage.jsx";
 import AdminProductsPage from "./pages/admin/AdminProductsPage.jsx";
-import AdminInvitePage from "./pages/admin/AdminInvitePage.jsx";
+import AdminAccountsPage from "./pages/admin/AdminAccountsPage.jsx";
 
 // Error Pages
 import NotFoundPage from "./pages/NotFoundPage.jsx";
@@ -134,7 +134,12 @@ export default function App() {
         <Route path="/admin/settings" element={<SettingsPage />} />
         <Route path="/admin/gallery" element={<AdminGalleryPage />} />
         <Route path="/admin/products" element={<AdminProductsPage />} />
-        <Route path="/admin/invite" element={<AdminInvitePage />} />
+        <Route path="/admin/admins" element={<AdminAccountsPage />} />
+        {/* Old path kept so any existing bookmark still lands somewhere real */}
+        <Route
+          path="/admin/invite"
+          element={<Navigate to="/admin/admins" replace />}
+        />
       </Route>
 
       {/* ============================== */}

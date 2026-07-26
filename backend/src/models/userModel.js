@@ -36,6 +36,37 @@ const UserModel = {
     return user;
   },
 
+  /**
+   * List all admin accounts (excludes soft-deleted).
+   * Password hashes are never selected.
+   */
+  listAdmins: () => {
+    return db('users')
+      .select(
+        'id',
+        'name',
+        'phone',
+        'email',
+        'is_active',
+        'phone_verified',
+        'last_login_at',
+        'created_at'
+      )
+      .where({ role: 'admin', deleted_at: null })
+      .orderBy('created_at', 'asc');
+  },
+
+  /**
+   * Count active, non-deleted admins.
+   * Used to prevent deactivating the last remaining admin.
+   */
+  countActiveAdmins: async () => {
+    const [row] = await db('users')
+      .where({ role: 'admin', is_active: true, deleted_at: null })
+      .count({ count: '*' });
+    return parseInt(row.count, 10);
+  },
+
   // ============================================================
   // OTP Queries
   // ============================================================

@@ -42,4 +42,50 @@ router.get('/invite/:token', AdminController.validateInvite);
  */
 router.post('/invite/:token/activate', AdminController.activateAdmin);
 
+/**
+ * @route   GET /api/v1/admin/invites
+ * @desc    List recent invites (tokens are never returned)
+ * @access  Protected - require('admin')
+ *
+ * NOTE: registered as '/invites' (plural) so it cannot collide with the
+ * public '/invite/:token' route above.
+ */
+router.get('/invites', protect, authorize('admin'), AdminController.listInvites);
+
+/**
+ * @route   DELETE /api/v1/admin/invites/:id
+ * @desc    Revoke a pending invite — its link stops working immediately
+ * @access  Protected - require('admin')
+ */
+router.delete(
+  '/invites/:id',
+  protect,
+  authorize('admin'),
+  AdminController.revokeInvite
+);
+
+/**
+ * @route   GET /api/v1/admin/admins
+ * @desc    List all admin accounts
+ * @access  Protected - require('admin')
+ */
+router.get('/admins', protect, authorize('admin'), AdminController.listAdmins);
+
+/**
+ * @route   PATCH /api/v1/admin/admins/:id/status
+ * @desc    Activate or deactivate an admin account
+ * @access  Protected - require('admin')
+ *
+ * Body: { "is_active": false }
+ *
+ * Refuses to change your own status, and refuses to deactivate the last
+ * active admin.
+ */
+router.patch(
+  '/admins/:id/status',
+  protect,
+  authorize('admin'),
+  AdminController.updateAdminStatus
+);
+
 export default router;
