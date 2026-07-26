@@ -286,6 +286,20 @@ export const analyticsApi = {
 };
 
 // ============================================================
+// API Methods — Admin Invites
+// ============================================================
+
+export const adminApi = {
+  // Admin-only: create an invite, returns { invite_link, expires_at, ... }
+  createInvite: (data) => api.post("/admin/invite", data),
+  // Public: validate an invite token before showing the activation form
+  validateInvite: (token) => api.get(`/admin/invite/${token}`),
+  // Public: set password and create the admin account
+  activateInvite: (token, data) =>
+    api.post(`/admin/invite/${token}/activate`, data),
+};
+
+// ============================================================
 // API Methods — Settings (Admin)
 // ============================================================
 

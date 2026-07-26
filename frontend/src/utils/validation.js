@@ -156,6 +156,48 @@ export const resetPasswordSchema = z
     path: ["confirm_password"],
   });
 
+// ============================================================
+// Admin Invite Schemas
+// ============================================================
+
+// Mirrors backend inviteAdminSchema in adminController.js —
+// name, phone and email are ALL required for an invite.
+export const inviteAdminSchema = z.object({
+  invited_name: z
+    .string()
+    .trim()
+    .min(2, "Name must be at least 2 characters")
+    .max(255),
+  invited_phone: z
+    .string()
+    .transform(normalizePhone)
+    .pipe(
+      z
+        .string()
+        .regex(
+          phoneRegex,
+          "Must be a valid East African number (e.g. +254XXXXXXXXX)",
+        ),
+    ),
+  invited_email: z.string().trim().email("Invalid email address"),
+});
+
+// Mirrors backend activateAdminSchema (password rules identical).
+export const activateAdminSchema = z
+  .object({
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters")
+      .regex(/[A-Z]/, "Must contain at least one uppercase letter")
+      .regex(/[a-z]/, "Must contain at least one lowercase letter")
+      .regex(/[0-9]/, "Must contain at least one digit"),
+    confirm_password: z.string(),
+  })
+  .refine((data) => data.password === data.confirm_password, {
+    message: "Passwords do not match",
+    path: ["confirm_password"],
+  });
+
 export const profileSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),

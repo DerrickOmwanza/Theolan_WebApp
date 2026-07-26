@@ -14,6 +14,7 @@ import SignupPage from "./pages/auth/SignupPage.jsx";
 import OtpPage from "./pages/auth/OtpPage.jsx";
 import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage.jsx";
 import ResetPasswordPage from "./pages/auth/ResetPasswordPage.jsx";
+import AdminActivatePage from "./pages/auth/AdminActivatePage.jsx";
 
 // Account Pages
 import ProfilePage from "./pages/account/ProfilePage.jsx";
@@ -43,6 +44,7 @@ import AnalyticsPage from "./pages/admin/AnalyticsPage.jsx";
 import SettingsPage from "./pages/admin/SettingsPage.jsx";
 import AdminGalleryPage from "./pages/admin/AdminGalleryPage.jsx";
 import AdminProductsPage from "./pages/admin/AdminProductsPage.jsx";
+import AdminInvitePage from "./pages/admin/AdminInvitePage.jsx";
 
 // Error Pages
 import NotFoundPage from "./pages/NotFoundPage.jsx";
@@ -85,6 +87,13 @@ export default function App() {
         <Route path="/auth/verify-otp" element={<OtpPage />} />
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/auth/reset-password" element={<ResetPasswordPage />} />
+        {/* Public — invited admins set their password here.
+            Path must match the link the backend builds:
+            `${FRONTEND_URL}/admin/activate/<token>` */}
+        <Route
+          path="/admin/activate/:token"
+          element={<AdminActivatePage />}
+        />
       </Route>
 
       {/* ============================== */}
@@ -125,6 +134,7 @@ export default function App() {
         <Route path="/admin/settings" element={<SettingsPage />} />
         <Route path="/admin/gallery" element={<AdminGalleryPage />} />
         <Route path="/admin/products" element={<AdminProductsPage />} />
+        <Route path="/admin/invite" element={<AdminInvitePage />} />
       </Route>
 
       {/* ============================== */}
