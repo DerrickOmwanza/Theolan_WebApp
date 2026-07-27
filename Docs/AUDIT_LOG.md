@@ -1,0 +1,419 @@
+# OlanAlumint.web — Audit Log: Deferred Items & Decisions
+
+---
+
+## 🚀 HANDOFF SUMMARY — READ THIS FIRST IN A NEW CHAT
+
+**Paste this whole file into a new chat, along with this instruction: "This is the full history/log of work done on my project so far — read it, understand the context, methodology, and current state, then continue from where we left off."**
+
+### Project
+
+The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/quoting/e-commerce web app. Node/Express backend, React/Vite frontend, PostgreSQL database, deployed on Render (backend) + Vercel (frontend). Historically worked with a Zed coding agent that had NO network/database access — all live testing and DB queries are done manually by the user via TablePlus and PowerShell curl commands, then reported back into chat. As of the current session the assistant has direct repo file access (read/write) plus a Linux sandbox, but **still no database or live-deploy access** — that part of the methodology is unchanged.
+
+### Current infrastructure
+
+- **Database: Neon** (migrated from Render's free Postgres, which expired and was suspended). Render backend env vars (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DATABASE_URL) all point to Neon.
+- **Backend:** `https://olan-backend-alsj.onrender.com` (Render, on Neon DB)
+- **Frontend:** `https://theolan-web-app-qour.vercel.app` — confirmed live and serving the app.
+- **`FRONTEND_URL` on Render: FIXED** — now set to the Vercel URL. Previously pointed at `olanallumint.co.ke`, which does not resolve and returns an empty document. Invite links are generated from this variable, so it must stay correct.
+- **`olanallumint.co.ke` custom domain still does NOT serve the site.** Open issue, unresolved.
+
+### Working methodology — CONTINUE USING THIS
+
+1. **Investigate before building.** For anything non-trivial, investigate and report findings, review with the user, THEN build. Never jump straight to "fixed."
+2. **Never trust "done" claims — demand real verification.** Real `node --check` / lint / build output pasted literally, not summarized. Real file contents when there's any doubt, not just diffs.
+3. **No database or network access from the assistant's sandbox.** All SQL runs in TablePlus, all HTTP checks in PowerShell, done by the user and reported back.
+4. **User's PowerShell needs special syntax** — `curl` is aliased to `Invoke-WebRequest` and needs `-UseBasicParsing`; env vars set via `$env:VARNAME="value"` on their own line, not inline `VAR=value command` (bash syntax, doesn't work).
+5. **Multi-statement SQL blocks in TablePlus have been unreliable** — DROP+ADD CONSTRAINT combos and multi-line INSERTs have silently partially executed. For structural changes, run statements ONE AT A TIME and confirm each.
+6. **Product/category names use an em-dash (—), not a hyphen (-).** `WHERE name = '...'` with a plain hyphen silently matches zero rows. Use `LIKE 'Name%Rest'`.
+7. **Large in-place file edits on big files have repeatedly failed** (AdminGalleryPage.jsx, admin invite files) — symptoms: "corrupted/truncated" claims, inconsistent line counts, 0-byte writes, phantom commit hashes. When this happens: stop, demand raw `git status`/`git diff --stat`/`git log`, and use smaller increments.
+8. **product_rates gotcha:** `products` has `base_price_per_sqm_kes`, but the Quote calculator reads pricing from the SEPARATE `product_rates` table. Any new product needs BOTH rows or it shows "pricing not yet available."
+9. **Validation exists at TWO OR THREE levels.** A zod schema on the frontend, a Joi schema in the backend, AND a Postgres CHECK constraint. Fixing one without the others has caused repeated "fixed the validation but the DB still rejects it" surprises — categories, finishes, service_types, and phone format have all hit this.
+10. **Prefer a migration over manual SQL for schema changes.** `start.sh` runs `migrate:latest` on deploy, so a migration applies itself and keeps code and DB in sync. Manual TablePlus changes create drift — a fresh environment would come up with the OLD schema. Several past constraint changes (categories, finishes, service_types) were applied manually and are NOT in migrations; this drift still exists.
+11. **Before any `ADD CONSTRAINT` migration, pre-flight it in TablePlus.** `ADD CONSTRAINT` validates existing rows and a failure crash-loops Render (see #15). Run `SELECT ... WHERE col !~ 'pattern'` and confirm zero rows first.
+12. **Never leave placeholders in SQL handed to the user.** A sanity-check query containing `'<same regex>'` was pasted literally and silently tested nothing, returning "Query 1 OK" with no result grid. Write queries out in full, or use a CTE so a value appears only once.
+13. **The working tree has CRLF line endings against an LF index.** `git status` shows ~147 files modified with ~20k churned lines that nobody edited. Use `git diff --ignore-cr-at-eol` to see reality. Before staging a CRLF file, strip its carriage returns (`sed -i 's/\r$//'` or the PowerShell equivalent), otherwise the commit carries hundreds of junk lines. Stage by explicit path — never `git add .`.
+
+### What's fully done and verified
+
+- Full 8-phase functional audit of the entire app (auth, bookings, orders, payments, admin, etc.).
+- ~30 real bugs found and fixed, each independently verified in the live browser/DB.
+- Full admin Product CRUD (create/edit/delete with image upload).
+- Products page, Gallery page, Home page hero/carousel, About page content — fixed/verified against real client-provided source material.
+- Custom dropdown component (mobile-friendly) built and reused.
+- Admin dashboard layout (sticky sidebar/header) fixed.
+- Admin Products pagination working.
+- Full database migration from Render to Neon, including reconstructing 24 products, rates, and settings.
+- **Admin invite system — backend AND frontend, fully built and verified end to end.**
+- **Admin management UI — list, deactivate/reactivate, revoke invites — fully built and verified.**
+- **Phone format constraint relaxed to all East African codes via migration 13.**
+
+### NEXT UP — pick up here
+
+**Self-service credential editing with forced re-sync** (the remaining half of item #30):
+
+- Extend self-service editing (currently name/email on the Profile page) to also cover **phone**, for BOTH admin and customer users.
+- **Any credential change must force logout / revoke all sessions**, not just password. Phone and email changes currently do NOT trigger a forced re-login. The correct pattern already exists — see fixes #11 and #14 — and just needs extending.
+
+---
+
+## 🔴 Open — needs action
+
+### 1. Email fallback for password reset
+
+- **Flagged:** Phase 1.4 (Forgot/Reset Password)
+- **Current state:** Reset is SMS-only via Africa's Talking OTP. No email component in the flow.
+- **Decision:** User wants email fallback added. SendGrid is already configured elsewhere (emailService.js exists) so this extends existing infra.
+- **Status:** Queued — see spec at the bottom of this file.
+
+### 2. Refresh tokens table has no cleanup mechanism
+
+- **Flagged:** Phase 1.3 (Login) — confirmed manually, count went 56→57 on a single login
+- **Issue:** Every login inserts a row into `refresh_tokens`. No expired-token cleanup or pruning job.
+- **Impact:** Unbounded growth. Not a correctness bug today.
+- **Note:** Admin deactivation now calls `revokeAllUserTokens` (see #31), which marks tokens revoked but does not delete rows — so this is unchanged.
+- **Decision needed:** (a) revoke old tokens on new login, (b) scheduled cleanup job, or (c) leave for now.
+- **Status:** Revisit before production.
+
+### 3. Env var verification (Vercel `VITE_API_BASE_URL`, Render `CORS_ORIGIN`)
+
+- **Flagged:** Phase 0
+- **Status:** Still not manually confirmed against dashboard values. `FRONTEND_URL` has since been confirmed and fixed (see #32), but these two haven't been checked.
+
+### 4. Home page and Products page were fully hardcoded, not pulled from the API ✅ FIXED
+
+- **Flagged:** Phase 2 (Public pages)
+- **Investigation:** Home page was static marketing content (left as-is by decision). Products page used a stale hardcoded array — real bug, fixed.
+- **Fix scope, in order:**
+  1. Wired ProductsPage.jsx to real `GET /api/v1/products` with server-side filtering/sorting.
+  2. **Pagination regression:** frontend read `data?.data?.total` but backend nests under `data?.data?.pagination?.total` — caused "Page 1 of 1" / "No products". Fixed.
+  3. **Missing placeholder file:** `/placeholder.webp` referenced but didn't exist — created `/placeholder.svg` and updated the fallback.
+  4. **Data gap:** all 18 products had `image_url = NULL` — real photos existed but were never linked. Mapped 11 confirmed matches; 4 Window products left NULL, correctly falling back to the placeholder.
+  5. **New products added:** 6 real services added as `published = false` with price 0.01 (DB requires > 0) pending real pricing.
+  6. **Schema blocker:** the 6 new products needed 5 category values not allowed by `products_category_check` and `gallery_photos_category_check`. Both constraints extended manually in TablePlus, statement by statement, after a combined attempt silently no-op'd the DROP. **These changes are NOT in a migration — see methodology note 10.**
+  7. **Duplicate-insert incident:** the INSERT executed 7 times (60 rows instead of 24). Cleaned via a scoped DELETE keeping the earliest row per name.
+- **Image mapping bug found post-deploy:** UPDATEs used plain hyphens in `WHERE name = '...'` but names use an em-dash — 8 of 13 silently matched zero rows. Fixed with `LIKE` wildcards, one statement at a time.
+- **Verified:** 24 products, 18 published, 14 non-window published with correct images, 4 windows on placeholder.
+- **Status:** ✅ Fully closed.
+
+### 5. Contact form doesn't actually submit anywhere ✅ FIXED
+
+- **Fix:** Built `contact_messages` table (new migration), model/service/controller/route for `POST /api/v1/contact` (public), non-blocking email notification, and wired `ContactPage.jsx` with proper loading/error states.
+- **Incident:** the new migration had a `table.raw()` vs `knex.raw()` bug that broke production deploys (see #15).
+- **Verified:** Real submission stores correctly; invalid email and short message rejected client-side. Email notification didn't arrive (SendGrid still placeholder) but the message is stored regardless — silent data loss is solved.
+- **Status:** ✅ Closed. Optional follow-up: real SendGrid credentials.
+
+### 6. Quote "Estimated" middle value showed KES 0 ✅ FIXED
+
+- **Fix:** Added `estimate_kes: subtotal_kes` to the backend response in `productService.js` — the value was calculated but never returned.
+- **Verified:** Estimated now sits correctly between Min and Max, matching the live-preview Total.
+- **Status:** ✅ Closed.
+
+### 7. 5 finish options rejected by backend ✅ FIXED
+
+- **Correction from original diagnosis:** the backend does NOT silently fall back to a 1.0 multiplier — it correctly rejects with a validation error. So never a mispricing risk, but 5 of 10 finishes were unusable.
+- **Fix:** Added white 1.02, brushed 1.05, clear 1.00, wood_effect 1.10, natural 1.00 to both `FINISH_MULTIPLIERS` and the Joi enum.
+- **Verified:** White finish quote succeeded, priced 2% above Mill (46,267 vs 45,360).
+- **Status:** ✅ Closed.
+
+### 8. Live preview used hardcoded multipliers instead of DB values ✅ FIXED
+
+- **Root cause:** `productApi.list()` never returned `double_glazing_multiplier` — it lived only in `product_rates`.
+- **Fix:** `getProducts()` now includes it; frontend live preview uses the real value, with `LOCAL_PRODUCTS` fallback only for products not in the DB.
+- **Verified:** Direct API check confirmed the real value present; live preview total matches submitted quote with glazing on and off; Products page unaffected.
+- **Status:** ✅ Closed.
+
+### 9. Race condition (TOCTOU) in booking conflict check ✅ FIXED
+
+- **Fix:** Partial unique index on the live DB: `CREATE UNIQUE INDEX idx_bookings_unique_scheduled_active ON bookings(scheduled_at) WHERE status != 'cancelled'`.
+- **Verified with a real conflict test:** inserting a duplicate `scheduled_at` directly via SQL was rejected: `duplicate key value violates unique constraint`. Proves the fix at the DB level, independent of app code.
+- **Note:** the app-level `findConflict()` still runs first for friendly errors. In the rare race, the user would see a raw DB error. Not fixed — acceptable, but worth wrapping in try/catch eventually.
+- **Status:** ✅ Core fix closed.
+
+### 10. Profile update form had no real API call — fake success toast ✅ FIXED
+
+- **Fix:** Wired `ProfilePage.jsx` to a new `updateProfile()` in `AuthContext`, updating both localStorage and React state.
+- **Bug found during verification:** backend `updateProfileSchema` marked `email` and `notification_preference` as `.required()`, breaking real submissions. Relaxed to `.optional()` / `.allow(null, '')`.
+- **Verified:** name change persisted across refresh, app-wide, no re-login needed.
+- **Status:** ✅ Closed.
+
+### 11. Password change form had no real API call — fake success toast ✅ FIXED
+
+- **Fix:** Wired `SecurityPage.jsx` to `POST /profile/change-password`. Success toast only fires on real API success.
+- **Verified:** works end to end; session force-logged-out after; new password works, old rejected.
+- **Status:** ✅ Closed.
+
+### Pattern identified: "fake success, no real API call"
+
+Three confirmed instances: Contact form (#5), Profile update (#10), Password change (#11). Items #10 and #11 carried `// TODO: ... (Week 5+)` comments — deliberate placeholders never revisited. Phase 8 found no further instances, so the pattern appears contained.
+
+### 12. Gallery photo delete didn't delete the Cloudinary file ✅ FIXED
+
+- **Fix:** `deleteImage()` (already existed, never called) now runs from `deleteGalleryPhoto()`. Record fetched before DB deletion to extract public_id; Cloudinary deletion is non-blocking. Correctly distinguishes Cloudinary URLs from local paths.
+- **Verified:** uploaded, deleted, confirmed gone from admin, public gallery, AND the Cloudinary account itself.
+- **Status:** ✅ Closed.
+
+### 13. Settings table was write-only ✅ FIXED
+
+- **Investigation:** `mpesa_shortcode` and `mpesa_callback_url` were cheap wins; the 3 email template settings were unwired, and one corresponded to a feature that doesn't exist at all.
+- **Decision:** wire the 2 M-Pesa settings, remove the 3 email template fields entirely rather than leave them silently doing nothing.
+- **Fix part 1:** `mpesaService.js` reads both settings from the DB first, falling back to env vars. An initial implementation cached them permanently — caught in review as a real design flaw (admin changes wouldn't take effect until a restart) and corrected to read fresh each call. OAuth token caching left untouched.
+- **Fix part 2:** removed the 3 template keys from `SETTABLE_KEYS` and the UI. Existing rows left in place, harmless.
+- **Verified:** changed the shortcode via the UI, confirmed it persisted immediately with no restart, then reverted.
+- **Status:** ✅ Closed.
+
+### 14. Password change didn't invalidate the active session ✅ FIXED
+
+- **Fix:** `SecurityPage.jsx` calls `logout()` from `AuthContext` before redirecting.
+- **Verified:** localStorage fully cleared; a new tab hitting `/orders` bounces to login.
+- **Status:** ✅ Closed.
+
+### 15. Contact form migration caused a production deploy failure ✅ RESOLVED
+
+- **Issue:** migration used `table.raw('gen_random_uuid()')` — `.raw()` exists on the `knex` object, not the `table` builder. Every Render deploy failed and crash-looped, since `start.sh` runs `migrate:latest` before starting the server.
+- **Impact:** backend down until fixed — blocked the whole app.
+- **Fix:** use `knex.raw()` throughout; index creation moved outside the table builder callback.
+- **Lesson:** always cross-check new migration syntax against an existing, already-successfully-run migration. This class of error crash-loops production.
+- **Status:** ✅ Resolved — 11/11 migrations, `/health` database healthy.
+
+### 16. No admin interface to create or edit products ✅ BUILT & VERIFIED
+
+- **Scope:** full CRUD at `/admin/products`, image upload via local file or Cloudinary URL paste.
+- **3 real bugs caught before shipping:**
+  1. **Wrong category/finish lists** — stale lists (5 categories instead of 10, plus `aluminium_fabrications` wrongly pulled from the booking service_type list). Caught by cross-checking against verified live constraint values.
+  2. **Missing product_rates row on create** — without it, any product created via the admin panel would have been unquotable. Now auto-creates and keeps in sync on price edit.
+  3. **Old Cloudinary image not cleaned up on edit** — same bug class as #12, fixed with the same non-blocking pattern.
+- **Survived a mid-build tool glitch** (0-byte writes) — recovered via placeholder + incremental str_replace with explicit size verification.
+- **Verified end to end:** create → rates row auto-created → appears publicly → quotable → price edit reflected in calculator → delete removes both DB row and Cloudinary file.
+- **Status:** ✅ Closed.
+
+### 17. Gallery upload via local file failed, only URL paste worked ✅ FIXED
+
+- **Root cause:** the shared axios instance hardcodes `Content-Type: application/json`, preventing axios from setting the multipart boundary for FormData, so multer never parsed the file.
+- **Fix:** scoped to `uploadGallery()` only — `Content-Type: undefined` for FormData payloads. Shared instance defaults deliberately untouched.
+- **Verified:** local upload works, appears in admin/public/Cloudinary; delete works for both upload methods; login (JSON) still fine.
+- **Status:** ✅ Closed.
+
+### 18. Booking form offered a service type the backend rejects ✅ FIXED
+
+- **Root cause:** frontend offered 12 service types, backend accepted 6 — in both the Joi enum AND a `bookings_service_type_check` DB constraint.
+- **Bonus finding:** a stale unused schema file (`scripts/002_create_products_and_bookings_tables.js`) contains a third, different version of the same enum.
+- **Fix:** updated the Joi enum and the DB constraint (drop + recreate, one statement at a time) to allow all 12. **Manual, not in a migration — drift.**
+- **Verified:** all 12 service types work end to end.
+- **Status:** ✅ Closed.
+
+### 19. Hero image and logo were both 404 on the live site ✅ FIXED
+
+- **Root cause:** files had been deleted in a past commit, and the root `.gitignore` pattern `images/` matched `frontend/public/images/` too, silently preventing them from ever being re-committed.
+- **Fix:** moved the files into `frontend/public/images/`; corrected `.gitignore` to `/images/` so it only ignores the repo-root folder.
+- **Status:** ✅ Closed, verified live.
+
+### 19a. Home page "Our Products" carousel had 11 broken images ✅ FIXED
+
+- Same class as #19 — all 11 cards referenced `/images/*.webp` files that never existed. 9 mapped to genuine photos; Windows and Aluminium Fabrications temporarily reuse a related image by user choice.
+- **Status:** ✅ Closed.
+
+### 20. Products page "Read More" detail feature ✅ FIXED
+
+- **Two rounds of trial and error:** a character-length threshold (>120, then >90) proved unreliable because CSS line-wrapping doesn't correlate with character count. Removed the threshold entirely — "Read More" shows whenever a description exists. Also chased a red herring: the visible "..." is CSS `line-clamp-2`, not stored ellipses.
+- **Modal built inline** (no reusable modal existed): image, name, badges, full description, price, working "Get Quote".
+- **Content:** all 24 descriptions updated — 18 from the user's prepared text, 6 drafted to match. Apostrophes verified escaped correctly.
+- **Status:** ✅ Closed.
+
+### 21. Product photos didn't match their assigned finish ✅ FIXED
+
+- 18 new finish-specific images generated across two batches, matched to each product's actual `finish` value.
+- **Bonus catch:** Aluminium Railing — Horizontal Bars described "matte black finish" while its `finish` field was `champagne`. Description corrected.
+- **Verified:** all 16 updated products confirmed image/finish consistent.
+- **Status:** ✅ Closed.
+
+### 22. Products page filter bar broken on mobile ✅ FIXED
+
+- **Fix 1 — layout:** `flex-col` on mobile / `flex-row` on desktop, full-width dropdowns.
+- **Fix 2 — dropdown styling:** native `<select>` renders as the phone OS picker, breaking the dark theme. Built `CustomSelect.jsx` to replace native selects everywhere. Diagnosed only after requesting screenshots of the dropdown actually *open*.
+- **Two rounds of real issues:** (1) a "file corrupted" scare that turned out to be a flaky read-tool glitch, resolved by demanding real line counts and lint/build output; (2) post-deploy regressions — old native selects flashing on load from leftover duplicate filter bars in the loading/error states, and redundant labels undoing the compactness fix. Both removed rather than patched around.
+- **Verified:** fresh load, no flash; compact on mobile; filtering works; desktop unaffected.
+- **Status:** ✅ Closed.
+
+### 23. About page content drifted from what the client submitted ✅ FIXED
+
+- **Investigation:** user provided the client's actual intake form, enabling full comparison.
+- **Findings:** "15+" years contradicted the 2018 founding date (should be 8). "500+" projects / "98%" satisfaction / "24/7" support have no source in the client's form — left as marketing copy by decision. Mission and Vision had been shortened, losing integrity, continuous improvement, community contribution, and "transforming spaces." Company Overview omitted shower cubicles, frameless doors, gypsum work.
+- **Fix:** Years stat 15+ → 8+, plus Company Overview, Mission, Vision restored to match the client's real text.
+- **Two items deliberately NOT actioned:** brand colours (client asked for cream/brown/black; live site uses charcoal/gold/cobalt/silver — user chose to leave it), and the missing Shower Cubicles product/category.
+- **Status:** ✅ Closed for text content.
+
+### 24. Quote page dropdown showed ~36 phantom/duplicate entries ✅ FIXED
+
+- **Root cause:** QuotePage unconditionally merged API products with the `LOCAL_PRODUCTS` fallback on every load. The dedup compared real UUIDs against fake slug IDs, which can never match, so every fallback entry was appended.
+- **Symptom:** selecting a phantom entry priced fine client-side, then failed with `product_id must be a valid UUID`.
+- **Fix:** removed the merge entirely. Fallback is now gated on the query's `isError` state with an "(offline)" label. A follow-up bug (rendering fallback entries twice) was caught in review.
+- **Verified:** exactly 18 real products, zero duplicates, real quote submits cleanly.
+- **Status:** ✅ Closed.
+
+### 25. Admin sidebar and header not sticky ✅ FIXED
+
+- **Root cause, three layers:** (1) sidebar was a plain flex item with no fixed height; (2) `flex-1` defaults to `min-height: auto`, so `<main>` refused to shrink below content height and silently defeated `overflow` — needed `min-h-0`; (3) the root container used `min-h-screen`, letting the whole page scroll at body level and bypassing the internal overflow — changed to `h-screen overflow-hidden`.
+- **Verified:** sidebar and header stay fixed on long pages; short pages fine; no regressions.
+- **Status:** ✅ Closed.
+
+### 26. Admin Products/Gallery pagination ✅ FIXED (Products) / ⏳ Gallery pending
+
+- **AdminGalleryPage attempt aborted** after repeated file corruption (line counts bouncing 502/686/719/720/732/755/577, a phantom commit hash). Recovered by demanding a raw git baseline — confirmed the file was untouched at HEAD, no damage.
+- **AdminProductsPage — 3 real bugs caught:**
+  1. **Column collision landmine:** price-sort branches used `leftJoin` with `product_rates` then `select('*')` — both tables share `id`/`created_at`/`updated_at`, so a price-sorted view would have returned the wrong `id` for every product, corrupting Edit/Delete. Fixed with explicit aliasing before it could ever fire.
+  2. **Pagination params silently discarded:** `productApi.getAllProducts` was still a no-argument function, so every page showed page-1 results.
+  3. **Wrong default sort:** new products appeared alphabetically mid-list. Changed to `created_at ASC`.
+- **Status:** ✅ Products closed. ⏳ **Gallery pagination still outstanding.**
+
+### 27. 6 products were unpublished with 0.01 placeholder pricing ✅ FIXED
+
+- **Decision:** publish now with reasonable placeholder prices drawn from comparable products, so the incoming admin can correct them via the working Admin Products UI rather than needing developer intervention.
+- **Fix:** updated both `products.base_price_per_sqm_kes` and `product_rates.base_rate_per_sqm_kes`, plus `published = true`.
+- **Verified:** public page shows 24/24; live quote works on a newly-published product.
+- **Status:** ✅ Closed. Real pricing to be set post-handover.
+
+### 28. Render free PostgreSQL expired mid-session — migrated to Neon ✅ RESOLVED
+
+- **Trigger:** Render's free tier has a hard 30-day expiration. Database `suspended`, storage `unavailable`; both free recovery paths failed. User declined the ~$6-7/mo upgrade and chose to reconstruct from session history, since product images live in git, not the DB.
+- **Migration:** new Neon project (v16, Singapore to match Render's region). All 11 migrations run fresh, which required fixing two real bugs: (a) `knexfile.js`'s `development` config didn't preserve SSL when parsing `DATABASE_URL`, so Neon rejected the connection — fixed with `ssl: { rejectUnauthorized: false }`; (b) an edit introduced a genuine syntax error (`connectionConfig: {` instead of `=`), caught by demanding an explicit `node --check`.
+- Reconstructed all 24 products, matching rates, and both M-Pesa settings. Re-applied the two manually-extended CHECK constraints.
+- Updated all 6 Render DB env vars, since it wasn't confirmed which the app prioritizes vs. what `knexfile.js` uses.
+- **Verified:** `/health` shows database healthy on a genuinely fresh restart.
+- **Known follow-up:** gallery photo DB rows were not reconstructed (the Cloudinary files still exist) — need re-upload via the admin panel. Test accounts/bookings/orders not reconstructed.
+- **Status:** ✅ Complete.
+
+### 29. Admin account lost in migration — recovered ✅ RESOLVED
+
+- Recovered via the old `POST /api/v1/admin/setup` endpoint against the empty Neon `users` table.
+- **Security finding:** that endpoint's valid tokens included hardcoded plaintext strings in source (`setup-admin-secure-token-2024`, `admin-setup-token`, `olan-admin-2024`), visible to anyone with repo access and permanent in git history. Led directly to #30/#31.
+- **Status:** ✅ Access restored.
+
+### 30. Harden admin creation; self-service credential editing
+
+Two requests, motivated by the recovery scare above:
+
+1. **Admin creation needs a stronger security layer** than a shared hardcoded token. → **✅ DONE, see #31.**
+2. **Admins and customers should self-edit their own credentials** (name, phone, email, password), with any change revoking all sessions and forcing re-login. → **🔴 STILL OPEN. This is the next task.** Profile currently covers name/email only; phone is not editable, and email/phone changes do NOT force a re-login (password already does — see #11/#14).
+
+### 31. Admin invite + admin management system ✅ BUILT & VERIFIED
+
+Replaces the insecure `/admin/setup` endpoint from #29.
+
+**Backend (built earlier, migration `20240101000012_create_admin_invites.js`, 12/12):**
+
+- `POST /admin/invite` (admin-only) — creates an invite, returns a shareable link. Deliberately does NOT auto-send email/SMS, since those services are still placeholder.
+- `GET /admin/invite/:token` (public) — validates.
+- `POST /admin/invite/:token/activate` (public) — sets password, creates the admin account.
+- Old `/admin/setup` endpoint removed, rendering the leaked hardcoded tokens inert (they remain in git history forever).
+
+**Backend, admin management (added this session):**
+
+- `GET /admin/admins` — list admins, no password hashes.
+- `PATCH /admin/admins/:id/status` — deactivate/reactivate.
+- `GET /admin/invites` — list recent invites. **Tokens deliberately not returned** — a listing endpoint that hands out live invite credentials would defeat the purpose. You can revoke a link but not re-read one.
+- `DELETE /admin/invites/:id` — revoke a pending invite; marks it `expired` rather than deleting, preserving the audit trail.
+- `UserModel.listAdmins()` / `countActiveAdmins()`, `AdminInviteModel.listRecent()` / `findById()` / `revokeById()`.
+
+**Three guards, enforced in the controller (not just the UI, which is bypassable with curl):**
+
+1. Target must exist and be an admin.
+2. **You cannot change your own status** — 403.
+3. **You cannot deactivate the last active admin** — 400. Without this, one mis-click permanently locks everyone out, since `/admin/setup` no longer exists as a recovery path.
+
+Deactivation also calls `revokeAllUserTokens`, so refresh tokens die alongside the per-request `is_active` check in the auth middleware.
+
+**Invite phone handling:** `inviteAdminSchema` originally validated phone as `Joi.string().required()` with no format check, meaning a badly formatted number would only fail at the DB constraint during *activation* — after the invitee had already set a password. Now normalized and validated at invite time using the same `utils/auth.js` helpers signup uses, and the normalized value is what gets stored.
+
+**Frontend:**
+
+- `/admin/admins` ("Administrators" in the sidebar) — admin accounts table with status and last login, invites table with revoke, and the invite form. `/admin/invite` redirects here.
+- `/admin/activate/:token` — public activation page inside AuthLayout. Validates the token first (`retry: false`), then shows either the password form or a clean "Invite Not Valid" state. Path must match what the backend builds from `FRONTEND_URL`; `vercel.json`'s SPA rewrite makes the deep link work on refresh.
+
+**Verified end to end in the live app:** invite created → link opened in incognito showing the invited name → password set → account created → logged in with admin access → invite row shows `activated` in the DB → second invite revoked from the UI → status flipped to `expired` → the revoked link showed "Invite Not Valid" → own row correctly shows `(you)` with Deactivate disabled and the tooltip explaining why → with two admins active, the other's Deactivate button correctly enabled → deactivating them produced "Account is deactivated. Contact support." at login.
+
+**Residual risk, NOT closed:** the invite link is a bearer credential. For 48 hours, whoever holds it can claim that admin account — so a forwarded WhatsApp message or a readable inbox is the exposure. Far better than a permanent hardcoded token, but this is **not** the true second factor request #30.1 originally asked for. Treat #30.1 as *substantially improved*, not fully solved.
+
+**Gap noted:** there is no way to change an admin's role or hard-delete an account from the UI — deactivation only. Deletion still requires SQL.
+
+### 32. Phone format constraint was Kenya-only while the UI offered 19 countries ✅ FIXED
+
+- **Discovered:** while reading the schema before building #31.
+- **Issue:** `users_phone_format_check` enforced `^\+254[0-9]{9}$`, but `CountryPhoneInput`, `frontend/src/utils/validation.js`, and `backend/src/utils/auth.js` all accept 19 East African country codes. A Tanzanian or Ugandan number passed every application check and was then rejected by Postgres — the same two-layer trap as categories and service types. Affected **signup**, not just invites.
+- **`technicians_phone_format_check` had the identical constraint** — fixing only `users` would have left the trap armed one table over.
+- **Fix:** migration `20240101000013_relax_phone_format_check.js`, translating `EAST_AFRICAN_PHONE_REGEX` from `utils/auth.js` directly into both CHECKs. Chosen over manual SQL specifically to avoid the drift described in methodology note 10.
+- **Verification before deploy:** dry-ran `up()` against a fake knex object to print the literal SQL; confirmed zero violating rows in both tables; confirmed the pattern returns `true/true/true/false/false` for Kenya/Tanzania/Uganda/unnormalized/junk. Short-digit countries (Burundi, Djibouti, Eritrea, Mauritius, Comoros, Seychelles) verified to keep their correct `\d{7}`/`\d{6}` lengths.
+- **Verified after deploy:** `knex_migrations` = 13, and `pg_get_constraintdef` on both constraints shows the full 19-code alternation.
+- **Status:** ✅ Closed.
+
+### 33. Repo-wide CRLF/LF line-ending churn 🔴 OPEN
+
+- **Discovered:** while preparing the first commit of the invite frontend.
+- **Issue:** the working tree has CRLF endings against an LF index, so `git status` reports ~147 files modified with ~20,000 churned lines nobody edited. There is no `.gitattributes` and `core.autocrlf` is unset.
+- **Danger:** staging a CRLF file by path still commits its whole-file churn — `--ignore-cr-at-eol` hides this from the diff *view* but does not stop it from being staged. `api.js` would have carried 642 junk lines for 14 real ones.
+- **Interim approach used:** strip carriage returns from only the touched files before staging, then `git add` by explicit path. Both commits so far are clean as a result.
+- **Proper fix, deferred:** a separate, clearly-labeled commit adding `.gitattributes` with `* text=auto eol=lf` followed by `git add --renormalize .`. Not mixed into feature work, because it rewrites `git blame` for every file in the repo and this history is the audit trail for the whole project. Best done when nothing else is in flight.
+
+---
+
+## ✅ Resolved / confirmed fine — no action needed
+
+| Item | Phase | Resolution |
+|---|---|---|
+| Migrations table query used wrong column name | 0 | Fixed query (Knex uses `id`/`batch`, not `version`) |
+| Time slots count (913) looked low vs. "~2,520" estimate | 0 | Original estimate was wrong; 913 available + 2 booked across 61 days is correct |
+| Duplicate phone/email signup error reported as generic | 1.1 | Trace was wrong — actual response already returns "Phone number already registered". No fix made. |
+
+---
+
+## 📋 Queued work
+
+### Email fallback for password reset — implementation spec
+
+**Step 1 — Investigate before building:**
+
+```
+I want to add an email fallback to the password reset flow, which is currently SMS-only. Before writing any code:
+1. Confirm emailService.js is fully configured and working — check if SENDGRID_API_KEY and related env vars are actually set in the Render environment (check via code/config reference, not just .env.example), and whether any other flow in the app currently sends real emails successfully.
+2. Check whether the `users` table's `email` column is reliably populated — recall the signup form treats email as optional. Query the DB and tell me what percentage of existing users have an email on file.
+3. Propose (don't build yet) how this should work: should email be an alternative to SMS (user picks a channel), a fallback only when phone/SMS fails, or sent alongside SMS every time? Give me the tradeoffs of each before I decide.
+Report back, then wait for my decision on the approach before writing any code.
+```
+
+**Step 2 (after decision):** fill in a concrete build spec from the findings — don't let it start coding from the investigation prompt alone.
+
+**Open question:** reuse the OTP flow (email an OTP) or a token-based reset link? OTP keeps UX consistent; a link is more standard for email but a bigger lift. Lean OTP unless the investigation surfaces a reason not to.
+
+### Other open items
+
+- **Admin Gallery pagination** (#26) — abandoned after file corruption, needs a fresh careful attempt.
+- **Self-service credential editing + forced logout** (#30.2) — next up.
+- **Shower cubicles** — mentioned twice in the client's intake form, no product/category exists.
+- **M-Pesa fully untestable** without real Daraja credentials (user hasn't signed up).
+- **Gallery photo DB rows** not reconstructed after the Neon migration — Cloudinary files still exist, need re-upload via admin panel.
+- **Manual constraint drift** — categories, finishes, and service_type constraints were applied by hand and exist in no migration. A fresh environment would come up wrong.
+- **`olanallumint.co.ke` does not serve the site** — DNS/domain config unresolved.
+- **Brand colour mismatch** — client requested cream/brown/black; live site uses charcoal/gold/cobalt/silver. User explicitly chose to leave this alone.
+- **Stale schema file** — `scripts/002_create_products_and_bookings_tables.js` holds a third, outdated version of the category/service enums. Not active, harmless, confusing if stumbled upon.
+
+---
+
+## Phase completion tracker
+
+| Phase | Status |
+|---|---|
+| 0 — Environment | ✅ Closed (dashboard env var check still pending, non-blocking) |
+| 1.1 Signup | ✅ Pass |
+| 1.2 OTP Verification | ✅ Pass |
+| 1.3 Login | ✅ Pass |
+| 1.4 Forgot/Reset Password | ✅ Pass |
+| 1.5 Session handling | ✅ Pass |
+| **Phase 1 — Auth** | **✅ CLOSED — 5/5 pass, 0 fixes needed** |
+| 2 — Public pages | ✅ Audited — 2 issues found & fixed. Gallery, About, Privacy, Terms pass. |
+| 3 — Quote calculator | ✅ Audited — 3 pricing/UX issues found & fixed |
+| 4 — Booking flow | ✅ Audited — 7/8 pass, race condition fixed |
+| 5 — Orders | ✅ Audited — 4/4 pass. State machine enforcement is application-level (VALID_TRANSITIONS + admin-only auth), not DB-level — this corrects the original technical report. |
+| 6 — M-Pesa Payments | ✅ Diagnosed — environment/credentials issue, not a code bug. Dev mode resolves pending payments to "cancelled" after 5 min. Deferred. |
+| 7 — Account/Profile | ✅ Audited — 2 of 3 broken, both fixed |
+| 8 — Admin pages | ✅ Audited — 6/8 pass, both issues fixed. No new fake-success instances found. |
+| **FULL AUDIT** | **✅ COMPLETE — all 8 phases done** |
