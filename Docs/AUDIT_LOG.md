@@ -442,6 +442,45 @@ Closes the second half of #30.
 - **Verified live, against numbers predicted in advance:** requesting a range past the horizon moved `MAX(date)` from 2026-10-19 to **2026-10-23** (Friday — weekends correctly skipped), count from 976 to **1040** (+64 = 4 weekdays × 16 slots), and the API payload grew from 48,926 to 52,127 bytes.
 - **Status:** ✅ Closed. The window can no longer elapse, because looking at the calendar is what maintains it.
 
+### 38. Gallery uploads had been failing outright — `media_type` column missing ✅ FIXED
+
+- **Discovered:** while attempting to re-add gallery photos manually. Upload failed with `column "media_type" of relation "gallery_photos" does not exist`.
+- **Root cause:** `ProductService.uploadGalleryPhoto` has always written `media_type` ('image' | 'video'), and four frontend components read it to decide whether to render `<video>` or `<img>`. But the column exists in **no migration** — it was added by hand to the old Render database and did not survive the move to Neon.
+- **Consequence:** the gallery was not merely empty, **the upload path itself was broken**. It could not have been refilled manually even if someone had tried. Fourth instance of the hand-applied-schema-change failure mode, after #18, #36 and #37.
+- **Fix:** migration `20240101000015_add_media_type_to_gallery_photos.js` — varchar(20) NOT NULL DEFAULT 'image', a CHECK for ('image','video'), and an index since the public gallery and admin list both branch on it. Idempotent via `hasColumn`.
+- **Also verified:** every other column the gallery service writes exists in the migrations, so `media_type` was the only gap.
+- **Status:** ✅ Closed.
+
+### 39. Six divergent copies of the category/finish lists ✅ FIXED — now a single shared module
+
+- **Reported:** "Aluminium Fabrications" failed on every gallery upload, plus categories were missing from dropdowns.
+- **Root cause:** the same lists were copy-pasted into five pages and had drifted apart. Mapped:
+
+  | List | Categories | Finishes |
+  |---|---|---|
+  | Admin Gallery | 11 — included invalid `aluminium_fabrications` | **5 of 10** |
+  | Admin Products | 10 ✅ | 10 ✅ |
+  | Public Gallery | 11 — same invalid entry | **5 of 10** |
+  | Public Products | 10 ✅ | **9 — `mill` missing entirely** |
+  | Backend Joi / DB | 10 ✅ | 10 ✅ |
+
+  1. **`aluminium_fabrications` is a BOOKING SERVICE TYPE, not a category** — the exact stale-list mistake caught once before in #16. Selecting it failed at the API.
+  2. **Gallery could only ever be tagged with 5 of 10 finishes** — clear, brushed, white, wood_effect and natural were unreachable.
+  3. **`mill` was missing from the public Products finish filter**, so mill-finish products could not be filtered at all. Never reported by anyone.
+
+- **Fix:** created `frontend/src/data/taxonomy.js` as the single source, imported by all five pages, with filter variants that prepend the "All" option. The lists can no longer diverge. `QuotePage`'s finish list was deliberately left alone — it carries pricing multipliers and mirrors the backend's `FINISH_MULTIPLIERS`, so it is a pricing table, not a taxonomy list.
+- **New category added (user decision):** `shower_cubicles`, as both a product/gallery category AND a booking service type — the client's intake form lists it twice as a service and it had never existed (flagged in #23, never actioned). Migration `20240101000016_add_shower_cubicles.js`, mirrored in both backend controllers and the taxonomy module. `aluminium_fabrications` was deliberately NOT promoted to a category; it remains booking-only.
+- **Status:** ✅ Closed. Verified live — gallery photos now carry `shower_cubicles`, `clear`, `wood_effect` and `brushed`, all impossible before.
+
+### 40. Gallery edit silently discarded category, finish and image_url ✅ FIXED
+
+- **Reported:** editing a gallery photo's finish showed a success toast, but nothing changed.
+- **Root cause:** `updateGallerySchema` permitted only `project_name`, `location`, `description`, `published` — while the edit form sends seven fields. Because `validate()` runs with **`stripUnknown: true`**, `category`, `finish` and `image_url` were silently deleted from the payload before it reached the database. The update then succeeded on the remaining fields and returned 200, so the UI correctly reported success for an edit that had partly not happened.
+- **A second bug the fix would have exposed:** the edit form initialises `finish: item.finish || ""`, so a photo with no finish sends `""` — which violates `gallery_photos_finish_check` (the ten values or NULL; `""` is neither). Widening the schema alone would have converted a silent no-op into a 500. The service now normalises `""` → `null` before writing.
+- **Also fixed:** the response returned only three fields, giving the client no way to notice fields that had not applied. It now returns the full record.
+- **Checked and clean:** the product edit path permits all seven fields its form sends. **Not yet audited:** the order and booking update schemas, for the same form-sends-more-than-API-accepts gap. This is the second confirmed instance (after #10's profile schema), so it is worth a deliberate sweep.
+- **Status:** ✅ Closed, verified in the database after a page refresh.
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed
@@ -478,7 +517,8 @@ Report back, then wait for my decision on the approach before writing any code.
 - **Admin Gallery pagination** (#26) — abandoned after file corruption, needs a fresh careful attempt.
 - **Shower cubicles** — mentioned twice in the client's intake form, no product/category exists.
 - **M-Pesa fully untestable** without real Daraja credentials (user hasn't signed up).
-- 🔴 **Gallery photo DB rows still missing — the public Gallery page is empty right now.** Confirmed at 0 rows by the table audit in #37. The Cloudinary files were never deleted; only the database rows linking them were lost in the Neon migration. Needs re-uploading through the admin panel. This is a visible hole on the live site, not a background task.
+- ~~**Gallery photo DB rows missing**~~ — ✅ resolved. All photos re-added manually through the admin panel after #38 unblocked uploads. **Back this table up** (`SELECT * FROM gallery_photos ORDER BY created_at` → export CSV to the repo); it has now been lost once and re-entering ~67 photos by hand should not have to happen twice.
+- **Audit the order and booking update schemas** for the form-sends-more-than-API-accepts gap described in #40. Two confirmed instances so far.
 - ~~**Manual constraint drift**~~ — ✅ closed by #36, which also caught three live bugs this drift had caused.
 - **`olanallumint.co.ke` does not serve the site** — DNS/domain config unresolved.
 - **Brand colour mismatch** — client requested cream/brown/black; live site uses charcoal/gold/cobalt/silver. User explicitly chose to leave this alone.
