@@ -18,6 +18,24 @@ import logger from '../middlewares/logger.js';
 // window can never quietly elapse the way the original one-off seed did.
 const SLOT_HORIZON_DAYS = 84;
 
+/**
+ * Normalise a date to a plain YYYY-MM-DD string.
+ *
+ * Query params validated with Joi.date() arrive as Date objects, while internal
+ * defaults are strings. Mixing the two in a relational comparison is silently
+ * wrong (Date vs string yields NaN, so every comparison is false), so anything
+ * being compared as a date must pass through here first.
+ *
+ * @param {Date|string} value
+ * @returns {string} YYYY-MM-DD
+ */
+const toISODateString = (value) => {
+  if (value instanceof Date) {
+    return value.toISOString().split('T')[0];
+  }
+  return String(value).split('T')[0];
+};
+
 // ============================================================
 // Reference Number Generator
 // ============================================================
@@ -80,7 +98,12 @@ const BookingService = {
       const horizonDate = new Date(Date.now() + SLOT_HORIZON_DAYS * 24 * 60 * 60 * 1000)
         .toISOString()
         .split('T')[0];
-      const target = end > horizonDate ? end : horizonDate;
+      // `end` may be a Date (Joi.date() coerces query params) or a string (the
+      // default above). Normalise before comparing — comparing a Date against a
+      // date STRING converts the string to NaN, making the comparison silently
+      // false and pinning the target to the horizon. That bug shipped once.
+      const endISO = toISODateString(end);
+      const target = endISO > horizonDate ? endISO : horizonDate;
       const created = await BookingModel.ensureSlotCoverage(target);
       if (created > 0) {
         logger.info('Extended bookable slot horizon', { through: target, created });
