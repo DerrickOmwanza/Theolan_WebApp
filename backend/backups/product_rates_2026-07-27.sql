@@ -1,4 +1,4 @@
-﻿INSERT INTO "untitled_schema"."untitled_name" ("id", "product_id", "base_rate_per_sqm_kes", "double_glazing_multiplier", "finish_multiplier", "notes", "effective_from", "created_at", "updated_at") VALUES
+INSERT INTO public.product_rates ("id", "product_id", "base_rate_per_sqm_kes", "double_glazing_multiplier", "finish_multiplier", "notes", "effective_from", "created_at", "updated_at") VALUES
 ('5ccb4e0c-47ee-4486-bfff-7998f29a5247', '193346c7-8860-4af5-8d58-d2f3ede3911b', 9500.00, 1.35, 1.00, NULL, '2026-07-25', '2026-07-25 12:03:35.548011+00', '2026-07-25 12:03:35.548011+00'),
 ('bcbac814-d317-461d-b13a-401569ea1895', '870ee15c-2b80-44fa-9d5b-1b44765ae3ff', 16000.00, 1.35, 1.00, NULL, '2026-07-25', '2026-07-25 12:03:35.548011+00', '2026-07-25 12:03:35.548011+00'),
 ('3218f93a-326e-485c-9042-79b106c77c25', 'f5964ac2-c717-4292-83e4-11c9b2dbd6b7', 13500.00, 1.35, 1.00, NULL, '2026-07-25', '2026-07-25 12:03:35.548011+00', '2026-07-25 12:03:35.548011+00'),
