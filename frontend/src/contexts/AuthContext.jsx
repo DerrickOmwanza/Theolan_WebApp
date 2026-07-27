@@ -83,8 +83,8 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
-  const forgotPassword = useCallback(async (phone) => {
-    const response = await authApi.forgotPassword({ phone });
+  const forgotPassword = useCallback(async (phone, channel) => {
+    const response = await authApi.forgotPassword({ phone, channel });
     return response.data;
   }, []);
 

@@ -7,6 +7,7 @@ import { useAuth } from "../../contexts/AuthContext.jsx";
 import { signupSchema } from "../../utils/validation.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import CountryPhoneInput from "../../components/CountryPhoneInput.jsx";
+import ChannelSelector from "../../components/ChannelSelector.jsx";
 
 export default function SignupPage() {
   const { signup } = useAuth();
@@ -17,6 +18,7 @@ export default function SignupPage() {
     register,
     handleSubmit,
     control,
+    watch,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(signupSchema),
@@ -27,8 +29,11 @@ export default function SignupPage() {
       password: "",
       confirmPassword: "",
       accept_sms_consent: false,
+      verification_channel: "sms",
     },
   });
+
+  const channel = watch("verification_channel");
 
   const onSubmit = async (data) => {
     setSubmitting(true);
@@ -39,9 +44,12 @@ export default function SignupPage() {
         email: data.email || null,
         password: data.password,
         accept_sms_consent: data.accept_sms_consent,
+        verification_channel: data.verification_channel,
       });
       toast.success(
-        "Account created! Check your phone for the verification code.",
+        data.verification_channel === "email"
+          ? "Account created! Check your email for the verification code."
+          : "Account created! Check your phone for the verification code.",
       );
       navigate("/auth/verify-otp", { state: { phone: data.phone } });
     } catch (err) {
@@ -97,9 +105,22 @@ export default function SignupPage() {
           />
         </div>
 
+        <Controller
+          name="verification_channel"
+          control={control}
+          render={({ field }) => (
+            <ChannelSelector
+              value={field.value}
+              onChange={field.onChange}
+              label="Send my verification code by"
+              hint="Some networks don't currently receive our SMS. Choose email if your code doesn't arrive."
+            />
+          )}
+        />
+
         <div>
           <label htmlFor="email" className="input-label">
-            Email (optional)
+            {channel === "email" ? "Email" : "Email (optional)"}
           </label>
           <input
             id="email"
@@ -110,6 +131,11 @@ export default function SignupPage() {
           />
           {errors.email && (
             <p className="input-error">{errors.email.message}</p>
+          )}
+          {channel === "email" && !errors.email && (
+            <p className="mt-1 text-xs text-silver-500">
+              Your verification code will be sent here.
+            </p>
           )}
         </div>
 

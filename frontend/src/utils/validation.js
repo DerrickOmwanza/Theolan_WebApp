@@ -93,11 +93,22 @@ export const signupSchema = z
     accept_sms_consent: z.boolean().refine((val) => val === true, {
       message: "You must consent to receive SMS notifications",
     }),
+    verification_channel: z.enum(["sms", "email"]).default("sms"),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
     path: ["confirmPassword"],
-  });
+  })
+  // Email is optional in general, but required when it's the chosen delivery
+  // channel — otherwise there's nowhere to send the code. Mirrors the same
+  // check in the backend's AuthService.signup.
+  .refine(
+    (data) => data.verification_channel !== "email" || !!data.email,
+    {
+      message: "An email address is required to receive your code by email",
+      path: ["email"],
+    },
+  );
 
 export const loginSchema = z.object({
   phone: z
@@ -127,6 +138,7 @@ export const forgotPasswordSchema = z.object({
         .string()
         .regex(phoneRegex, "Must be a valid Kenyan number (+254XXXXXXXXX)"),
     ),
+  channel: z.enum(["sms", "email"]).default("sms"),
 });
 
 export const resetPasswordSchema = z

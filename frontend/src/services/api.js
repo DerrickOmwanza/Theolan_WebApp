@@ -181,6 +181,7 @@ api.interceptors.response.use(
 export const authApi = {
   signup: (data) => api.post("/auth/signup", data),
   verifyOtp: (data) => api.post("/auth/verify-otp", data),
+  // data: { phone, channel? } — channel omitted means "use the user's stored preference"
   resendOTP: (data) => api.post("/auth/resend-otp", data),
   login: (data) => api.post("/auth/login", data),
   refreshToken: (refreshToken) =>

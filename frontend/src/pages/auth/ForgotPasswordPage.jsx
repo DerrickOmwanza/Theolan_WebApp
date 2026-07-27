@@ -7,6 +7,7 @@ import { useAuth } from '../../contexts/AuthContext.jsx';
 import { forgotPasswordSchema } from '../../utils/validation.js';
 import LoadingSpinner from '../../components/LoadingSpinner.jsx';
 import CountryPhoneInput from '../../components/CountryPhoneInput.jsx';
+import ChannelSelector from '../../components/ChannelSelector.jsx';
 
 export default function ForgotPasswordPage() {
   const { forgotPassword } = useAuth();
@@ -20,14 +21,18 @@ export default function ForgotPasswordPage() {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(forgotPasswordSchema),
-    defaultValues: { phone: '' },
+    defaultValues: { phone: '', channel: 'sms' },
   });
 
   const onSubmit = async (data) => {
     setSubmitting(true);
     try {
-      await forgotPassword(data.phone);
-      toast.success('Reset code sent to your phone');
+      await forgotPassword(data.phone, data.channel);
+      toast.success(
+        data.channel === 'email'
+          ? 'If the account exists, a reset code has been sent to its email address'
+          : 'If the account exists, a reset code has been sent by SMS'
+      );
       navigate('/auth/reset-password', { state: { phone: data.phone } });
     } catch (err) {
       const msg = err.response?.data?.message || 'Something went wrong';
@@ -59,6 +64,19 @@ export default function ForgotPasswordPage() {
             )}
           />
         </div>
+
+        <Controller
+          name="channel"
+          control={control}
+          render={({ field }) => (
+            <ChannelSelector
+              value={field.value}
+              onChange={field.onChange}
+              label="Send my reset code by"
+              hint="Choose email if SMS messages don't reach your number."
+            />
+          )}
+        />
 
         <button type="submit" disabled={submitting} className="btn-primary w-full">
           {submitting ? <LoadingSpinner size="sm" className="text-white" /> : 'Send Reset Code'}

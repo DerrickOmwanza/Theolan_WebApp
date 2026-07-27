@@ -16,6 +16,7 @@ import {
 } from '../middlewares/errorHandler.js';
 import logger from '../middlewares/logger.js';
 import { sendSMS } from './smsService.js';
+import EmailService from './emailService.js';
 
 const BCRYPT_SALT_ROUNDS = 10;
 const OTP_LENGTH = 6;
@@ -32,6 +33,48 @@ const generateOTPCode = () => {
 };
 
 /**
+ * Deliver an OTP over the user's chosen channel.
+ *
+ * SMS to Safaricom numbers is currently undeliverable (audit log #34), so
+ * users may pick email instead. Falls back to SMS if email was requested but
+ * no address is on file, rather than silently delivering nothing.
+ *
+ * Never throws — a failed delivery is reported, not fatal, matching how the
+ * codebase already treats SMS.
+ *
+ * @returns {Promise<{channel: string, delivered: boolean}>}
+ */
+const deliverOTP = async ({ channel, phone, email, code, purpose }) => {
+  const useEmail = channel === 'email' && !!email;
+
+  if (useEmail) {
+    const result = await EmailService.sendOTP(email, {
+      code,
+      purpose,
+      expiryMinutes: OTP_EXPIRY_MINUTES
+    });
+    if (result.success) {
+      return { channel: 'email', delivered: true };
+    }
+    logger.warn('OTP email failed, falling back to SMS', { purpose });
+  }
+
+  const smsResult = await sendSMS(
+    phone,
+    `Your Olan Aluminium ${
+      purpose === 'password_reset' ? 'password reset' : 'verification'
+    } code is: ${code}. Expires in ${OTP_EXPIRY_MINUTES} minutes.`
+  );
+
+  // Dev convenience: surface the code in logs when nothing actually delivered.
+  if (process.env.NODE_ENV === 'development' || !smsResult.sent) {
+    logger.debug('OTP not delivered by SMS - check logs', { phone, code, purpose });
+  }
+
+  return { channel: 'sms', delivered: !!smsResult.sent };
+};
+
+/**
  * Auth Service
  * Business logic for all authentication operations.
  * Every method uses typed AppError subclasses for proper HTTP status mapping.
@@ -41,7 +84,14 @@ const AuthService = {
   // Signup
   // ============================================================
 
-  signup: async ({ name, phone: rawPhone, email, password, accept_sms_consent }) => {
+  signup: async ({
+    name,
+    phone: rawPhone,
+    email,
+    password,
+    accept_sms_consent,
+    verification_channel = 'sms'
+  }) => {
     // Normalize phone
     const phone = normalizePhone(rawPhone);
     if (!phone || !isValidKenyanPhone(phone)) {
@@ -52,6 +102,14 @@ const AuthService = {
     const existingPhone = await UserModel.findByPhone(phone);
     if (existingPhone) {
       throw new ConflictError('Phone number already registered');
+    }
+
+    // Email is optional in general, but REQUIRED when it's the chosen channel —
+    // otherwise the user would have no way to receive their code at all.
+    if (verification_channel === 'email' && !email) {
+      throw new ValidationError(
+        'An email address is required to receive your code by email'
+      );
     }
 
     // Check email uniqueness (if provided)
@@ -73,7 +131,9 @@ const AuthService = {
       password_hash,
       role: 'client',
       is_active: true,
-      notification_preference: accept_sms_consent ? 'sms' : 'email'
+      // Remember the chosen channel so resend and password reset default to
+      // whatever actually worked for this user.
+      notification_preference: verification_channel
     });
 
     // Invalidate any previous OTPs for this phone
@@ -90,36 +150,26 @@ const AuthService = {
       expires_at
     });
 
-    // Log OTP in development for debugging
-    if (process.env.NODE_ENV === 'development') {
-      logger.info('DEV OTP for testing:', { phone, otpCode, expiresIn: OTP_EXPIRY_MINUTES * 60 });
-    }
-
-    // Send OTP via Africa's Talking SMS (if configured)
-    const smsSent = await sendSMS(
+    // Deliver over the chosen channel (email or SMS)
+    const delivery = await deliverOTP({
+      channel: verification_channel,
       phone,
-      `Your Olan Aluminium verification code is: ${otpCode}. Expires in ${OTP_EXPIRY_MINUTES} minutes.`
-    );
-    if (
-      !smsSent.sent &&
-      process.env.AFRICASTALKING_API_KEY &&
-      process.env.AFRICASTALKING_API_KEY !== 'your_api_key'
-    ) {
-      logger.warn('Failed to send SMS, falling back to log', { phone });
-    }
+      email: user.email,
+      code: otpCode,
+      purpose: 'signup'
+    });
 
-    // For development, log the OTP (never in production when SMS works)
-    if (process.env.NODE_ENV === 'development' || !smsSent.sent) {
-      logger.debug('DEV OTP - check server logs', { phone, code: otpCode });
-    }
-
-    logger.info('User registered', { userId: user.id, phone });
+    logger.info('User registered', { userId: user.id, phone, channel: delivery.channel });
 
     return {
-      message: 'Signup successful. Verify OTP sent to phone.',
+      message:
+        delivery.channel === 'email'
+          ? 'Signup successful. Verification code sent to your email.'
+          : 'Signup successful. Verify OTP sent to phone.',
       data: {
         user_id: user.id,
         phone: user.phone,
+        delivery_channel: delivery.channel,
         otp_expires_in_seconds: OTP_EXPIRY_MINUTES * 60
       }
     };
@@ -300,17 +350,25 @@ const AuthService = {
   // Forgot Password
   // ============================================================
 
-  forgotPassword: async (rawPhone) => {
+  forgotPassword: async (rawPhone, channel) => {
     const phone = normalizePhone(rawPhone);
 
-    // Always return 200 — don't reveal whether user exists
+    // Always return 200 — don't reveal whether user exists.
+    // NOTE: the message below is deliberately channel-neutral. Saying "sent to
+    // your email" only when an address exists would leak account details to
+    // anyone probing this endpoint.
+    const genericResponse = {
+      success: true,
+      message: 'If the account exists, a reset code has been sent.'
+    };
+
     if (!phone) {
-      return { success: true, message: 'Reset OTP sent to phone' };
+      return genericResponse;
     }
 
     const user = await UserModel.findByPhone(phone);
     if (!user) {
-      return { success: true, message: 'Reset OTP sent to phone' };
+      return genericResponse;
     }
 
     // Invalidate previous password_reset OTPs
@@ -327,34 +385,24 @@ const AuthService = {
       expires_at
     });
 
-    // Send OTP via Africa's Talking SMS (if configured)
-    const smsSent = await sendSMS(
+    const delivery = await deliverOTP({
+      channel: channel || user.notification_preference || 'sms',
       phone,
-      `Your Olan Aluminium password reset code is: ${otpCode}. Expires in ${OTP_EXPIRY_MINUTES} minutes.`
-    );
-    if (
-      !smsSent.sent &&
-      process.env.AFRICASTALKING_API_KEY &&
-      process.env.AFRICASTALKING_API_KEY !== 'your_api_key'
-    ) {
-      logger.warn('Failed to send SMS, falling back to log', { phone });
-    }
+      email: user.email,
+      code: otpCode,
+      purpose: 'password_reset'
+    });
 
-    // For development, log the OTP (never in production when SMS works)
-    if (process.env.NODE_ENV === 'development' || !smsSent.sent) {
-      logger.debug('DEV Reset OTP - check server logs', { phone, code: otpCode });
-    }
+    logger.info('Password reset requested', { phone, channel: delivery.channel });
 
-    logger.info('Password reset requested', { phone });
-
-    return { success: true, message: 'Reset OTP sent to phone' };
+    return genericResponse;
   },
 
   // ============================================================
   // Resend OTP
   // ============================================================
 
-  resendOTP: async (rawPhone) => {
+  resendOTP: async (rawPhone, channel) => {
     const phone = normalizePhone(rawPhone);
     if (!phone || !isValidKenyanPhone(phone)) {
       throw new ValidationError('Phone number must be a valid East African number (e.g. +254XXXXXXXXX)');
@@ -386,22 +434,25 @@ const AuthService = {
       expires_at
     });
 
-    // Log OTP in development
-    if (process.env.NODE_ENV === 'development') {
-      logger.info('DEV OTP for testing:', { phone, otpCode, expiresIn: OTP_EXPIRY_MINUTES * 60 });
-    }
-
-    // Send SMS
-    await sendSMS(
+    // Default to the channel the user chose at signup, unless they explicitly
+    // ask for a different one (e.g. SMS never arrived, so try email).
+    const delivery = await deliverOTP({
+      channel: channel || user.notification_preference || 'sms',
       phone,
-      `Your Olan Aluminium verification code is: ${otpCode}. Expires in ${OTP_EXPIRY_MINUTES} minutes.`
-    );
+      email: user.email,
+      code: otpCode,
+      purpose: 'signup'
+    });
 
     return {
       success: true,
-      message: 'New verification code sent to your phone.',
+      message:
+        delivery.channel === 'email'
+          ? 'New verification code sent to your email.'
+          : 'New verification code sent to your phone.',
       data: {
         phone,
+        delivery_channel: delivery.channel,
         otp_expires_in_seconds: OTP_EXPIRY_MINUTES * 60
       }
     };

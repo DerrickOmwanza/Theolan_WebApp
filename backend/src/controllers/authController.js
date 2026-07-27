@@ -26,7 +26,10 @@ const signupSchema = Joi.object({
     }),
   accept_sms_consent: Joi.boolean()
     .required()
-    .messages({ 'any.required': 'SMS consent is required' })
+    .messages({ 'any.required': 'SMS consent is required' }),
+  // Which channel should receive the verification code. Defaults to SMS so
+  // existing clients that don't send this field keep working unchanged.
+  verification_channel: Joi.string().valid('sms', 'email').default('sms')
 });
 
 const verifyOtpSchema = Joi.object({
@@ -45,7 +48,9 @@ const loginSchema = Joi.object({
 });
 
 const forgotPasswordSchema = Joi.object({
-  phone: Joi.string().trim().required()
+  phone: Joi.string().trim().required(),
+  // Optional — falls back to the user's stored notification_preference.
+  channel: Joi.string().valid('sms', 'email').optional()
 });
 
 const resetPasswordSchema = Joi.object({
@@ -68,7 +73,9 @@ const resetPasswordSchema = Joi.object({
 });
 
 const resendOTPSchema = Joi.object({
-  phone: Joi.string().trim().required().messages({ 'string.empty': 'Phone number is required' })
+  phone: Joi.string().trim().required().messages({ 'string.empty': 'Phone number is required' }),
+  // Optional — lets a user retry on the other channel if the first never arrived.
+  channel: Joi.string().valid('sms', 'email').optional()
 });
 
 /**
@@ -150,8 +157,8 @@ const AuthController = {
    * Request password reset OTP.
    */
   forgotPassword: asyncHandler(async (req, res) => {
-    const { phone } = validate(forgotPasswordSchema, req.body);
-    const result = await AuthService.forgotPassword(phone);
+    const { phone, channel } = validate(forgotPasswordSchema, req.body);
+    const result = await AuthService.forgotPassword(phone, channel);
     res.status(200).json(result);
   }),
 
@@ -160,8 +167,8 @@ const AuthController = {
    * Resend verification OTP.
    */
   resendOTP: asyncHandler(async (req, res) => {
-    const { phone } = validate(resendOTPSchema, req.body);
-    const result = await AuthService.resendOTP(phone);
+    const { phone, channel } = validate(resendOTPSchema, req.body);
+    const result = await AuthService.resendOTP(phone, channel);
     res.status(200).json(result);
   }),
 

@@ -59,6 +59,26 @@ const templates = {
     `
   }),
 
+  otp: (data) => ({
+    subject: `${data.code} is your Olan Aluminium verification code`,
+    html: `
+      <div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px;">
+        <h2 style="margin-bottom: 4px;">Verification code</h2>
+        <p style="color: #555; margin-top: 0;">${data.purpose_text}</p>
+        <p style="font-size: 32px; font-weight: bold; letter-spacing: 6px; margin: 24px 0;">
+          ${data.code}
+        </p>
+        <p style="color: #555;">
+          This code expires in ${data.expiry_minutes} minutes. If you didn't request it,
+          you can safely ignore this email — nothing will change.
+        </p>
+        <p style="color: #888; font-size: 12px; margin-top: 32px;">
+          The Olan Glass and Aluminium
+        </p>
+      </div>
+    `
+  }),
+
   adminAlert: (data) => ({
     subject: `Admin Alert: ${data.title}`,
     html: `
@@ -74,6 +94,44 @@ const templates = {
 // ============================================================
 
 const EmailService = {
+  /**
+   * Send a one-time verification code.
+   *
+   * Used as a user-selectable alternative to SMS, because Africa's Talking
+   * cannot currently deliver to Safaricom numbers (see audit log #34).
+   *
+   * Returns { success, error? } and never throws — callers treat a failed
+   * send the same way they treat a failed SMS.
+   */
+  sendOTP: async (to, { code, purpose = 'verification', expiryMinutes = 10 }) => {
+    const transporter = createTransporter();
+    if (!transporter) {
+      logger.warn('OTP email not sent - transporter not configured', { to, purpose });
+      return { success: false, message: 'Email service not configured' };
+    }
+
+    const purposeText = {
+      signup: 'Use this code to finish creating your account.',
+      password_reset: 'Use this code to reset your password.',
+      verification: 'Use this code to verify your account.'
+    }[purpose] || 'Use this code to verify your account.';
+
+    const { subject, html } = templates.otp({
+      code,
+      purpose_text: purposeText,
+      expiry_minutes: expiryMinutes
+    });
+
+    try {
+      const result = await transporter.sendMail({ from: FROM_EMAIL, to, subject, html });
+      logger.info('OTP email sent', { to, purpose, messageId: result.messageId });
+      return { success: true, messageId: result.messageId };
+    } catch (error) {
+      logger.error('Failed to send OTP email', { error: error.message, to, purpose });
+      return { success: false, error: error.message };
+    }
+  },
+
   /**
    * Send quotation email to client.
    */

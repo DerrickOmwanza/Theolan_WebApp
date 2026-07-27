@@ -94,12 +94,15 @@ export default function OtpPage() {
     }
   };
 
-  const handleResend = useCallback(async () => {
+  // `channel` is optional — omitting it lets the backend use whatever the user
+  // chose at signup. Passing it explicitly is how someone retries on the other
+  // channel when the first one never arrived.
+  const handleResend = useCallback(async (channel) => {
     if (countdown > 0 || resending || !phone) return;
 
     setResending(true);
     try {
-      const response = await authApi.resendOTP({ phone });
+      const response = await authApi.resendOTP({ phone, channel });
       toast.success(response.data.message || "New verification code sent!");
       setCountdown(60);
     } catch (err) {
@@ -179,8 +182,10 @@ export default function OtpPage() {
 
       <p className="mt-6 text-center text-sm text-silver-400">
         Didn&apos;t receive the code?{" "}
+        {/* Arrow function is required: passing handleResend directly would
+            hand the click event in as `channel` and fail validation. */}
         <button
-          onClick={handleResend}
+          onClick={() => handleResend()}
           disabled={countdown > 0 || resending || !phone}
           className={`text-cobalt-400 hover:text-cobalt-300 font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors`}
         >
@@ -197,6 +202,18 @@ export default function OtpPage() {
           ) : (
             "Resend Code"
           )}
+        </button>
+      </p>
+
+      {/* Escape hatch for networks that don't receive our SMS at all */}
+      <p className="mt-2 text-center text-sm text-silver-500">
+        SMS not arriving?{" "}
+        <button
+          onClick={() => handleResend("email")}
+          disabled={countdown > 0 || resending || !phone}
+          className="text-cobalt-400 hover:text-cobalt-300 font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          Send the code by email instead
         </button>
       </p>
 
