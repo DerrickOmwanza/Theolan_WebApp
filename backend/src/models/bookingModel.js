@@ -74,6 +74,66 @@ const BookingModel = {
   // ... rest of existing methods
 
   /**
+   * Ensure bookable slots exist up to a target date (self-healing horizon).
+   *
+   * WHY THIS EXISTS:
+   * Slots used to come only from a one-off seed that generated a fixed 12-week
+   * window. Nothing ever regenerated it, so bookings silently stopped working
+   * once that window elapsed — no error anywhere, just a calendar where no date
+   * could be selected. The same table was also lost entirely in the Neon
+   * migration, which took the whole booking feature down unnoticed.
+   *
+   * This makes coverage self-maintaining: every availability lookup extends the
+   * horizon if it has run short. No cron job, which matters because Render's
+   * free tier spins the service down when idle and a scheduled task may simply
+   * never fire.
+   *
+   * Idempotent by construction:
+   *   - generation starts the day AFTER the current furthest slot (or today if
+   *     the table is empty or entirely in the past)
+   *   - if coverage already reaches the target, generate_series yields no rows
+   *   - ON CONFLICT DO NOTHING respects idx_time_slots_unique_slot
+   *
+   * Deliberately does NOT touch existing rows, so slots an admin has marked
+   * unavailable stay unavailable.
+   *
+   * Business hours: weekdays only, 30-minute slots from 09:00 to 16:30,
+   * matching the original seed.
+   *
+   * @param {string} targetDate - ISO date (YYYY-MM-DD) coverage should reach
+   * @returns {Promise<number>} Number of slots created
+   */
+  ensureSlotCoverage: async (targetDate) => {
+    const result = await db.raw(
+      `
+      INSERT INTO time_slots (date, start_time, end_time, available)
+      SELECT d::date,
+             t::time,
+             (t + interval '30 minutes')::time,
+             true
+      FROM generate_series(
+             GREATEST(
+               CURRENT_DATE,
+               COALESCE((SELECT MAX(date) FROM time_slots), CURRENT_DATE - 1) + 1
+             ),
+             ?::date,
+             interval '1 day'
+           ) AS d
+      CROSS JOIN generate_series(
+             timestamp '2000-01-01 09:00',
+             timestamp '2000-01-01 16:30',
+             interval '30 minutes'
+           ) AS t
+      WHERE EXTRACT(ISODOW FROM d) BETWEEN 1 AND 5
+      ON CONFLICT DO NOTHING
+    `,
+      [targetDate]
+    );
+
+    return result.rowCount || 0;
+  },
+
+  /**
    * Get available time slots for a date range.
    * Excludes slots that already have a booking at the same datetime.
    *

@@ -13,6 +13,11 @@ import {
 } from './smsService.js';
 import logger from '../middlewares/logger.js';
 
+// How far ahead bookable slots are kept available, in days (12 weeks).
+// Availability lookups top the horizon up to this point automatically, so the
+// window can never quietly elapse the way the original one-off seed did.
+const SLOT_HORIZON_DAYS = 84;
+
 // ============================================================
 // Reference Number Generator
 // ============================================================
@@ -64,6 +69,24 @@ const BookingService = {
     const dayDiff = Math.ceil((new Date(end) - new Date(start)) / (1000 * 60 * 60 * 24));
     if (dayDiff > 90) {
       throw new ValidationError('Date range cannot exceed 90 days');
+    }
+
+    // Keep the bookable horizon topped up before reading. This is what stops
+    // availability from silently running out (see ensureSlotCoverage). Extend
+    // to whichever is further: the rolling horizon, or the range being asked
+    // for. Non-fatal — if generation fails we still serve whatever exists
+    // rather than breaking the booking page outright.
+    try {
+      const horizonDate = new Date(Date.now() + SLOT_HORIZON_DAYS * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split('T')[0];
+      const target = end > horizonDate ? end : horizonDate;
+      const created = await BookingModel.ensureSlotCoverage(target);
+      if (created > 0) {
+        logger.info('Extended bookable slot horizon', { through: target, created });
+      }
+    } catch (err) {
+      logger.error('Failed to extend slot horizon', { error: err.message });
     }
 
     const result = await BookingModel.getAvailableSlots(start, end);
