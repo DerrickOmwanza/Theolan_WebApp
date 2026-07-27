@@ -50,21 +50,26 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 
 ### NEXT UP — pick up here
 
-**Self-service credential editing with forced re-sync** (the remaining half of item #30):
+**Email as a user-selectable OTP channel** (#1, escalated to high priority by #34).
 
-- Extend self-service editing (currently name/email on the Profile page) to also cover **phone**, for BOTH admin and customer users.
-- **Any credential change must force logout / revoke all sessions**, not just password. Phone and email changes currently do NOT trigger a forced re-login. The correct pattern already exists — see fixes #11 and #14 — and just needs extending.
+Safaricom numbers do not receive SMS OTPs at all, which means most Kenyan users currently cannot sign up. The user has decided to defer branded sender ID registration and instead **let users choose their channel — email or SMS — across every OTP flow**, so Safaricom users can reach their dashboards in the meantime.
+
+**Do NOT start building until SendGrid is confirmed working.** `emailService.js` silently no-ops when `SMTP_PASS`/`SENDGRID_API_KEY` is unset, and the contact form's notification email has never arrived — strong evidence it is not configured. Building on top of that would replace one dead channel with another. See #1 for the full dependency list, including sender verification and the `FROM_EMAIL` domain question.
 
 ---
 
 ## 🔴 Open — needs action
 
-### 1. Email fallback for password reset
+### 1. Email as a user-selectable OTP channel 🔴 NOW HIGH PRIORITY
 
-- **Flagged:** Phase 1.4 (Forgot/Reset Password)
-- **Current state:** Reset is SMS-only via Africa's Talking OTP. No email component in the flow.
-- **Decision:** User wants email fallback added. SendGrid is already configured elsewhere (emailService.js exists) so this extends existing infra.
-- **Status:** Queued — see spec at the bottom of this file.
+- **Flagged:** Phase 1.4 (Forgot/Reset Password). **Escalated** after #34.
+- **Original scope:** an email fallback for password reset only.
+- **Revised scope (user decision):** users choose their own channel — **email OR SMS** — across every OTP flow, so Safaricom users can register, log in, and reach their dashboards while SMS delivery to Safaricom remains broken (#34). Branded sender ID registration is deferred to a later date; this is the interim path to a usable app.
+- **Why this is now urgent, not nice-to-have:** per #34, Safaricom users currently cannot complete signup at all. Email is the only OTP channel not blocked by the sender ID problem.
+- **Hard dependency, unverified:** `emailService.js` uses nodemailer over `smtp.sendgrid.net:587` with `SMTP_PASS || SENDGRID_API_KEY`. If that variable is unset, `createTransporter()` returns null and **every send silently no-ops** — the contact form's notification email (#5) never arrived, which suggests exactly this. Building email OTP before confirming SendGrid actually delivers would swap one dead channel for another.
+- **Second gating factor:** `FROM_EMAIL` defaults to `noreply@theolan.co.ke`. SendGrid rejects mail from unverified sender identities, so the domain or single sender must be verified in SendGrid regardless of the API key. Note the domain here (`theolan.co.ke`) differs from the site domain (`olanallumint.co.ke`), which itself doesn't resolve — worth resolving which domain the business actually controls.
+- **Also needs deciding:** email is currently OPTIONAL at signup. A Safaricom user with no email on file has no working channel at all. Making email required — or required when the user picks the email channel — is part of this work, not separate from it.
+- **Status:** 🔴 Next up, pending SendGrid verification.
 
 ### 2. Refresh tokens table has no cleanup mechanism
 
@@ -354,6 +359,48 @@ Deactivation also calls `revokeAllUserTokens`, so refresh tokens die alongside t
 - **Interim approach used:** strip carriage returns from only the touched files before staging, then `git add` by explicit path. Both commits so far are clean as a result.
 - **Proper fix, deferred:** a separate, clearly-labeled commit adding `.gitattributes` with `* text=auto eol=lf` followed by `git add --renormalize .`. Not mixed into feature work, because it rewrites `git blame` for every file in the repo and this history is the audit trail for the whole project. Best done when nothing else is in flight.
 
+### 34. 🔴 SMS OTP does not reach Safaricom numbers — LAUNCH BLOCKER
+
+- **Discovered:** while testing the phone-change flow (#35). OTP arrived instantly on an Airtel number; Safaricom numbers receive nothing.
+- **Root cause (not a code bug):** the Africa's Talking dashboard shows messages going out with sender ID `AFRICASTKNG` — AT's shared default, used when an account has no registered branded sender ID. Safaricom filters unregistered alphanumeric sender IDs; Airtel is more permissive. **The dashboard reports status `Sent` and the account is still charged (KES 0.80)** — AT accepted and billed the message, Safaricom dropped it downstream. Check the delivery report, not the Sent column.
+- **Blast radius — every flow sharing `sendSMS`:**
+
+  | Flow | Safaricom user impact |
+  |---|---|
+  | Signup OTP | **Cannot create an account at all** |
+  | Password reset | Cannot recover their account |
+  | Phone change (#35) | Cannot verify the new number |
+  | Booking confirmations | Never arrive |
+
+  Safaricom is the dominant carrier in Kenya, so as things stand the majority of prospective customers cannot complete signup. This is the single biggest blocker in the project.
+
+- **Proper fix, DEFERRED by user decision:** register a branded sender ID via Product Request in the AT dashboard. Public documentation as of July 2026 states KES 7,500 + 16% VAT = **KES 8,700 one-off** covering Safaricom and Airtel, approval in roughly 2–5 business days, Safaricom accepting submissions Mon/Thu before noon. Requires a letter on company letterhead, sample messages, registration certificate and KRA PIN. ID capped at 11 characters, must be non-generic and match the company name (e.g. `THEOLAN`). **Confirm cost and process directly with Africa's Talking — these figures are from public docs, not the account.**
+- **Interim fix, IN PROGRESS:** give users a choice of OTP channel, email or SMS — see #1, now escalated to high priority.
+- **Status:** 🔴 Open. Interim path being built; branded sender ID scheduled for later.
+
+### 35. Self-service credential editing with forced re-sync ✅ BUILT & VERIFIED
+
+Closes the second half of #30.
+
+**Structural finding first:** `/account/profile` and `/account/security` sat inside `ProtectedRoute allowedRoles={["client"]}`, so **admins were bounced to /403 and had no self-service surface at all** — a newly invited admin could not change their own password except via the forgot-password SMS flow. Fixed by adding `/admin/account/profile` and `/admin/account/security`, reusing the same components inside AdminLayout, with sidebar entries. `SecurityPage` already redirected to `/auth/login` role-agnostically, so it needed no change.
+
+**Phone change — two steps:**
+
+- `POST /profile/phone/request` — takes the new number plus the **current password**, sends a 6-digit OTP to the NEW number, changes nothing yet.
+- `POST /profile/phone/confirm` — verifies the OTP, applies the change, marks the number verified, and calls `revokeAllUserTokens`. The frontend then calls `logout()` and redirects, so local state matches the server rather than leaving a dead session in localStorage.
+
+**Decisions taken:**
+
+- **Forced logout applies to phone and password only, not email.** Phone is the login identifier; email is not, so logging someone out for correcting an email typo is friction with no security gain.
+- **Current password required to change phone.** `otp_codes` rows carry no `user_id`, so a valid session alone must not be enough to retarget the login identifier — this mirrors `changePassword`'s existing guard.
+- **Rate limiter added** to the OTP endpoint (5 per 15 min). `/api/v1/profile` is NOT behind the `authLimiter` used for `/auth`, so without it any logged-in user could fire unlimited SMS at arbitrary numbers on the company's Africa's Talking balance — a billing hole, not just abuse.
+- **Ownership re-checked at confirm time**, not only at request time, since someone could register that number in the window between steps.
+- `otp_codes.type` is an unconstrained varchar, so `'phone_change'` needed no migration. Brute-force protection came free — `findValidOTP` already increments attempts and refuses after 5.
+
+**Verified live:** wrong password → "Current password is incorrect" with **no SMS sent** (confirmed against the AT message log — exactly one message billed, only after the password check passed); own number → "That is already your phone number"; real change → OTP delivered → confirmed → signed out → logged in with the new number → sidebar and profile both show it.
+
+**Status:** ✅ Closed. Note the verification only succeeded because an Airtel number was used — see #34.
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed
@@ -386,8 +433,8 @@ Report back, then wait for my decision on the approach before writing any code.
 
 ### Other open items
 
+- **Branded Africa's Talking sender ID** (#34) — deferred by decision, but this is the real fix for Safaricom SMS. Until it's done, SMS-only users on Safaricom are locked out.
 - **Admin Gallery pagination** (#26) — abandoned after file corruption, needs a fresh careful attempt.
-- **Self-service credential editing + forced logout** (#30.2) — next up.
 - **Shower cubicles** — mentioned twice in the client's intake form, no product/category exists.
 - **M-Pesa fully untestable** without real Daraja credentials (user hasn't signed up).
 - **Gallery photo DB rows** not reconstructed after the Neon migration — Cloudinary files still exist, need re-upload via admin panel.
