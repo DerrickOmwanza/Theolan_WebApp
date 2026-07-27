@@ -98,7 +98,26 @@ const uploadGallerySchema = Joi.object({
   published: Joi.boolean().optional().default(true)
 });
 
+/**
+ * Fields the admin gallery edit form is allowed to change.
+ *
+ * NOTE: image_url, category and finish were previously MISSING here. Because
+ * validate() runs with stripUnknown: true, the edit form's values for those
+ * three were silently discarded — the request still returned 200 and the UI
+ * showed a success toast, while the fields never changed. Any field the edit
+ * form sends must be listed here, or it will fail silently.
+ */
 const updateGallerySchema = Joi.object({
+  image_url: Joi.string().uri().max(500).optional(),
+  category: Joi.string()
+    .valid(...CATEGORIES)
+    .optional()
+    .messages({ 'any.only': 'Category must be one of: ' + CATEGORIES.join(', ') }),
+  finish: Joi.string()
+    .valid(...FINISHES)
+    .optional()
+    .allow(null, '')
+    .messages({ 'any.only': 'Finish must be one of: ' + FINISHES.join(', ') }),
   project_name: Joi.string().trim().max(255).allow('', null).optional(),
   location: Joi.string().trim().max(255).allow('', null).optional(),
   description: Joi.string().trim().max(2000).allow('', null).optional(),

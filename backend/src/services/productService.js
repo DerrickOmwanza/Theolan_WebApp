@@ -316,21 +316,36 @@ const ProductService = {
    * @returns {Promise<Object>} Updated photo
    */
   updateGalleryPhoto: async (photoId, updates) => {
-    const updated = await ProductModel.updateGalleryPhoto(photoId, updates);
+    // The edit form sends "" for an unset finish, but gallery_photos_finish_check
+    // only permits the ten real finishes — NULL passes the constraint, "" does
+    // not. Normalise before writing, or the update dies at the database.
+    const payload = { ...updates };
+    if (payload.finish === '') {
+      payload.finish = null;
+    }
+
+    const updated = await ProductModel.updateGalleryPhoto(photoId, payload);
     if (!updated) {
       throw new NotFoundError('Gallery photo not found');
     }
 
-    logger.info('Gallery photo updated', { photoId });
+    logger.info('Gallery photo updated', { photoId, fields: Object.keys(payload) });
 
+    // Return the full record — previously only three fields came back, which
+    // made it impossible for the client to notice fields that hadn't applied.
     return {
       success: true,
       message: 'Gallery photo updated successfully',
       data: {
         id: updated.id,
+        image_url: updated.image_url,
+        category: updated.category,
+        finish: updated.finish,
         project_name: updated.project_name,
+        location: updated.location,
         description: updated.description,
-        published: updated.published
+        published: updated.published,
+        media_type: updated.media_type
       }
     };
   },
