@@ -29,7 +29,7 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 7. **Large in-place file edits on big files have repeatedly failed** (AdminGalleryPage.jsx, admin invite files) — symptoms: "corrupted/truncated" claims, inconsistent line counts, 0-byte writes, phantom commit hashes. When this happens: stop, demand raw `git status`/`git diff --stat`/`git log`, and use smaller increments.
 8. **product_rates gotcha:** `products` has `base_price_per_sqm_kes`, but the Quote calculator reads pricing from the SEPARATE `product_rates` table. Any new product needs BOTH rows or it shows "pricing not yet available."
 9. **Validation exists at TWO OR THREE levels.** A zod schema on the frontend, a Joi schema in the backend, AND a Postgres CHECK constraint. Fixing one without the others has caused repeated "fixed the validation but the DB still rejects it" surprises — categories, finishes, service_types, and phone format have all hit this.
-10. **Prefer a migration over manual SQL for schema changes.** `start.sh` runs `migrate:latest` on deploy, so a migration applies itself and keeps code and DB in sync. Manual TablePlus changes create drift — a fresh environment would come up with the OLD schema. Several past constraint changes (categories, finishes, service_types) were applied manually and are NOT in migrations; this drift still exists.
+10. **Always use a migration for schema changes — never leave a manual TablePlus change as the only record.** `start.sh` runs `migrate:latest` on deploy, so a migration applies itself and keeps code and DB in sync. **This is not theoretical: it has already cost this project once.** Fix #18 (12 booking service types) was applied by hand, was never written to a migration, and was silently lost in the Neon move — leaving six advertised services unbookable in production for over a month, undetected, because the Joi layer still accepted them. See #36. A hand-applied schema change survives only until the next database move.
 11. **Before any `ADD CONSTRAINT` migration, pre-flight it in TablePlus.** `ADD CONSTRAINT` validates existing rows and a failure crash-loops Render (see #15). Run `SELECT ... WHERE col !~ 'pattern'` and confirm zero rows first.
 12. **Never leave placeholders in SQL handed to the user.** A sanity-check query containing `'<same regex>'` was pasted literally and silently tested nothing, returning "Query 1 OK" with no result grid. Write queries out in full, or use a CTE so a value appears only once.
 13. **The working tree has CRLF line endings against an LF index.** `git status` shows ~147 files modified with ~20k churned lines that nobody edited. Use `git diff --ignore-cr-at-eol` to see reality. Before staging a CRLF file, strip its carriage returns (`sed -i 's/\r$//'` or the PowerShell equivalent), otherwise the commit carries hundreds of junk lines. Stage by explicit path — never `git add .`.
@@ -199,13 +199,14 @@ Three confirmed instances: Contact form (#5), Profile update (#10), Password cha
 - **Verified:** local upload works, appears in admin/public/Cloudinary; delete works for both upload methods; login (JSON) still fine.
 - **Status:** ✅ Closed.
 
-### 18. Booking form offered a service type the backend rejects ✅ FIXED
+### 18. Booking form offered a service type the backend rejects ✅ FIXED — then ⚠️ REGRESSED — now fixed properly in #36
 
 - **Root cause:** frontend offered 12 service types, backend accepted 6 — in both the Joi enum AND a `bookings_service_type_check` DB constraint.
 - **Bonus finding:** a stale unused schema file (`scripts/002_create_products_and_bookings_tables.js`) contains a third, different version of the same enum.
 - **Fix:** updated the Joi enum and the DB constraint (drop + recreate, one statement at a time) to allow all 12. **Manual, not in a migration — drift.**
-- **Verified:** all 12 service types work end to end.
-- **Status:** ✅ Closed.
+- **Verified at the time:** all 12 service types worked end to end.
+- **⚠️ THIS FIX SILENTLY REGRESSED — the single most instructive failure in this project.** The constraint was changed by hand on the **Render** database and never written into a migration. When the database moved to Neon (#28), only the two product constraints were re-applied; `bookings_service_type_check` was not, and reverted to the original 6. Nobody noticed for over a month, because the Joi layer still accepted all 12 — requests passed validation and then died at the database. **Six of twelve advertised services were unbookable in production** from the Neon migration until #36. Discovered only because #36 audited every constraint against the code.
+- **Status:** ✅ Closed properly as of #36, now enforced by a migration rather than by hand. See methodology note 10.
 
 ### 19. Hero image and logo were both 404 on the live site ✅ FIXED
 
@@ -401,6 +402,31 @@ Closes the second half of #30.
 
 **Status:** ✅ Closed. Note the verification only succeeded because an Airtel number was used — see #34.
 
+### 36. Enum CHECK constraints synced to the application in a migration ✅ FIXED
+
+- **Goal:** capture the constraint changes that had been applied by hand (and therefore existed in no migration file) so that any freshly migrated environment matches production.
+- **What the audit actually found — three live bugs, not just drift.** Dumping `pg_get_constraintdef` for all six enum constraints and comparing against the application's own validation lists showed:
+
+  | Constraint | Live before | Should be | Verdict |
+  |---|---|---|---|
+  | `products_category_check` | 10 | 10 | fine |
+  | `products_finish_check` | 10 | 10 | fine |
+  | `gallery_photos_category_check` | 10 | 10 | fine |
+  | `gallery_photos_finish_check` | **5** | 10 | **broken** |
+  | `bookings_service_type_check` | **6** | 12 | **broken — regression of #18** |
+  | `bookings_property_type_check` | **2** | 3 | **broken** |
+
+  1. **`bookings_service_type_check` had reverted to 6 values** — fix #18 was silently lost in the Neon migration. Six advertised services were unbookable in production.
+  2. **`bookings_property_type_check` never included `industrial`**, though `BookingPage.jsx` offers it and the Joi enum accepts it. Booking an industrial property failed at the database.
+  3. **`gallery_photos_finish_check` was never widened** past the original 5, while the admin gallery form offers 10 finishes. Uploading a photo with Clear, Brushed, White, Wood Effect or Natural finish failed.
+
+- **Fix:** migration `20240101000014_sync_enum_check_constraints.js`. Values are taken from the application's own lists (`productController.js` CATEGORIES/FINISHES, `bookingController.js` SERVICE_TYPES/PROPERTY_TYPES) so code and schema agree by construction. `DROP ... IF EXISTS` then `ADD` makes it idempotent regardless of a given database's current state.
+- **Preserved deliberately:** bookings use `curtain_wall` (singular), products use `curtain_walls` (plural). Normalising would break existing rows.
+- **`down()` will fail** if any row uses a widened value by the time it runs. That's intentional — silently rewriting live catalogue rows to permit a rollback would be worse than a loud error.
+- **Verified before deploy:** dry-ran `up()` against a fake knex object to print the 12 literal SQL statements; ran a UNION query across all six columns confirming zero existing rows would violate the new sets.
+- **Verified after deploy:** re-dumped all six constraints — every one now shows the wide set.
+- **Status:** ✅ Closed. The drift item is now removed from the open list, since the migration is the source of truth.
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed
@@ -438,7 +464,7 @@ Report back, then wait for my decision on the approach before writing any code.
 - **Shower cubicles** — mentioned twice in the client's intake form, no product/category exists.
 - **M-Pesa fully untestable** without real Daraja credentials (user hasn't signed up).
 - **Gallery photo DB rows** not reconstructed after the Neon migration — Cloudinary files still exist, need re-upload via admin panel.
-- **Manual constraint drift** — categories, finishes, and service_type constraints were applied by hand and exist in no migration. A fresh environment would come up wrong.
+- ~~**Manual constraint drift**~~ — ✅ closed by #36, which also caught three live bugs this drift had caused.
 - **`olanallumint.co.ke` does not serve the site** — DNS/domain config unresolved.
 - **Brand colour mismatch** — client requested cream/brown/black; live site uses charcoal/gold/cobalt/silver. User explicitly chose to leave this alone.
 - **Stale schema file** — `scripts/002_create_products_and_bookings_tables.js` holds a third, outdated version of the category/service enums. Not active, harmless, confusing if stumbled upon.
