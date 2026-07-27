@@ -10,12 +10,15 @@ import logger from '../middlewares/logger.js';
 // Constants
 // ============================================================
 
+// Mirrors frontend/src/data/taxonomy.js CATEGORIES and the DB CHECK constraints.
+// Change one, change all three, plus a migration.
 const CATEGORIES = [
-  'windows', 
-  'doors', 
-  'curtain_walls', 
-  'partitions', 
+  'windows',
+  'doors',
+  'curtain_walls',
+  'partitions',
   'balustrades',
+  'shower_cubicles',
   'stainless_steel_railings',
   'frameless_glass',
   'gypsum_ceilings',

@@ -8,31 +8,7 @@ import toast from "react-hot-toast";
 // Pagination constants - match public ProductsPage
 const ITEMS_PER_PAGE = 12;
 
-const CATEGORIES = [
-  { value: "windows", label: "Windows" },
-  { value: "doors", label: "Doors" },
-  { value: "curtain_walls", label: "Curtain Walls" },
-  { value: "partitions", label: "Partitions" },
-  { value: "balustrades", label: "Balustrades" },
-  { value: "stainless_steel_railings", label: "Stainless Steel Railings" },
-  { value: "frameless_glass", label: "Frameless Glass" },
-  { value: "gypsum_ceilings", label: "Gypsum Ceilings" },
-  { value: "kitchen_cabinets", label: "Kitchen Cabinets" },
-  { value: "floor_tiling", label: "Floor Tiling" },
-];
-
-const FINISHES = [
-  { value: "mill", label: "Mill" },
-  { value: "silver", label: "Silver" },
-  { value: "black", label: "Black" },
-  { value: "champagne", label: "Champagne" },
-  { value: "bronze", label: "Bronze" },
-  { value: "clear", label: "Clear" },
-  { value: "brushed", label: "Brushed" },
-  { value: "white", label: "White" },
-  { value: "wood_effect", label: "Wood Effect" },
-  { value: "natural", label: "Natural" },
-];
+import { CATEGORIES, FINISHES } from "../../data/taxonomy.js";
 
 export default function AdminProductsPage() {
   const { user } = useAuth();

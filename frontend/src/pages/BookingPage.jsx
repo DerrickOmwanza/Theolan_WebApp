@@ -6,20 +6,7 @@ import { useAuth } from "../contexts/AuthContext.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import DateTimePicker from "../components/DateTimePicker.jsx";
 
-const SERVICE_TYPES = [
-  { value: "windows", label: "Windows", icon: "🪟" },
-  { value: "doors", label: "Doors", icon: "🚪" },
-  { value: "curtain_wall", label: "Curtain Walls", icon: "🏢" },
-  { value: "partitions", label: "Partitions", icon: "🔲" },
-  { value: "balustrades", label: "Balustrades", icon: "🏗️" },
-  { value: "glazing", label: "Glazing", icon: "✨" },
-  { value: "aluminium_fabrications", label: "Aluminium Fabrications", icon: "🔧" },
-  { value: "stainless_steel_railings", label: "Stainless Steel Railings", icon: "🛡️" },
-  { value: "frameless_glass", label: "Frameless Glass & Sunroofs", icon: "🌅" },
-  { value: "gypsum_ceilings", label: "Gypsum Walls & Ceilings", icon: "🏛️" },
-  { value: "kitchen_cabinets", label: "Kitchen & Wardrobe Cabinets", icon: "🍳" },
-  { value: "floor_tiling", label: "Floor Tiling", icon: "⬜" },
-];
+import { SERVICE_TYPES } from "../data/taxonomy.js";
 
 const PROPERTY_TYPES = [
   { value: "residential", label: "Residential" },

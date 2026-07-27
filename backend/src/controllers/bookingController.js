@@ -7,7 +7,10 @@ import { validate } from '../utils/validate.js';
 // Validation Schemas
 // ============================================================
 
-const SERVICE_TYPES = ['windows', 'doors', 'curtain_wall', 'partitions', 'balustrades', 'glazing', 'aluminium_fabrications', 'stainless_steel_railings', 'frameless_glass', 'gypsum_ceilings', 'kitchen_cabinets', 'floor_tiling'];
+// Mirrors frontend/src/data/taxonomy.js SERVICE_TYPES and bookings_service_type_check.
+// NOTE: bookings use 'curtain_wall' (singular) while product categories use
+// 'curtain_walls' (plural) — a pre-existing inconsistency, preserved on purpose.
+const SERVICE_TYPES = ['windows', 'doors', 'curtain_wall', 'partitions', 'balustrades', 'glazing', 'shower_cubicles', 'aluminium_fabrications', 'stainless_steel_railings', 'frameless_glass', 'gypsum_ceilings', 'kitchen_cabinets', 'floor_tiling'];
 const PROPERTY_TYPES = ['residential', 'commercial', 'industrial'];
 const CONTACT_METHODS = ['sms', 'whatsapp', 'email'];
 const BOOKING_STATUSES = ['scheduled', 'completed', 'cancelled', 'no_show'];

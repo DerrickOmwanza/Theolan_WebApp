@@ -5,27 +5,10 @@ import { useAuth } from "../../contexts/AuthContext.jsx";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import toast from "react-hot-toast";
 
-const CATEGORIES = [
-  { value: "aluminium_fabrications", label: "Aluminium Fabrications" },
-  { value: "stainless_steel_railings", label: "Stainless Steel Railings & Balusters" },
-  { value: "frameless_glass", label: "Frameless Glass & Sunroofs" },
-  { value: "gypsum_ceilings", label: "Gypsum Walls & Ceilings" },
-  { value: "kitchen_cabinets", label: "Kitchen & Wardrobe Cabinets" },
-  { value: "floor_tiling", label: "Floor Tiling" },
-  { value: "windows", label: "Windows" },
-  { value: "doors", label: "Doors" },
-  { value: "curtain_walls", label: "Curtain Walls" },
-  { value: "partitions", label: "Partitions" },
-  { value: "balustrades", label: "Balustrades" },
-];
-
-const FINISHES = [
-  { value: "mill", label: "Mill" },
-  { value: "silver", label: "Silver" },
-  { value: "black", label: "Black" },
-  { value: "champagne", label: "Champagne" },
-  { value: "bronze", label: "Bronze" },
-];
+// Categories and finishes come from the shared taxonomy — this page previously
+// offered "aluminium_fabrications" (a booking service type, not a category),
+// which failed at the API, and only 5 of the 10 finishes.
+import { CATEGORIES, FINISHES } from "../../data/taxonomy.js";
 
 export default function AdminGalleryPage() {
   const { user } = useAuth();

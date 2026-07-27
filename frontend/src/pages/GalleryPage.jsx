@@ -7,30 +7,13 @@ import FeaturedProjects from "../components/FeaturedProjects.jsx";
 import ImageGalleryItem from "../components/ImageGalleryItem.jsx";
 import CustomSelect from "../components/CustomSelect.jsx";
 
-const CATEGORIES = [
-  { value: "", label: "All Categories" },
-  { value: "aluminium_fabrications", label: "Aluminium Fabrications" },
-  { value: "windows", label: "Windows" },
-  { value: "doors", label: "Doors" },
-  { value: "curtain_walls", label: "Curtain Walls" },
-  { value: "partitions", label: "Partitions" },
-  { value: "balustrades", label: "Balustrades" },
-  { value: "stainless_steel_railings", label: "Stainless Steel Railings & Balusters" },
-  { value: "frameless_glass", label: "Frameless Glass & Sunroofs" },
-  { value: "gypsum_ceilings", label: "Gypsum Walls & Ceilings" },
-  { value: "kitchen_cabinets", label: "Kitchen & Wardrobe Cabinets" },
-  { value: "floor_tiling", label: "Floor Tiling" },
-];
-
-// Need to add back FINISHES that was removed
-const FINISHES = [
-  { value: "", label: "All Finishes" },
-  { value: "mill", label: "Mill Finish" },
-  { value: "silver", label: "Silver Anodized" },
-  { value: "bronze", label: "Bronze" },
-  { value: "black", label: "Black Anodized" },
-  { value: "champagne", label: "Champagne" },
-];
+// Filter options come from the shared taxonomy. This page previously offered
+// "aluminium_fabrications" (a booking service type that matches no gallery
+// photo) and only 5 of the 10 finishes.
+import {
+  CATEGORY_FILTER_OPTIONS as CATEGORIES,
+  FINISH_FILTER_OPTIONS as FINISHES,
+} from "../data/taxonomy.js";
 
 // Note: LOCATIONS array reserved for future location-based filtering
 // eslint-disable-next-line no-unused-vars

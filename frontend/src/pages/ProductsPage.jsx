@@ -7,32 +7,12 @@ import CustomSelect from "../components/CustomSelect.jsx";
 // ============================================
 // UI Constants
 // ============================================
-const CATEGORIES = [
-  { value: "", label: "All Categories" },
-  { value: "balustrades", label: "Balustrades" },
-  { value: "curtain_walls", label: "Curtain Walls" },
-  { value: "doors", label: "Doors" },
-  { value: "partitions", label: "Partitions" },
-  { value: "stainless_steel_railings", label: "Stainless Steel Railings & Balusters" },
-  { value: "frameless_glass", label: "Frameless Glass & Sunroofs" },
-  { value: "gypsum_ceilings", label: "Gypsum Walls & Ceilings" },
-  { value: "kitchen_cabinets", label: "Kitchen & Wardrobe Cabinets" },
-  { value: "floor_tiling", label: "Floor Tiling" },
-  { value: "windows", label: "Windows" },
-];
-
-const FINISHES = [
-  { value: "", label: "All Finishes" },
-  { value: "bronze", label: "Bronze" },
-  { value: "silver", label: "Silver" },
-  { value: "black", label: "Black" },
-  { value: "champagne", label: "Champagne" },
-  { value: "white", label: "White" },
-  { value: "clear", label: "Clear" },
-  { value: "brushed", label: "Brushed" },
-  { value: "wood_effect", label: "Wood Effect" },
-  { value: "natural", label: "Natural" },
-];
+// Filter options come from the shared taxonomy. This page's finish list was
+// previously missing "mill" entirely, so mill-finish products were unfilterable.
+import {
+  CATEGORY_FILTER_OPTIONS as CATEGORIES,
+  FINISH_FILTER_OPTIONS as FINISHES,
+} from "../data/taxonomy.js";
 
 const SORT_OPTIONS = [
   { value: "", label: "Default" },
