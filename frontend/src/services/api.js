@@ -329,6 +329,9 @@ export const contactApi = {
 export const profileApi = {
   update: (data) => api.patch("/profile/me", data),
   changePassword: (data) => api.post("/profile/change-password", data),
+  // Phone change is two-step: OTP to the new number, then confirm.
+  requestPhoneChange: (data) => api.post("/profile/phone/request", data),
+  confirmPhoneChange: (data) => api.post("/profile/phone/confirm", data),
 };
 
 export default api;

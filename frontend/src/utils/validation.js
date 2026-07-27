@@ -203,6 +203,32 @@ export const profileSchema = z.object({
   email: z.string().email("Invalid email address").optional().or(z.literal("")),
 });
 
+// ============================================================
+// Phone Change Schemas
+// ============================================================
+
+export const requestPhoneChangeSchema = z.object({
+  new_phone: z
+    .string()
+    .transform(normalizePhone)
+    .pipe(
+      z
+        .string()
+        .regex(
+          phoneRegex,
+          "Must be a valid East African number (e.g. +254XXXXXXXXX)",
+        ),
+    ),
+  current_password: z.string().min(1, "Current password is required"),
+});
+
+export const confirmPhoneChangeSchema = z.object({
+  code: z
+    .string()
+    .length(6, "Verification code must be exactly 6 digits")
+    .regex(/^[0-9]+$/, "Verification code must contain only digits"),
+});
+
 export const changePasswordSchema = z
   .object({
     current_password: z.string().min(1, "Current password is required"),

@@ -35,6 +35,23 @@ const changePasswordSchema = Joi.object({
   })
 });
 
+const requestPhoneChangeSchema = Joi.object({
+  new_phone: Joi.string().required().messages({
+    'string.empty': 'New phone number is required'
+  }),
+  current_password: Joi.string()
+    .required()
+    .messages({ 'string.empty': 'Current password is required' })
+});
+
+const confirmPhoneChangeSchema = Joi.object({
+  new_phone: Joi.string().required(),
+  code: Joi.string()
+    .required()
+    .pattern(/^[0-9]{6}$/)
+    .messages({ 'string.pattern.base': 'Verification code must be 6 digits' })
+});
+
 /**
  * Validate request body against a Joi schema.
  */
@@ -77,6 +94,30 @@ const ProfileController = {
       req.body
     );
     const result = await ProfileService.changePassword(req.user.id, current_password, new_password);
+    res.status(200).json(result);
+  }),
+
+  /**
+   * POST /api/v1/profile/phone/request
+   * Step 1 of a phone change — sends an OTP to the new number.
+   */
+  requestPhoneChange: asyncHandler(async (req, res) => {
+    const { new_phone, current_password } = validate(requestPhoneChangeSchema, req.body);
+    const result = await ProfileService.requestPhoneChange(
+      req.user.id,
+      new_phone,
+      current_password
+    );
+    res.status(200).json(result);
+  }),
+
+  /**
+   * POST /api/v1/profile/phone/confirm
+   * Step 2 — verifies the OTP, applies the change, revokes all sessions.
+   */
+  confirmPhoneChange: asyncHandler(async (req, res) => {
+    const { new_phone, code } = validate(confirmPhoneChangeSchema, req.body);
+    const result = await ProfileService.confirmPhoneChange(req.user.id, new_phone, code);
     res.status(200).json(result);
   })
 };

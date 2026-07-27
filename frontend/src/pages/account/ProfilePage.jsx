@@ -1,8 +1,247 @@
-import { useForm } from "react-hook-form";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import toast from "react-hot-toast";
 import { useAuth } from "../../contexts/AuthContext.jsx";
-import { profileSchema } from "../../utils/validation.js";
+import { profileApi } from "../../services/api.js";
+import {
+  profileSchema,
+  requestPhoneChangeSchema,
+  confirmPhoneChangeSchema,
+} from "../../utils/validation.js";
+import LoadingSpinner from "../../components/LoadingSpinner.jsx";
+import CountryPhoneInput from "../../components/CountryPhoneInput.jsx";
+
+// ============================================================
+// Phone change — two steps: request an OTP, then confirm it
+// ============================================================
+
+function PhoneChangeSection({ currentPhone }) {
+  const { logout } = useAuth();
+  const navigate = useNavigate();
+  // 'idle' -> 'requesting' (form open) -> 'verifying' (code sent)
+  const [stage, setStage] = useState("idle");
+  const [pendingPhone, setPendingPhone] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const requestForm = useForm({
+    resolver: zodResolver(requestPhoneChangeSchema),
+    defaultValues: { new_phone: "+254", current_password: "" },
+  });
+
+  const confirmForm = useForm({
+    resolver: zodResolver(confirmPhoneChangeSchema),
+    defaultValues: { code: "" },
+  });
+
+  const reset = () => {
+    setStage("idle");
+    setPendingPhone("");
+    requestForm.reset();
+    confirmForm.reset();
+  };
+
+  const onRequest = async (data) => {
+    setSubmitting(true);
+    try {
+      const response = await profileApi.requestPhoneChange({
+        new_phone: data.new_phone,
+        current_password: data.current_password,
+      });
+      setPendingPhone(response.data?.data?.new_phone || data.new_phone);
+      setStage("verifying");
+      toast.success(response.data?.message || "Verification code sent");
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          "Could not send the verification code. Please try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const onConfirm = async (data) => {
+    setSubmitting(true);
+    try {
+      await profileApi.confirmPhoneChange({
+        new_phone: pendingPhone,
+        code: data.code,
+      });
+      toast.success("Phone number updated. Please log in with your new number.");
+      // The login identifier changed and the backend revoked every session —
+      // clear local auth state to match, rather than leaving a dead session.
+      await logout();
+      navigate("/auth/login");
+    } catch (err) {
+      toast.error(
+        err.response?.data?.message ||
+          "Verification failed. Check the code and try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div>
+      <label htmlFor="phone" className="input-label">
+        Phone Number
+      </label>
+      <input
+        id="phone"
+        type="tel"
+        className="input-field opacity-60 cursor-not-allowed"
+        value={currentPhone || ""}
+        disabled
+      />
+
+      {stage === "idle" && (
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="text-xs text-silver-500">
+            You log in with this number, so changing it needs verification.
+          </p>
+          <button
+            type="button"
+            onClick={() => setStage("requesting")}
+            className="text-sm font-medium text-cobalt-300 hover:text-cobalt whitespace-nowrap"
+          >
+            Change
+          </button>
+        </div>
+      )}
+
+      {/* ---------- Step 1: new number + current password ---------- */}
+      {stage === "requesting" && (
+        <div className="mt-4 p-4 rounded-md bg-charcoal-700/50 border border-charcoal-600 space-y-4">
+          <p className="text-sm text-silver-400">
+            We'll send a 6-digit code to the new number to confirm you can
+            receive messages on it.
+          </p>
+
+          <div>
+            <label htmlFor="new_phone" className="input-label">
+              New Phone Number
+            </label>
+            <Controller
+              name="new_phone"
+              control={requestForm.control}
+              render={({ field }) => (
+                <CountryPhoneInput
+                  id="new_phone"
+                  value={field.value}
+                  onChange={field.onChange}
+                  error={requestForm.formState.errors.new_phone?.message}
+                  placeholder="712345678"
+                />
+              )}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="current_password" className="input-label">
+              Current Password
+            </label>
+            <input
+              id="current_password"
+              type="password"
+              autoComplete="current-password"
+              className="input-field"
+              placeholder="Confirm it's you"
+              {...requestForm.register("current_password")}
+            />
+            {requestForm.formState.errors.current_password && (
+              <p className="input-error">
+                {requestForm.formState.errors.current_password.message}
+              </p>
+            )}
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={requestForm.handleSubmit(onRequest)}
+              className="btn-primary"
+            >
+              {submitting ? (
+                <LoadingSpinner size="sm" className="text-white" />
+              ) : (
+                "Send Verification Code"
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={reset}
+              className="px-4 py-2 text-sm text-silver-400 hover:text-warmwhite"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Step 2: enter the code ---------- */}
+      {stage === "verifying" && (
+        <div className="mt-4 p-4 rounded-md bg-charcoal-700/50 border border-cobalt/40 space-y-4">
+          <p className="text-sm text-silver-400">
+            Enter the 6-digit code sent to{" "}
+            <span className="text-warmwhite">{pendingPhone}</span>. You'll be
+            signed out once it's confirmed.
+          </p>
+
+          <div>
+            <label htmlFor="code" className="input-label">
+              Verification Code
+            </label>
+            <input
+              id="code"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              autoComplete="one-time-code"
+              className="input-field font-mono tracking-widest"
+              placeholder="123456"
+              {...confirmForm.register("code")}
+            />
+            {confirmForm.formState.errors.code && (
+              <p className="input-error">
+                {confirmForm.formState.errors.code.message}
+              </p>
+            )}
+          </div>
+
+          <div className="flex gap-3">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={confirmForm.handleSubmit(onConfirm)}
+              className="btn-primary"
+            >
+              {submitting ? (
+                <LoadingSpinner size="sm" className="text-white" />
+              ) : (
+                "Verify & Update"
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={reset}
+              className="px-4 py-2 text-sm text-silver-400 hover:text-warmwhite"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================
+// Profile page
+// ============================================================
 
 export default function ProfilePage() {
   const { user, updateProfile } = useAuth();
@@ -24,9 +263,10 @@ export default function ProfilePage() {
       await updateProfile(data);
       toast.success("Profile updated successfully");
     } catch (err) {
-      const message = err.response?.data?.error?.message ||
-                      err.response?.data?.message ||
-                      "Failed to update profile";
+      const message =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        "Failed to update profile";
       toast.error(message);
     }
   };
@@ -50,25 +290,7 @@ export default function ProfilePage() {
               className="input-field"
               {...register("name")}
             />
-            {errors.name && (
-              <p className="input-error">{errors.name.message}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="phone" className="input-label">
-              Phone Number
-            </label>
-            <input
-              id="phone"
-              type="tel"
-              className="input-field opacity-60 cursor-not-allowed"
-              value={user?.phone || ""}
-              disabled
-            />
-            <p className="text-xs text-silver-500 mt-1">
-              Phone number cannot be changed
-            </p>
+            {errors.name && <p className="input-error">{errors.name.message}</p>}
           </div>
 
           <div>
@@ -93,6 +315,12 @@ export default function ProfilePage() {
             </button>
           )}
         </form>
+
+        {/* Phone lives outside the name/email form: it has its own two-step
+            flow and its own submit, and nesting forms is invalid HTML. */}
+        <div className="mt-6 pt-6 border-t border-charcoal-600">
+          <PhoneChangeSection currentPhone={user?.phone} />
+        </div>
       </div>
     </div>
   );

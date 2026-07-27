@@ -135,6 +135,11 @@ export default function App() {
         <Route path="/admin/gallery" element={<AdminGalleryPage />} />
         <Route path="/admin/products" element={<AdminProductsPage />} />
         <Route path="/admin/admins" element={<AdminAccountsPage />} />
+        {/* Admins get their own self-service pages, reusing the same
+            components as clients but rendered inside AdminLayout. Without
+            these, an admin hitting /account/profile is bounced to /403. */}
+        <Route path="/admin/account/profile" element={<ProfilePage />} />
+        <Route path="/admin/account/security" element={<SecurityPage />} />
         {/* Old path kept so any existing bookmark still lands somewhere real */}
         <Route
           path="/admin/invite"
