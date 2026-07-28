@@ -1,8 +1,13 @@
-import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
 import { orderApi } from "../../services/api.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
+import Pagination from "../../components/Pagination.jsx";
 import { useAuth } from "../../contexts/AuthContext.jsx";
+
+// Without pagination this page silently showed only the backend's default
+// 20 most recent orders — the 21st order was invisible to the admin.
+const ITEMS_PER_PAGE = 20;
 
 const ORDER_STATUSES = [
   "quoted",
@@ -45,15 +50,25 @@ export default function AdminOrdersPage() {
   const { user } = useAuth();
   const [activeStatus, setActiveStatus] = useState("all");
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
+  const [page, setPage] = useState(1);
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ["admin-orders", activeStatus],
+    queryKey: ["admin-orders", activeStatus, page],
     queryFn: () =>
-      orderApi.adminList(
-        activeStatus !== "all" ? { status: activeStatus } : {},
-      ),
+      orderApi.adminList({
+        limit: ITEMS_PER_PAGE,
+        offset: (page - 1) * ITEMS_PER_PAGE,
+        ...(activeStatus !== "all" ? { status: activeStatus } : {}),
+      }),
     enabled: !!user && user.role === "admin",
+    placeholderData: keepPreviousData,
   });
+
+  // Changing the status filter must reset to page 1, or filtering while on a
+  // later page lands on an empty view.
+  useEffect(() => {
+    setPage(1);
+  }, [activeStatus]);
 
   const updateStatusMutation = useMutation({
     mutationFn: ({ orderId, status }) =>
@@ -69,6 +84,9 @@ export default function AdminOrdersPage() {
   });
 
   const orders = data?.data?.data || [];
+  // total lives under data.pagination.total, not data.total
+  const total = data?.data?.pagination?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
 
   const handleStatusChange = (orderId, newStatus) => {
     if (confirm(`Change order status to ${statusLabels[newStatus]}?`)) {
@@ -104,7 +122,8 @@ export default function AdminOrdersPage() {
           <p className="text-silver-400">View and update all client orders</p>
         </div>
         <div className="text-sm text-silver-500">
-          {orders.length} order{orders.length !== 1 ? "s" : ""}
+          {total} order{total !== 1 ? "s" : ""}
+          {totalPages > 1 && ` · page ${page} of ${totalPages}`}
         </div>
       </div>
 
@@ -191,6 +210,8 @@ export default function AdminOrdersPage() {
           ))}
         </div>
       )}
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
     </div>
   );
 }

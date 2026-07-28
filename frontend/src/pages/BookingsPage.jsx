@@ -1,9 +1,19 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import { bookingApi } from "../services/api.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
+import Pagination from "../components/Pagination.jsx";
 import toast from "react-hot-toast";
+
+// Previously unpaginated — a customer with more than 20 bookings could not see
+// the older ones, since the backend caps at 20 by default.
+const ITEMS_PER_PAGE = 20;
 
 const statusColors = {
   scheduled: "badge-scheduled",
@@ -18,10 +28,17 @@ export default function BookingsPage() {
   const [showConfirmDialog, setShowConfirmDialog] = useState(null);
   const [cancelError, setCancelError] = useState(null);
 
+  const [page, setPage] = useState(1);
+
   const { data, isLoading, error } = useQuery({
-    queryKey: ["bookings", user?.id],
-    queryFn: () => bookingApi.list(),
+    queryKey: ["bookings", user?.id, page],
+    queryFn: () =>
+      bookingApi.list({
+        limit: ITEMS_PER_PAGE,
+        offset: (page - 1) * ITEMS_PER_PAGE,
+      }),
     enabled: !!user,
+    placeholderData: keepPreviousData,
   });
 
   const cancelMutation = useMutation({
@@ -79,6 +96,8 @@ export default function BookingsPage() {
   }
 
   const bookings = data?.data?.data || [];
+  const totalBookings = data?.data?.pagination?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalBookings / ITEMS_PER_PAGE));
 
   return (
     <div>
@@ -206,6 +225,8 @@ export default function BookingsPage() {
           </p>
         </div>
       )}
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
     </div>
   );
 }

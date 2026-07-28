@@ -44,6 +44,37 @@ const generateOTPCode = () => {
  *
  * @returns {Promise<{channel: string, delivered: boolean}>}
  */
+// ============================================================
+// Opportunistic cleanup of dead auth rows
+// ============================================================
+
+const PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000; // at most once a day per instance
+let lastPruneAt = 0;
+
+/**
+ * Fire-and-forget pruning of expired OTPs and refresh tokens.
+ *
+ * Both tables grow with every login and every verification and were never
+ * cleaned. Run from the login path rather than a cron job, since Render's free
+ * tier spins the service down when idle and a scheduled task may never fire.
+ *
+ * Deliberately NOT awaited — cleanup must never slow down or fail a login.
+ */
+const maybePruneAuthRows = () => {
+  if (Date.now() - lastPruneAt < PRUNE_INTERVAL_MS) return;
+  lastPruneAt = Date.now();
+
+  UserModel.pruneExpiredAuthRows()
+    .then(({ otps, tokens }) => {
+      if (otps > 0 || tokens > 0) {
+        logger.info('Pruned expired auth rows', { otps, tokens });
+      }
+    })
+    .catch((err) => {
+      logger.error('Auth row prune failed', { error: err.message });
+    });
+};
+
 const deliverOTP = async ({ channel, phone, email, code, purpose }) => {
   const useEmail = channel === 'email' && !!email;
 
@@ -266,6 +297,9 @@ const AuthService = {
     await UserModel.update(user.id, { last_login_at: new Date() });
 
     logger.info('User logged in', { userId: user.id, role: user.role });
+
+    // Housekeeping — not awaited, cannot delay or fail the login
+    maybePruneAuthRows();
 
     return {
       success: true,

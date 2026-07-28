@@ -135,6 +135,42 @@ const UserModel = {
       .update({ is_used: true, used_at: db.fn.now() });
   },
 
+  /**
+   * Delete OTP codes and refresh tokens that can never be used again.
+   *
+   * WHY: nothing in this codebase ever pruned these. Every login inserts a
+   * refresh_tokens row and every verification inserts an otp_codes row, both
+   * kept forever — a slow leak that grows the database and gradually slows
+   * queries over the years.
+   *
+   * Called opportunistically from normal request paths rather than a cron job,
+   * because Render's free tier spins the service down when idle and a scheduled
+   * task may simply never run (the same reasoning as the booking slot horizon).
+   *
+   * Deliberately conservative — only removes rows that are already dead:
+   *   - OTPs that are expired or used, older than the retention window
+   *   - refresh tokens that are expired or revoked, older than the window
+   * Active sessions and valid codes are never touched.
+   *
+   * @param {number} retentionDays - grace period, keeps recent rows for audit
+   * @returns {Promise<{otps: number, tokens: number}>} rows deleted
+   */
+  pruneExpiredAuthRows: async (retentionDays = 7) => {
+    const cutoff = new Date(Date.now() - retentionDays * 24 * 60 * 60 * 1000);
+
+    const otps = await db('otp_codes')
+      .where('created_at', '<', cutoff)
+      .andWhere((qb) => qb.where('is_used', true).orWhere('expires_at', '<', db.fn.now()))
+      .del();
+
+    const tokens = await db('refresh_tokens')
+      .where('created_at', '<', cutoff)
+      .andWhere((qb) => qb.where('is_revoked', true).orWhere('expires_at', '<', db.fn.now()))
+      .del();
+
+    return { otps, tokens };
+  },
+
   // ============================================================
   // Refresh Token Queries
   // ============================================================

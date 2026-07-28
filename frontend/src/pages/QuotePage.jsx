@@ -88,7 +88,9 @@ export default function QuotePage() {
   // Fetch products for dropdown
   const { data: productsData, isLoading: productsLoading, isError: productsError } = useQuery({
     queryKey: ['products', 'all'],
-    queryFn: () => productApi.list({ limit: 100 }),
+    // The dropdown needs every product in one request. 500 is the backend
+    // maximum; at the previous 100 the 101st product was silently unselectable.
+    queryFn: () => productApi.list({ limit: 500 }),
   });
   
   // Use API products if successful, fallback to LOCAL_PRODUCTS only on error

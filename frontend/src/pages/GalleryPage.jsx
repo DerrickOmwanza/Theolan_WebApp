@@ -121,8 +121,18 @@ export default function GalleryPage() {
         }),
   });
 
-  // Query for FULL gallery (lightbox navigation across all images)
+  // Query for FULL gallery (lightbox navigation across all images).
+  //
+  // LAZY: only fetched once the lightbox is actually opened. It used to run on
+  // every gallery page view, downloading every photo's metadata whether or not
+  // anyone opened the lightbox — a payload that grows with the gallery forever.
+  //
+  // CEILING: limit 1000 is the backend's maximum. Past 1000 published items the
+  // request would be rejected and this query would silently fall back to local
+  // placeholder data. Well beyond current scale (63), but it is a real ceiling
+  // and is recorded in the handover notes.
   const { data: allGalleryData } = useQuery({
+    enabled: lightboxIndex !== null,
     queryKey: ["gallery-all", category, finish, search],
     queryFn: () =>
       productApi
@@ -292,16 +302,16 @@ export default function GalleryPage() {
         ) : (
           <>
             <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-              {displayPhotos.map((photo, idx) => {
-                const allIndex = allPhotos.findIndex((p) => p.id === photo.id);
-                return (
-                  <ImageGalleryItem
-                    key={photo.id}
-                    photo={photo}
-                    onClick={() => openLightbox(allIndex >= 0 ? allIndex : idx)}
-                  />
-                );
-              })}
+              {displayPhotos.map((photo, idx) => (
+                <ImageGalleryItem
+                  key={photo.id}
+                  photo={photo}
+                  // Global index computed arithmetically rather than by
+                  // searching the full list — that search is what forced every
+                  // photo to be loaded up front just to render the grid.
+                  onClick={() => openLightbox(page * LIMIT + idx)}
+                />
+              ))}
             </div>
 
             {/* Pagination */}
@@ -402,7 +412,7 @@ export default function GalleryPage() {
                 <div className="flex gap-2">
                   {allPhotos[lightboxIndex].category && (
                     <span className="badge-cobalt text-xs capitalize">
-                      {allPhotos[lightboxIndex].category.replace("_", " ")}
+                      {allPhotos[lightboxIndex].category.replace(/_/g, " ")}
                     </span>
                   )}
                   {allPhotos[lightboxIndex].finish && (

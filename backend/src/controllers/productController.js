@@ -66,7 +66,12 @@ const productsQuerySchema = Joi.object({
   sort_by: Joi.string()
     .valid(...SORT_OPTIONS)
     .optional(),
-  limit: Joi.number().integer().min(1).max(100).default(20),
+  // Max raised from 100 to 500: the Quote page needs the whole catalogue in one
+  // request to populate its product dropdown, and at max 100 the 101st product
+  // would have been silently unquotable. Product rows are small, so 500 is a
+  // cheap ceiling. If the catalogue ever approaches it, the dropdown should
+  // become searchable/paginated rather than the limit being raised again.
+  limit: Joi.number().integer().min(1).max(500).default(20),
   offset: Joi.number().integer().min(0).default(0)
 });
 

@@ -1,9 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { orderApi } from "../services/api.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
+import Pagination from "../components/Pagination.jsx";
+
+// Previously unpaginated, so a customer with more than 20 orders simply could
+// not see the older ones — the backend caps at 20 by default.
+const ITEMS_PER_PAGE = 20;
 
 const ORDER_STATUSES = [
   "quoted",
@@ -60,13 +65,23 @@ function formatDate(dateStr) {
 export default function OrdersPage() {
   const { user } = useAuth();
   const [activeFilter, setActiveFilter] = useState("all");
+  const [page, setPage] = useState(1);
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["orders", user?.id, activeFilter],
+    queryKey: ["orders", user?.id, activeFilter, page],
     queryFn: () =>
-      orderApi.list(activeFilter !== "all" ? { status: activeFilter } : {}),
+      orderApi.list({
+        limit: ITEMS_PER_PAGE,
+        offset: (page - 1) * ITEMS_PER_PAGE,
+        ...(activeFilter !== "all" ? { status: activeFilter } : {}),
+      }),
     enabled: !!user,
+    placeholderData: keepPreviousData,
   });
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeFilter]);
 
   if (isLoading) {
     return (
@@ -100,6 +115,7 @@ export default function OrdersPage() {
 
   const orders = data?.data?.data || [];
   const totalOrders = data?.data?.pagination?.total || 0;
+  const totalPages = Math.max(1, Math.ceil(totalOrders / ITEMS_PER_PAGE));
 
   return (
     <div>
@@ -253,6 +269,8 @@ export default function OrdersPage() {
           })}
         </div>
       )}
+
+      <Pagination page={page} totalPages={totalPages} onChange={setPage} />
     </div>
   );
 }
