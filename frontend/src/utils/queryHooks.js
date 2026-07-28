@@ -199,8 +199,14 @@ export function useUpdateOrderStatus() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ orderId, status }) =>
-      orderApi.adminUpdate(orderId, { status }),
+    // Accepts optional milestone fields so this hook stays consistent with the
+    // admin orders page, which passes a customer-visible progress note.
+    mutationFn: ({ orderId, status, milestone_title, milestone_description }) =>
+      orderApi.adminUpdate(orderId, {
+        status,
+        ...(milestone_title ? { milestone_title } : {}),
+        ...(milestone_description ? { milestone_description } : {}),
+      }),
     onSuccess: (_, variables) => {
       // Invalidate all order-related queries
       queryClient.invalidateQueries({ queryKey: ["orders"] });

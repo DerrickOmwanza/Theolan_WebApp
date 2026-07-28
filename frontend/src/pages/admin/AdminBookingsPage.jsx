@@ -32,6 +32,7 @@ export default function AdminBookingsPage() {
   const [activeStatus, setActiveStatus] = useState("all");
   const [page, setPage] = useState(1);
   const [showConfirmDialog, setShowConfirmDialog] = useState(null);
+  const [cancelReason, setCancelReason] = useState("");
   const limit = 20;
   const queryClient = useQueryClient();
 
@@ -47,11 +48,17 @@ export default function AdminBookingsPage() {
   });
 
   const cancelMutation = useMutation({
-    mutationFn: ({ id }) => bookingApi.update(id, { status: "cancelled" }),
+    // `reason` is passed straight into the cancellation SMS by the backend.
+    mutationFn: ({ id, reason }) =>
+      bookingApi.update(id, {
+        status: "cancelled",
+        ...(reason ? { reason } : {}),
+      }),
     onSuccess: () => {
       toast.success("Booking cancelled successfully");
       queryClient.invalidateQueries({ queryKey: ["admin-bookings"] });
       setShowConfirmDialog(null);
+      setCancelReason("");
     },
     onError: () => {
       toast.error("Failed to cancel booking. Please try again.");
@@ -83,7 +90,10 @@ export default function AdminBookingsPage() {
   };
 
   const confirmCancel = (bookingId) => {
-    cancelMutation.mutate({ id: bookingId });
+    cancelMutation.mutate({
+      id: bookingId,
+      reason: cancelReason.trim() || undefined,
+    });
   };
 
   return (
@@ -197,12 +207,31 @@ export default function AdminBookingsPage() {
             <h3 className="text-lg font-heading font-bold text-warmwhite mb-4">
               Cancel Booking
             </h3>
-            <p className="text-silver-400 mb-6">
+            <p className="text-silver-400 mb-4">
               Are you sure you want to cancel this booking? This action will restore the time slot and send a confirmation SMS to the client.
             </p>
+
+            <div className="mb-6">
+              <label htmlFor="admin_cancel_reason" className="input-label">
+                Reason (optional — included in the client&apos;s SMS)
+              </label>
+              <input
+                id="admin_cancel_reason"
+                type="text"
+                maxLength={500}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="e.g. Technician unavailable, rescheduling"
+                className="input-field"
+              />
+            </div>
+
             <div className="flex gap-3 justify-end">
               <button
-                onClick={() => setShowConfirmDialog(null)}
+                onClick={() => {
+                  setShowConfirmDialog(null);
+                  setCancelReason("");
+                }}
                 className="btn-secondary"
               >
                 Keep Booking

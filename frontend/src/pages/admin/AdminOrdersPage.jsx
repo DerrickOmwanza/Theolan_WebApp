@@ -71,8 +71,14 @@ export default function AdminOrdersPage() {
   }, [activeStatus]);
 
   const updateStatusMutation = useMutation({
-    mutationFn: ({ orderId, status }) =>
-      orderApi.adminUpdate(orderId, { status }),
+    // milestone_description is optional and feeds the timeline the CUSTOMER sees
+    // on their order. Without it the backend falls back to a generic
+    // "Status changed to X" entry.
+    mutationFn: ({ orderId, status, milestone_description }) =>
+      orderApi.adminUpdate(orderId, {
+        status,
+        ...(milestone_description ? { milestone_description } : {}),
+      }),
     onSuccess: () => {
       setUpdatingOrderId(null);
       refetch();
@@ -89,10 +95,24 @@ export default function AdminOrdersPage() {
   const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
 
   const handleStatusChange = (orderId, newStatus) => {
-    if (confirm(`Change order status to ${statusLabels[newStatus]}?`)) {
-      setUpdatingOrderId(orderId);
-      updateStatusMutation.mutate({ orderId, status: newStatus });
-    }
+    if (!confirm(`Change order status to ${statusLabels[newStatus]}?`)) return;
+
+    // Uses prompt() to match this page's existing confirm()/alert() idiom.
+    // Cancelling the prompt returns null — treated as "no note", not as
+    // abandoning the status change the admin already confirmed.
+    const note = prompt(
+      `Optional note for the customer (appears on their order timeline).\n\n` +
+        `e.g. "Frames cut, powder-coating scheduled for Tuesday"\n\n` +
+        `Leave blank to use the default "Status changed to ${statusLabels[newStatus]}".`,
+      "",
+    );
+
+    setUpdatingOrderId(orderId);
+    updateStatusMutation.mutate({
+      orderId,
+      status: newStatus,
+      milestone_description: note?.trim() || undefined,
+    });
   };
 
   if (!user || user.role !== "admin") {

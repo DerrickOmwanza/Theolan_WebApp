@@ -9,6 +9,7 @@ import { bookingApi } from "../services/api.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import Pagination from "../components/Pagination.jsx";
+import DateTimePicker from "../components/DateTimePicker.jsx";
 import toast from "react-hot-toast";
 
 // Previously unpaginated — a customer with more than 20 bookings could not see
@@ -26,6 +27,11 @@ export default function BookingsPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [showConfirmDialog, setShowConfirmDialog] = useState(null);
+  const [cancelReason, setCancelReason] = useState("");
+  // Reschedule dialog state
+  const [rescheduleBooking, setRescheduleBooking] = useState(null);
+  const [newDate, setNewDate] = useState(null);
+  const [newTime, setNewTime] = useState(null);
   const [cancelError, setCancelError] = useState(null);
 
   const [page, setPage] = useState(1);
@@ -41,12 +47,68 @@ export default function BookingsPage() {
     placeholderData: keepPreviousData,
   });
 
+  // Available slots — only fetched once the reschedule dialog is opened.
+  const { data: slotsData, isLoading: slotsLoading } = useQuery({
+    queryKey: ["available-slots", "reschedule"],
+    queryFn: () => {
+      const from = new Date();
+      const to = new Date(Date.now() + 84 * 24 * 60 * 60 * 1000);
+      return bookingApi.getAvailableSlots({
+        start_date: from.toISOString().split("T")[0],
+        end_date: to.toISOString().split("T")[0],
+      });
+    },
+    enabled: rescheduleBooking !== null,
+  });
+
+  // API shape: response.data = { success, data: [{ date, slots: [...] }, ...] }
+  const slotsByDate = {};
+  const slotGroups = slotsData?.data?.data;
+  if (Array.isArray(slotGroups)) {
+    slotGroups.forEach((group) => {
+      if (group?.date && Array.isArray(group.slots)) {
+        slotsByDate[group.date] = group.slots;
+      }
+    });
+  }
+  const availableDates = Object.keys(slotsByDate).sort();
+
+  const closeReschedule = () => {
+    setRescheduleBooking(null);
+    setNewDate(null);
+    setNewTime(null);
+  };
+
+  const rescheduleMutation = useMutation({
+    // `status` is REQUIRED by the backend's update schema even when only the
+    // time is changing, so the existing status is sent alongside scheduled_at.
+    mutationFn: ({ id, scheduled_at }) =>
+      bookingApi.update(id, { status: "scheduled", scheduled_at }),
+    onSuccess: () => {
+      toast.success("Booking rescheduled — a confirmation SMS is on its way");
+      queryClient.invalidateQueries({ queryKey: ["bookings"] });
+      queryClient.invalidateQueries({ queryKey: ["available-slots"] });
+      closeReschedule();
+    },
+    onError: (error) => {
+      toast.error(
+        error.response?.data?.message ||
+          "Could not reschedule. That slot may have just been taken.",
+      );
+    },
+  });
+
   const cancelMutation = useMutation({
-    mutationFn: ({ id }) => bookingApi.update(id, { status: "cancelled" }),
+    mutationFn: ({ id, reason }) =>
+      bookingApi.update(id, {
+        status: "cancelled",
+        ...(reason ? { reason } : {}),
+      }),
     onSuccess: () => {
       toast.success("Booking cancelled successfully");
       queryClient.invalidateQueries({ queryKey: ["bookings"] });
       setShowConfirmDialog(null);
+      setCancelReason("");
       setCancelError(null);
     },
     onError: (error) => {
@@ -63,7 +125,7 @@ export default function BookingsPage() {
   };
 
   const confirmCancel = (booking) => {
-    cancelMutation.mutate({ id: booking.id });
+    cancelMutation.mutate({ id: booking.id, reason: cancelReason.trim() || undefined });
   };
 
   const cancelScheduledBooking = (booking) => {
@@ -166,6 +228,15 @@ export default function BookingsPage() {
                   
                   {booking.status === "scheduled" && canCancel && (
                     <button
+                      onClick={() => setRescheduleBooking(booking)}
+                      className="btn-ghost text-cobalt-300 hover:text-cobalt"
+                    >
+                      Reschedule
+                    </button>
+                  )}
+
+                  {booking.status === "scheduled" && canCancel && (
+                    <button
                       onClick={() => handleCancel(booking)}
                       disabled={cancelMutation.isPending}
                       className="btn-ghost text-red-400 hover:text-red-300"
@@ -186,6 +257,62 @@ export default function BookingsPage() {
         </div>
       )}
 
+      {/* Reschedule Dialog */}
+      {rescheduleBooking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="fixed inset-0 bg-black/60" onClick={closeReschedule} />
+          <div className="relative bg-charcoal-700 border border-charcoal-600 rounded-lg p-6 w-full max-w-lg mx-auto my-8">
+            <h3 className="text-lg font-heading font-bold text-warmwhite mb-2">
+              Reschedule Booking
+            </h3>
+            <p className="text-sm text-silver-400 mb-4">
+              Currently{" "}
+              <span className="text-warmwhite">
+                {rescheduleBooking.scheduled_at
+                  ? new Date(rescheduleBooking.scheduled_at).toLocaleString("en-KE", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })
+                  : "—"}
+              </span>
+              . Pick a new date and time — your original slot is released
+              automatically and we&apos;ll text you a confirmation.
+            </p>
+
+            <DateTimePicker
+              availableDates={availableDates}
+              slotsByDate={slotsByDate}
+              selectedDate={newDate}
+              selectedTime={newTime}
+              onSelectDate={(date) => {
+                setNewDate(date);
+                setNewTime(null);
+              }}
+              onSelectTime={(time) => setNewTime(time)}
+              loading={slotsLoading}
+            />
+
+            <div className="flex gap-3 justify-end mt-6">
+              <button onClick={closeReschedule} className="btn-secondary">
+                Keep Current Time
+              </button>
+              <button
+                onClick={() =>
+                  rescheduleMutation.mutate({
+                    id: rescheduleBooking.id,
+                    scheduled_at: newTime,
+                  })
+                }
+                disabled={!newTime || rescheduleMutation.isPending}
+                className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {rescheduleMutation.isPending ? "Rescheduling..." : "Confirm New Time"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Confirmation Dialog */}
       {showConfirmDialog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -194,12 +321,33 @@ export default function BookingsPage() {
             <h3 className="text-lg font-heading font-bold text-warmwhite mb-4">
               Cancel Booking
             </h3>
-            <p className="text-silver-400 mb-6">
+            <p className="text-silver-400 mb-4">
               Are you sure you want to cancel this booking? This action will restore the time slot and send a confirmation SMS to your phone.
             </p>
+
+            {/* The backend already passes this reason into the cancellation SMS
+                — it was simply never collected. */}
+            <div className="mb-6">
+              <label htmlFor="cancel_reason" className="input-label">
+                Reason (optional)
+              </label>
+              <input
+                id="cancel_reason"
+                type="text"
+                maxLength={500}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="e.g. No longer needed, rescheduling later"
+                className="input-field"
+              />
+            </div>
+
             <div className="flex gap-3 justify-end">
               <button
-                onClick={() => setShowConfirmDialog(null)}
+                onClick={() => {
+                  setShowConfirmDialog(null);
+                  setCancelReason("");
+                }}
                 className="btn-secondary"
               >
                 Keep Booking
