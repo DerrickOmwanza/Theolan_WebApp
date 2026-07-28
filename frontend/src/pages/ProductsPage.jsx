@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { productApi } from "../services/api.js";
 import CustomSelect from "../components/CustomSelect.jsx";
 
@@ -60,7 +60,9 @@ export default function ProductsPage() {
       limit: ITEMS_PER_PAGE,
       offset: (filterPage - 1) * ITEMS_PER_PAGE,
     }),
-    keepPreviousData: true,
+    // v5 API — `keepPreviousData: true` was removed in v5 and silently ignored,
+    // which is why paging here flashed a loading state.
+    placeholderData: keepPreviousData,
   });
 
   // Extract data and map image_url to image for UI compatibility

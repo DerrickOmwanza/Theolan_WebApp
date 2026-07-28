@@ -1,5 +1,10 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import { productApi } from "../../services/api.js";
 import { useAuth } from "../../contexts/AuthContext.jsx";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
@@ -45,7 +50,10 @@ export default function AdminGalleryPage() {
         ...(activeCategory !== "all" ? { category: activeCategory } : {}),
       }),
     enabled: !!user && user.role === "admin",
-    keepPreviousData: true,
+    // v5 API. `keepPreviousData: true` was REMOVED in v5 and is silently
+    // ignored — which made `data` undefined between pages and caused the
+    // clamp effect below to bounce every page change back to page 1.
+    placeholderData: keepPreviousData,
   });
 
   // Switching category resets to page 1 — otherwise filtering while on page 4
@@ -56,8 +64,15 @@ export default function AdminGalleryPage() {
 
   // Deleting the last item on the last page would otherwise strand the admin on
   // an empty page with no way back except the browser.
+  //
+  // GUARD: only clamp once a real total has arrived. Without this check, an
+  // in-flight fetch (data undefined) reads total as 0, computes 1 page, and
+  // "corrects" the user back to page 1 on every single page change.
   useEffect(() => {
-    const pages = Math.max(1, Math.ceil((data?.data?.pagination?.total ?? 0) / ITEMS_PER_PAGE));
+    const total = data?.data?.pagination?.total;
+    if (total === undefined || total === null) return;
+
+    const pages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
     if (page > pages) {
       setPage(pages);
     }
