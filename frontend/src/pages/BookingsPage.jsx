@@ -205,6 +205,10 @@ export default function BookingsPage() {
                     {booking.service_type}
                   </p>
                   <p className="text-sm text-silver-500">
+                    {/* timeZone: "UTC" is deliberate. Slots are stored as plain
+                        wall-clock business hours (09:00–16:30), so converting to
+                        the viewer's local zone shifted every booking by +3 and
+                        made the chosen time look like it had changed itself. */}
                     {new Date(booking.scheduled_at).toLocaleDateString("en-KE", {
                       weekday: "short",
                       day: "numeric",
@@ -212,6 +216,7 @@ export default function BookingsPage() {
                       year: "numeric",
                       hour: "2-digit",
                       minute: "2-digit",
+                      timeZone: "UTC",
                     })}
                   </p>
                 </div>
@@ -272,6 +277,7 @@ export default function BookingsPage() {
                   ? new Date(rescheduleBooking.scheduled_at).toLocaleString("en-KE", {
                       dateStyle: "medium",
                       timeStyle: "short",
+                      timeZone: "UTC",
                     })
                   : "—"}
               </span>
@@ -317,7 +323,10 @@ export default function BookingsPage() {
       {showConfirmDialog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/60" onClick={() => setShowConfirmDialog(null)} />
-          <div className="bg-charcoal-700 border border-charcoal-600 rounded-lg p-6 w-full max-w-md mx-auto">
+          {/* `relative` is REQUIRED: the backdrop above is positioned (fixed)
+              while this box was static, so the backdrop painted on top of it and
+              swallowed every click — the dialog looked frozen. */}
+          <div className="relative bg-charcoal-700 border border-charcoal-600 rounded-lg p-6 w-full max-w-md mx-auto">
             <h3 className="text-lg font-heading font-bold text-warmwhite mb-4">
               Cancel Booking
             </h3>

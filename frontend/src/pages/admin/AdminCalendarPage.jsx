@@ -4,11 +4,14 @@ import { bookingApi } from "../../services/api.js";
 import { useAuth } from "../../contexts/AuthContext.jsx";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 
+// timeZone: "UTC" — booking slots are stored as wall-clock business hours, not
+// timezone-aware instants. See BookingsPage for the full explanation.
 function formatDate(dateStr) {
   return new Date(dateStr).toLocaleDateString("en-KE", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   });
 }
 
@@ -16,6 +19,7 @@ function formatTime(dateStr) {
   return new Date(dateStr).toLocaleTimeString("en-KE", {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "UTC",
   });
 }
 

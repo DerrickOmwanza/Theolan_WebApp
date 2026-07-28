@@ -5,11 +5,15 @@ import { useAuth } from "../../contexts/AuthContext.jsx";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import toast from "react-hot-toast";
 
+// timeZone: "UTC" is deliberate — booking slots are stored as plain wall-clock
+// business hours, not timezone-aware instants. Converting to the viewer's local
+// zone shifted every time by +3 in Kenya.
 function formatDate(dateStr) {
   return new Date(dateStr).toLocaleDateString("en-KE", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   });
 }
 
@@ -17,6 +21,7 @@ function formatTime(dateStr) {
   return new Date(dateStr).toLocaleTimeString("en-KE", {
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: "UTC",
   });
 }
 
@@ -203,7 +208,9 @@ export default function AdminBookingsPage() {
       {showConfirmDialog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/60" onClick={() => setShowConfirmDialog(null)} />
-          <div className="bg-charcoal-700 border border-charcoal-600 rounded-lg p-6 w-full max-w-md mx-auto">
+          {/* `relative` is REQUIRED — without it the fixed backdrop paints over
+              this static box and blocks all clicks. */}
+          <div className="relative bg-charcoal-700 border border-charcoal-600 rounded-lg p-6 w-full max-w-md mx-auto">
             <h3 className="text-lg font-heading font-bold text-warmwhite mb-4">
               Cancel Booking
             </h3>
