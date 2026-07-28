@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { productApi } from "../../services/api.js";
 import { useAuth } from "../../contexts/AuthContext.jsx";
@@ -10,10 +10,14 @@ import toast from "react-hot-toast";
 // which failed at the API, and only 5 of the 10 finishes.
 import { CATEGORIES, FINISHES } from "../../data/taxonomy.js";
 
+// Matches the public Gallery and Admin Products pages
+const ITEMS_PER_PAGE = 12;
+
 export default function AdminGalleryPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [activeCategory, setActiveCategory] = useState("all");
+  const [page, setPage] = useState(1);
   const [showUploadForm, setShowUploadForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
@@ -30,22 +34,40 @@ export default function AdminGalleryPage() {
     published: true,
   });
 
+  // Page must be part of the key, or React Query serves cached page-1 data
+  // for every page — the exact bug found on Admin Products (#26).
   const { data, isLoading } = useQuery({
-    queryKey: ["admin-gallery", activeCategory],
+    queryKey: ["admin-gallery", activeCategory, page],
     queryFn: () =>
-      productApi.getGallery(
-        activeCategory !== "all"
-          ? { category: activeCategory, limit: 100 }
-          : { limit: 100 },
-      ),
+      productApi.getGallery({
+        limit: ITEMS_PER_PAGE,
+        offset: (page - 1) * ITEMS_PER_PAGE,
+        ...(activeCategory !== "all" ? { category: activeCategory } : {}),
+      }),
     enabled: !!user && user.role === "admin",
+    keepPreviousData: true,
   });
+
+  // Switching category resets to page 1 — otherwise filtering while on page 4
+  // lands on an empty page.
+  useEffect(() => {
+    setPage(1);
+  }, [activeCategory]);
+
+  // Deleting the last item on the last page would otherwise strand the admin on
+  // an empty page with no way back except the browser.
+  useEffect(() => {
+    const pages = Math.max(1, Math.ceil((data?.data?.pagination?.total ?? 0) / ITEMS_PER_PAGE));
+    if (page > pages) {
+      setPage(pages);
+    }
+  }, [data, page]);
 
   // Upload mutation
   const uploadMutation = useMutation({
     mutationFn: (payload) => productApi.uploadGallery(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries(["admin-gallery"]);
+      queryClient.invalidateQueries({ queryKey: ["admin-gallery"] });
       toast.success("Image uploaded successfully");
       setShowUploadForm(false);
       resetForm();
@@ -59,7 +81,7 @@ export default function AdminGalleryPage() {
   const deleteMutation = useMutation({
     mutationFn: (id) => productApi.deleteGallery(id),
     onSuccess: () => {
-      queryClient.invalidateQueries(["admin-gallery"]);
+      queryClient.invalidateQueries({ queryKey: ["admin-gallery"] });
       toast.success("Image deleted successfully");
     },
     onError: () => {
@@ -71,7 +93,7 @@ export default function AdminGalleryPage() {
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => productApi.updateGallery(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries(["admin-gallery"]);
+      queryClient.invalidateQueries({ queryKey: ["admin-gallery"] });
       toast.success("Image updated successfully");
       setEditingId(null);
     },
@@ -189,10 +211,14 @@ export default function AdminGalleryPage() {
   }
 
   const items = data?.data?.data || [];
-  const categories = [
-    "all",
-    ...new Set(items.map((item) => item.category).filter(Boolean)),
-  ];
+  // NOTE: total lives under data.pagination.total, NOT data.total — reading the
+  // wrong level caused a "Page 1 of 1" bug on the public Products page (#4).
+  const total = data?.data?.pagination?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / ITEMS_PER_PAGE));
+
+  // Derived from the shared taxonomy rather than from `items`, which would only
+  // ever contain the categories present on the CURRENT page once paginated.
+  const categories = ["all", ...CATEGORIES.map((c) => c.value)];
 
   return (
     <div>
@@ -208,7 +234,8 @@ export default function AdminGalleryPage() {
         </div>
         <div className="flex items-center gap-3">
           <span className="text-sm text-silver-500">
-            {items.length} item{items.length !== 1 ? "s" : ""}
+            {total} item{total !== 1 ? "s" : ""}
+            {totalPages > 1 && ` · page ${page} of ${totalPages}`}
           </span>
           <button
             onClick={() => {
@@ -513,7 +540,9 @@ export default function AdminGalleryPage() {
                 : "bg-charcoal-700 text-silver-400 hover:text-warmwhite hover:bg-charcoal-600"
             }`}
           >
-            {cat.replace("_", " ")}
+            {/* /_/g, not "_" — replace() only swaps the first underscore, so
+                "stainless_steel_railings" rendered as "stainless steel_railings" */}
+            {cat.replace(/_/g, " ")}
           </button>
         ))}
       </div>
@@ -695,6 +724,44 @@ export default function AdminGalleryPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2 mt-8">
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page === 1}
+            className="px-4 py-2 rounded-md text-sm font-medium bg-charcoal-700 text-silver-300 hover:text-warmwhite disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            Previous
+          </button>
+
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              onClick={() => setPage(n)}
+              className={`w-9 h-9 rounded-md text-sm font-medium transition-colors ${
+                n === page
+                  ? "bg-cobalt text-white"
+                  : "bg-charcoal-700 text-silver-300 hover:text-warmwhite"
+              }`}
+            >
+              {n}
+            </button>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page === totalPages}
+            className="px-4 py-2 rounded-md text-sm font-medium bg-charcoal-700 text-silver-300 hover:text-warmwhite disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            Next
+          </button>
         </div>
       )}
     </div>
