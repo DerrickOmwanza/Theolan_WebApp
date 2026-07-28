@@ -520,6 +520,28 @@ Other options considered: rewriting `emailService.js` to use Brevo's HTTP API on
 
 **Status:** ✅ Closed. Safaricom users can now register, verify and reset passwords via email while SMS remains undeliverable to them.
 
+### 42. Scale audit — five silent truncation bugs, plus unbounded table growth ✅ FIXED
+
+- **Prompted by:** a pre-handover question — will anything break as media and records accumulate, and will it generate support calls later?
+- **Method:** swept the codebase for hardcoded fetch limits, list pages with no pagination, and tables that grow without pruning.
+
+**Silent truncation found — no errors, records simply stopped appearing:**
+
+  | Where | Was | Broke at | Symptom |
+  |---|---|---|---|
+  | Admin Orders | no pagination → backend default 20 | 21st order | **Admin could not see older orders at all** |
+  | Customer Orders | no pagination → 20 | 21st order | Customer's older orders vanished |
+  | Customer Bookings | no pagination → 20 | 21st booking | Same |
+  | Quote dropdown | `limit: 100` (the server maximum) | 101st product | Product silently unquotable |
+  | Gallery lightbox | `limit: 1000` | 1001st item | Would fall back to local placeholder data |
+
+- **Fixes:** shared `Pagination.jsx` component (page numbers are **windowed**, `1 … 4 5 6 … 20`, so the control stays usable at any size — this also resolves the scaling limitation noted when the admin gallery was paginated); 20-per-page on all three list pages, driven by the server's `pagination.total`. Query schemas were checked to confirm they permit `limit`/`offset` before wiring — otherwise `stripUnknown` would have discarded the params and every page would have returned identical rows (#40's failure mode).
+- **Gallery lightbox — the biggest win.** It fetched every photo's metadata on *every* gallery page view, purely so each tile could compute its position via `findIndex` across the full list. The index is now arithmetic (`page * LIMIT + idx`), and the full list loads **only when the lightbox is opened**. Page-load cost is now flat regardless of gallery size.
+- **Quote dropdown:** was already at the backend's own maximum, so the server cap was raised from 100 to 500 alongside the client. Documented that the right answer past 500 is a searchable dropdown, not another raise.
+- **Unbounded table growth (no pruning existed anywhere):** `UserModel.pruneExpiredAuthRows()` deletes only already-dead rows — used or expired OTPs, revoked or expired refresh tokens — older than a 7-day audit window. Called fire-and-forget from the login path, throttled to once per day per instance, never awaited so it cannot slow or fail a login. Active sessions and valid codes are untouched. Closes the long-standing #2. Chosen over a cron job for the same reason as the slot horizon: Render's free tier spins the service down and scheduled tasks may never fire.
+- **Remaining ceilings, deliberate and documented** in `Docs/HANDOVER_OPERATIONS.md`: gallery lightbox at 1000 items, quote dropdown at 500 products, plus all third-party account limits.
+- **Status:** ✅ Closed.
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed
