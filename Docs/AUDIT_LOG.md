@@ -33,8 +33,9 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 11. **Before any `ADD CONSTRAINT` migration, pre-flight it in TablePlus.** `ADD CONSTRAINT` validates existing rows and a failure crash-loops Render (see #15). Run `SELECT ... WHERE col !~ 'pattern'` and confirm zero rows first.
 12. **Never leave placeholders in SQL handed to the user.** A sanity-check query containing `'<same regex>'` was pasted literally and silently tested nothing, returning "Query 1 OK" with no result grid. Write queries out in full, or use a CTE so a value appears only once.
 13. **Beware silent type coercion between layers — especially `Joi.date()`.** Joi coerces query params into **Date objects**, while internal defaults are strings. Comparing a Date against a date string in JavaScript converts the string to `NaN`, so the comparison is *always false* — no error, no log, the guard just never fires. This shipped once in the slot-horizon check (#37) and made a correct feature do nothing. Normalise types before comparing, and be suspicious of any comparison where the two sides come from different layers.
-14. **Predict the expected numbers BEFORE running a verification, then check them.** "It returned 200" and "the page loaded" prove almost nothing in this codebase — several bugs here returned perfectly valid empty results. Saying "expect 1040 rows and 2026-10-23" in advance is what turned a passing-looking test into a caught bug (#37). If the prediction can't be stated up front, the test isn't verifying anything.
-15. **The working tree has CRLF line endings against an LF index.** `git status` shows ~147 files modified with ~20k churned lines that nobody edited. Use `git diff --ignore-cr-at-eol` to see reality. Before staging a CRLF file, strip its carriage returns (`sed -i 's/\r$//'` or the PowerShell equivalent), otherwise the commit carries hundreds of junk lines. Stage by explicit path — never `git add .`.
+14. **A hosting platform can silently block what your code is trying to do.** Render blocks outbound SMTP on ports 25/465/587 for free web services, producing a bare `Connection timeout` with no mention of ports or policy (#41). Before debugging credentials or code, check whether the platform permits the traffic at all — the *timing* of a failure is diagnostic: a clean 120-second timeout is a network block, while an instant error is usually authentication.
+15. **Predict the expected numbers BEFORE running a verification, then check them.** "It returned 200" and "the page loaded" prove almost nothing in this codebase — several bugs here returned perfectly valid empty results. Saying "expect 1040 rows and 2026-10-23" in advance is what turned a passing-looking test into a caught bug (#37). If the prediction can't be stated up front, the test isn't verifying anything.
+16. **The working tree has CRLF line endings against an LF index.** `git status` shows ~147 files modified with ~20k churned lines that nobody edited. Use `git diff --ignore-cr-at-eol` to see reality. Before staging a CRLF file, strip its carriage returns (`sed -i 's/\r$//'` or the PowerShell equivalent), otherwise the commit carries hundreds of junk lines. Stage by explicit path — never `git add .`.
 
 ### What's fully done and verified
 
@@ -50,7 +51,17 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 - **Admin management UI — list, deactivate/reactivate, revoke invites — fully built and verified.**
 - **Phone format constraint relaxed to all East African codes via migration 13.**
 
-### NEXT UP — pick up here
+### NEXT UP
+
+Nothing is half-built. Highest-value remaining work, in rough priority order:
+
+1. **Branded Africa's Talking sender ID** (#34) — KES 8,700 one-off. Email now covers signup and password reset, but Safaricom customers still get no booking confirmations and cannot change their phone number. This is the last customer-facing hole.
+2. **DNS access for `olanallumint.co.ke`** — blocks both the custom domain and Brevo domain authentication (#41), which would stop OTP emails showing a `brevosend.com` sender.
+3. **Admin Gallery pagination** (#26) — abandoned after file corruption, needs a careful retry.
+4. **Order and booking update-schema sweep** (#40) — two confirmed cases of forms sending fields the API silently discards.
+5. **CRLF normalisation** (#33) — best done when nothing else is in flight.
+
+### PREVIOUS TASK — completed
 
 **Email as a user-selectable OTP channel** (#1, escalated to high priority by #34).
 
@@ -62,7 +73,7 @@ Safaricom numbers do not receive SMS OTPs at all, which means most Kenyan users 
 
 ## 🔴 Open — needs action
 
-### 1. Email as a user-selectable OTP channel 🔴 NOW HIGH PRIORITY
+### 1. Email as a user-selectable OTP channel ✅ CLOSED — see #41 for the delivered implementation
 
 - **Flagged:** Phase 1.4 (Forgot/Reset Password). **Escalated** after #34.
 - **Original scope:** an email fallback for password reset only.
@@ -378,8 +389,8 @@ Deactivation also calls `revokeAllUserTokens`, so refresh tokens die alongside t
   Safaricom is the dominant carrier in Kenya, so as things stand the majority of prospective customers cannot complete signup. This is the single biggest blocker in the project.
 
 - **Proper fix, DEFERRED by user decision:** register a branded sender ID via Product Request in the AT dashboard. Public documentation as of July 2026 states KES 7,500 + 16% VAT = **KES 8,700 one-off** covering Safaricom and Airtel, approval in roughly 2–5 business days, Safaricom accepting submissions Mon/Thu before noon. Requires a letter on company letterhead, sample messages, registration certificate and KRA PIN. ID capped at 11 characters, must be non-generic and match the company name (e.g. `THEOLAN`). **Confirm cost and process directly with Africa's Talking — these figures are from public docs, not the account.**
-- **Interim fix, IN PROGRESS:** give users a choice of OTP channel, email or SMS — see #1, now escalated to high priority.
-- **Status:** 🔴 Open. Interim path being built; branded sender ID scheduled for later.
+- **Interim fix, ✅ DELIVERED:** users choose their OTP channel, email or SMS — built and live, see #41. Safaricom users can now register, verify and reset passwords by email.
+- **Status:** 🟡 Mitigated, not solved. The app is usable for Safaricom customers, but **SMS to Safaricom still does not work** — booking confirmations never arrive, and phone-number changes (which require SMS to the new number by design) remain impossible for them. The branded sender ID is still the real fix.
 
 ### 35. Self-service credential editing with forced re-sync ✅ BUILT & VERIFIED
 
@@ -480,6 +491,34 @@ Closes the second half of #30.
 - **Also fixed:** the response returned only three fields, giving the client no way to notice fields that had not applied. It now returns the full record.
 - **Checked and clean:** the product edit path permits all seven fields its form sends. **Not yet audited:** the order and booking update schemas, for the same form-sends-more-than-API-accepts gap. This is the second confirmed instance (after #10's profile schema), so it is worth a deliberate sweep.
 - **Status:** ✅ Closed, verified in the database after a page refresh.
+
+### 41. Email OTP channel live — Brevo configured, and Render's SMTP port block ✅ FIXED
+
+Closes #1 and provides the interim path for #34 (Safaricom SMS blocker).
+
+**Provider decision:** Brevo, not SendGrid. SendGrid retired its permanent free plan in May 2025 — new accounts get a 60-day trial then ~$19.95/month, which would have cost more annually than simply fixing SMS properly. Brevo gives 300 emails/day free with no expiry. `emailService.js` uses plain nodemailer over SMTP rather than a vendor SDK, so switching providers was env-vars only, no code change.
+
+**Configuration (Render environment):**
+
+```
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=2525          ← NOT 587, see below
+SMTP_USER=<Brevo SMTP login, 8xxxxxx@smtp-brevo.com>
+SMTP_PASS=<Brevo SMTP key — NOT the v3 API key>
+FROM_EMAIL=theolanalumint25@gmail.com   ← must match a verified sender exactly
+```
+
+**🔴 THE TRAP — Render blocks outbound SMTP ports 25, 465 and 587 on free web services** (policy effective 26 September 2025). Symptom: a clean `Connection timeout` **exactly 120 seconds** after the send attempt. Nothing in the logs mentions ports or blocking, and credentials are never reached — an auth failure would fail fast with a different error, so the timing is the tell.
+
+**Workaround:** Brevo's relay also listens on **port 2525**, which Render does not block. One environment variable, no code change, no cost. Verified working — test email landed in the Inbox, not Spam.
+
+Other options considered: rewriting `emailService.js` to use Brevo's HTTP API on port 443 (free, immune to port blocking on any host — the better long-term answer if 2525 ever stops working), or upgrading Render to a paid instance (~$7/month, also removes free-tier spin-down).
+
+**Known cosmetic issue:** because the sender is a freemail (`@gmail.com`) address, Brevo rewrites the visible From to `theolanalumint25@11759710.brevosend.com`. Functional, but customers see a machine-looking address on OTP and quotation emails. Fixed by authenticating `olanallumint.co.ke` in Brevo — which only needs DNS records at the registrar and does NOT require the website to resolve.
+
+**Verified:** contact-form notification delivered end to end; signup with Email selected as the verification channel delivers the OTP; the "SMS not arriving? Send the code by email instead" rescue path on the OTP page works.
+
+**Status:** ✅ Closed. Safaricom users can now register, verify and reset passwords via email while SMS remains undeliverable to them.
 
 ---
 
