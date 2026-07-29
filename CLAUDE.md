@@ -1,0 +1,111 @@
+# The Olan Glass and Aluminium — project notes
+
+Customer-facing web app for an aluminium fabrication company in Nairobi, Kenya.
+Customers browse products, get quotes, book site visits and track orders; staff
+manage all of it from an admin dashboard.
+
+## ⚠️ Read this first
+
+**`Docs/AUDIT_LOG.md` is the project's memory** — 47 numbered items covering every
+bug found, why it happened, how it was fixed, and what is still open. Several
+entries record *incorrect* initial diagnoses on purpose. Read it before changing
+anything; most surprises in this codebase are already explained there.
+
+**`Docs/HANDOVER_OPERATIONS.md`** covers the operational side: third-party limits,
+what runs out, and what breakage looks like when it does.
+
+## Stack
+
+| Part | Tech | Hosted |
+|---|---|---|
+| Frontend | React + Vite, Tailwind, React Query v5, react-hook-form + Zod | Vercel |
+| Backend | Node + Express, Knex, Joi | Render (free tier) |
+| Database | PostgreSQL | Neon |
+| Media | Cloudinary | — |
+| SMS | Africa's Talking | — |
+| Email | Brevo (SMTP) | — |
+| Payments | M-Pesa Daraja (STK push) | — |
+
+```bash
+cd frontend && npm run dev      # vite dev server
+cd backend  && npm run dev      # nodemon
+cd frontend && npm run build    # ALWAYS run before committing frontend changes
+cd backend  && npm run migrate:latest
+```
+
+## Hard rules — breaking these has cost real time
+
+1. **`SMTP_PORT` must stay `2525`.** Render blocks outbound 25, 465 and 587 on
+   free web services. Setting 587 fails as a silent 120-second timeout with
+   nothing useful in the logs. See audit #41.
+
+2. **Never run `npm run seed:run` or `db:reset` against production.** The seed
+   begins by deleting products, product_rates, technicians and time_slots. Safe
+   only on an empty database. A free-tier database expiry already forced one full
+   manual rebuild — see audit #30.
+
+3. **Booking times are wall-clock, not timezone-aware instants.** Slots represent
+   business hours 09:00–16:30 and are stored as-is. Display them with
+   `timeZone: "UTC"` or they shift by +3 in Kenya. **Exception:** `BookingPage`'s
+   review step formats the raw picker string, which parses as local and is
+   already correct — adding `timeZone: "UTC"` there breaks it. Audit #44.
+
+4. **Taxonomy has one source: `frontend/src/data/taxonomy.js`.** Categories,
+   finishes and service types were once duplicated across six files and drifted,
+   making valid selections fail at the API. Backend controllers mirror it and
+   migration 14 derives CHECK constraints from it. Audit #36, #39.
+
+5. **React Query is v5.** `invalidateQueries(["key"])` and
+   `keepPreviousData: true` are v4 syntax that is **silently ignored**. Use
+   `invalidateQueries({ queryKey: ["key"] })` and
+   `placeholderData: keepPreviousData`. The latter caused page navigation to
+   bounce back to page 1. Audit #44.
+
+6. **Paginated queries must include `page` in the `queryKey`**, or every page
+   returns cached page-1 data. Audit #26.
+
+7. **A form must never send fields its Joi schema omits.** `stripUnknown: true`
+   deletes them silently, so the API returns 200 and the change is discarded.
+   This shipped twice — profile updates and gallery edits. Audit #10, #40.
+
+8. **Schema changes go in migrations, never applied by hand to the server.**
+   Several columns and constraints existed only on the old Render database and
+   were lost when it moved to Neon — including a `media_type` column whose
+   absence broke all gallery uploads. Audit #36, #38.
+
+## Things that look broken but are not
+
+- **Booking slots maintain themselves.** `ensureSlotCoverage()` extends
+  availability to a rolling 12-week horizon on every availability lookup. No cron
+  — Render's free tier sleeps and scheduled jobs may never fire. Audit #37.
+- **Expired OTPs and refresh tokens are pruned automatically** on login, at most
+  once a day, keeping 7 days for audit.
+- **Render sleeps when idle**, so the first request after a quiet spell takes
+  ~50 seconds. Looks like an outage; isn't.
+
+## Known gaps (deliberate, documented)
+
+- **Nothing in the UI creates an order.** `POST /orders` and `orderApi.create`
+  both exist and the whole downstream feature works — tracking, timeline, M-Pesa
+  deposit — but no page ever calls it. Awaiting a product decision on whether
+  customers should place orders online. Audit #45.
+- **SMS does not reach Safaricom numbers** (~two thirds of the market). Africa's
+  Talking rejects them at the API boundary: not logged, not billed, no error.
+  Mitigated — booking notifications and OTPs fall back to email, and email is now
+  required at signup. Only a branded sender ID (~KES 8,700) truly fixes it.
+  **Phone-number changes remain impossible for Safaricom users**, since that flow
+  must SMS the new number by design. Audit #34, #46.
+- **WhatsApp is offered on the booking form but not integrated** — treated as SMS.
+- **`scheduled_installation_at` and `assigned_technician_id`** exist on orders and
+  are read back, but nothing sets them.
+
+## Working habits that caught real bugs here
+
+- **Predict the expected result before testing.** Several failures returned HTTP
+  200 while doing nothing — a slot horizon that never moved, a gallery edit that
+  discarded fields, an SMS provider rejection reported as success. Checking the
+  actual number against the expected one is what exposed them.
+- **Verify before committing:** `node --check` for backend files, a Babel parse
+  for JSX, and `npm run build` for anything in the frontend.
+- **A "success" log is not evidence.** `sendSMS` logged "SMS sent successfully"
+  while printing the provider's failure status on the same line. Audit #46.
