@@ -41,7 +41,7 @@ export default function AdminProductsPage() {
   const createMutation = useMutation({
     mutationFn: (payload) => productApi.createProduct(payload),
     onSuccess: () => {
-      queryClient.invalidateQueries(["admin-products"]);
+      queryClient.invalidateQueries({ queryKey: ["admin-products"] });
       toast.success("Product created successfully");
       setShowForm(false);
       resetForm();
@@ -54,7 +54,7 @@ export default function AdminProductsPage() {
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => productApi.updateProduct(id, data),
     onSuccess: () => {
-      queryClient.invalidateQueries(["admin-products"]);
+      queryClient.invalidateQueries({ queryKey: ["admin-products"] });
       toast.success("Product updated successfully");
       setEditingProduct(null);
     },
@@ -66,7 +66,7 @@ export default function AdminProductsPage() {
   const deleteMutation = useMutation({
     mutationFn: (id) => productApi.deleteProduct(id),
     onSuccess: () => {
-      queryClient.invalidateQueries(["admin-products"]);
+      queryClient.invalidateQueries({ queryKey: ["admin-products"] });
       toast.success("Product deleted successfully");
     },
     onError: () => {

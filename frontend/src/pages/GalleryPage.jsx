@@ -176,8 +176,9 @@ export default function GalleryPage() {
   // Photos array from API response
   const photos = data?.data?.data || [];
 
-  // eslint-disable-next-line no-unused-vars
-  const _totalPages = Math.ceil(total / LIMIT);
+  // NOTE: page count is computed further down as `displayTotalPages`, which
+  // accounts for the local fallback data. A duplicate `_totalPages` used to sit
+  // here, unused and silenced with an eslint-disable — removed.
 
   // If API returned no data, use fallback
   const displayPhotos =
