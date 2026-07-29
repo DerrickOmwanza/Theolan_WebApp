@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   useQuery,
   useMutation,
@@ -15,6 +15,16 @@ import toast from "react-hot-toast";
 // Previously unpaginated — a customer with more than 20 bookings could not see
 // the older ones, since the backend caps at 20 by default.
 const ITEMS_PER_PAGE = 20;
+
+// Filter tabs, matching the Orders page. Without these, cancelled bookings
+// stacked up in the list and buried the customer's actual upcoming visits.
+// Only statuses a client can meaningfully filter by are offered.
+const BOOKING_FILTERS = [
+  { value: "all", label: "All" },
+  { value: "scheduled", label: "Scheduled" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
+];
 
 const statusColors = {
   scheduled: "badge-scheduled",
@@ -35,17 +45,24 @@ export default function BookingsPage() {
   const [cancelError, setCancelError] = useState(null);
 
   const [page, setPage] = useState(1);
+  const [activeFilter, setActiveFilter] = useState("all");
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["bookings", user?.id, page],
+    queryKey: ["bookings", user?.id, activeFilter, page],
     queryFn: () =>
       bookingApi.list({
         limit: ITEMS_PER_PAGE,
         offset: (page - 1) * ITEMS_PER_PAGE,
+        ...(activeFilter !== "all" ? { status: activeFilter } : {}),
       }),
     enabled: !!user,
     placeholderData: keepPreviousData,
   });
+
+  // Filtering while on a later page would otherwise land on an empty view.
+  useEffect(() => {
+    setPage(1);
+  }, [activeFilter]);
 
   // Available slots — only fetched once the reschedule dialog is opened.
   const { data: slotsData, isLoading: slotsLoading } = useQuery({
@@ -166,16 +183,44 @@ export default function BookingsPage() {
       <h2 className="text-3xl font-heading font-bold text-warmwhite mb-2">
         My Bookings
       </h2>
-      <p className="text-silver-400 mb-8">Your site visit appointments</p>
+      <p className="text-silver-400 mb-6">Your site visit appointments</p>
+
+      {/* Status filter tabs */}
+      <div className="flex flex-wrap gap-2 mb-6">
+        {BOOKING_FILTERS.map((filter) => (
+          <button
+            key={filter.value}
+            onClick={() => setActiveFilter(filter.value)}
+            className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${
+              activeFilter === filter.value
+                ? "bg-cobalt text-white"
+                : "bg-charcoal-700 text-silver-400 hover:text-warmwhite hover:bg-charcoal-600"
+            }`}
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
 
       {bookings.length === 0 ? (
         <div className="card text-center py-12">
           <p className="text-silver-400 mb-4">
-            You haven&apos;t booked any site visits yet.
+            {activeFilter !== "all"
+              ? `No ${activeFilter} bookings.`
+              : "You haven't booked any site visits yet."}
           </p>
-          <a href="/booking" className="btn-primary inline-block">
-            Book a Visit
-          </a>
+          {activeFilter === "all" ? (
+            <a href="/booking" className="btn-primary inline-block">
+              Book a Visit
+            </a>
+          ) : (
+            <button
+              onClick={() => setActiveFilter("all")}
+              className="btn-secondary"
+            >
+              Show all bookings
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
