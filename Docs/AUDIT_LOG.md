@@ -53,10 +53,7 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 
 ### NEXT UP
 
-**Awaiting live test (built, deployed, unverified):**
-
-- **Order milestone notes** (#43) — blocked on there being no way to create an order; seed one via API to test.
-- **Booking filter tabs** (#44) — just built.
+**Nothing is awaiting verification — everything built has been tested live.**
 
 **Needs a product decision, not code:**
 
@@ -580,8 +577,8 @@ Other options considered: rewriting `emailService.js` to use Brevo's HTTP API on
   - Reschedule: button on scheduled bookings opening a dialog with the existing `DateTimePicker`. Slots fetched **only when the dialog opens**.
 - **Gotcha worth remembering:** the booking update schema marks `status` as **required**, so a reschedule must send `status:'scheduled'` alongside `scheduled_at` — sending only the new time is rejected.
 - **Reschedule intentionally inherits the 48-hour rule** (reuses `canCancel`). Allowing free rescheduling inside 48 hours would be a way around the cancellation cutoff.
-- **Test status:** reschedule ✅ confirmed working live; cancellation reason ✅ confirmed working; **milestone notes ⏳ NOT yet tested** — requires an order, and nothing in the UI creates one (see #45).
-- **Status:** ✅ Built. One test outstanding.
+- **Test status — all three verified live:** reschedule ✅; cancellation reason ✅; **milestone notes ✅** — an order was seeded via the API (nothing in the UI creates one, see #45), the admin changed its status with the note *"Frames cut, powder-coating Tuesday"*, and it appeared on the customer's order Timeline in place of the generic "Status changed to confirmed" text.
+- **Status:** ✅ Closed and verified.
 
 ### 44. Three bugs found while testing the booking flow ✅ FIXED
 
@@ -602,7 +599,7 @@ The backdrop is `fixed` (a positioned element) while the content box was static,
 - **Known residue:** the 48-hour cancellation cutoff compares that wall-clock value against real time, so in Kenya it effectively fires at 45 hours. Harmless now; the full fix is making the whole chain timezone-aware (append `+03:00` when building the datetime, convert back when matching slots server-side), which touches slot lookup and needs its own test round.
 - **Verified:** bookings now display at the exact slot times chosen (09:00 and 09:30 on adjacent slots).
 
-**3. Cancelled bookings stacked up in the customer's list**, burying upcoming visits. Added **All / Scheduled / Completed / Cancelled** filter tabs matching the Orders page, filtering **server-side** via the existing `status` param so it works correctly with pagination. Empty state adapts ("No cancelled bookings" + *Show all*). ⏳ Not yet tested live.
+**3. Cancelled bookings stacked up in the customer's list**, burying upcoming visits. Added **All / Scheduled / Completed / Cancelled** filter tabs matching the Orders page, filtering **server-side** via the existing `status` param so it works correctly with pagination. Empty state adapts ("No cancelled bookings" + *Show all bookings*). ✅ Verified live — all four tabs filter correctly, including the empty state.
 
 **Also confirmed during testing:** double-booking cannot be triggered through the UI, because a booked slot disappears from the available list — prevention rather than error handling. The conflict check remains as a race-condition backstop, already proven at the database level in #9.
 
