@@ -79,6 +79,20 @@ const templates = {
     `
   }),
 
+  bookingNotice: (data) => ({
+    subject: data.subject,
+    html: `
+      <div style="font-family: Arial, Helvetica, sans-serif; max-width: 520px;">
+        <h2 style="margin-bottom: 8px;">${data.heading}</h2>
+        <p style="color: #333; font-size: 15px; line-height: 1.6;">${data.body}</p>
+        <p style="color: #888; font-size: 12px; margin-top: 28px;">
+          The Olan Glass and Aluminium · Umoja 2, Embakasi West, Nairobi<br />
+          Call 0712916504 for support
+        </p>
+      </div>
+    `
+  }),
+
   adminAlert: (data) => ({
     subject: `Admin Alert: ${data.title}`,
     html: `
@@ -128,6 +142,39 @@ const EmailService = {
       return { success: true, messageId: result.messageId };
     } catch (error) {
       logger.error('Failed to send OTP email', { error: error.message, to, purpose });
+      return { success: false, error: error.message };
+    }
+  },
+
+  /**
+   * Send a booking notification (confirmation, cancellation, reschedule).
+   *
+   * The body text is the SAME wording as the SMS, built by smsService, so the
+   * two channels can never drift apart.
+   *
+   * Returns { success } and never throws — callers treat a failed email the
+   * same way they treat a failed SMS.
+   */
+  sendBookingNotice: async (to, { subject, heading, body }) => {
+    const transporter = createTransporter();
+    if (!transporter) {
+      logger.warn('Booking email not sent - transporter not configured', { to });
+      return { success: false, message: 'Email service not configured' };
+    }
+
+    const tpl = templates.bookingNotice({ subject, heading, body });
+
+    try {
+      const result = await transporter.sendMail({
+        from: FROM_EMAIL,
+        to,
+        subject: tpl.subject,
+        html: tpl.html
+      });
+      logger.info('Booking email sent', { to, messageId: result.messageId });
+      return { success: true, messageId: result.messageId };
+    } catch (error) {
+      logger.error('Failed to send booking email', { error: error.message, to });
       return { success: false, error: error.message };
     }
   },

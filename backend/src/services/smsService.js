@@ -23,10 +23,12 @@ const BASE_URL = IS_SANDBOX
  * @returns {Promise<{sent: boolean, messageId?: string, cost?: string}>}
  */
 export const sendSMS = async (phone, message) => {
-  // If API key is not configured, log and return (dev mode)
+  // If the API key is not configured, nothing is sent. This MUST report
+  // sent: false — it previously returned true, so every caller logged a happy
+  // path for messages that never existed, and any email fallback never fired.
   if (!API_KEY || API_KEY === 'your_api_key') {
-    logger.info("SMS (dev mode — Africa's Talking not configured)", { phone, message });
-    return { sent: true, messageId: 'dev-mode', cost: 'KES 0.00' };
+    logger.warn("SMS NOT sent — Africa's Talking not configured", { phone, message });
+    return { sent: false, reason: 'not_configured' };
   }
 
   logger.info('Attempting SMS send', { phone, username: USERNAME, baseUrl: BASE_URL });
@@ -89,7 +91,7 @@ export const sendSMS = async (phone, message) => {
  * @param {string} clientPhone - Client phone number
  * @param {string} [technicianName] - Assigned technician name (optional)
  */
-export const sendBookingConfirmation = (booking, clientPhone, technicianName) => {
+export const buildBookingConfirmationText = (booking, technicianName) => {
   const date = new Date(booking.scheduled_at);
   const formattedDate = date.toLocaleDateString('en-KE', {
     weekday: 'short',
@@ -110,8 +112,15 @@ export const sendBookingConfirmation = (booking, clientPhone, technicianName) =>
   }
   message += ' Reply CONFIRM or CANCEL. Call 0712916504 for support.';
 
-  return sendSMS(clientPhone, message);
+  return message;
 };
+
+/**
+ * Send a booking confirmation SMS.
+ * Text is built separately so the same wording can be reused for email.
+ */
+export const sendBookingConfirmation = (booking, clientPhone, technicianName) =>
+  sendSMS(clientPhone, buildBookingConfirmationText(booking, technicianName));
 
 /**
  * Send a booking cancellation SMS.
@@ -120,15 +129,18 @@ export const sendBookingConfirmation = (booking, clientPhone, technicianName) =>
  * @param {string} clientPhone - Client phone number
  * @param {string} [reason] - Cancellation reason (optional)
  */
-export const sendBookingCancellation = (referenceNumber, clientPhone, reason) => {
+export const buildBookingCancellationText = (referenceNumber, reason) => {
   let message = `Theolan Aluminium: Your booking ${referenceNumber} has been cancelled.`;
   if (reason) {
     message += ` Reason: ${reason}.`;
   }
   message += ' Book a new visit at olanallumint.co.ke/booking';
 
-  return sendSMS(clientPhone, message);
+  return message;
 };
+
+export const sendBookingCancellation = (referenceNumber, clientPhone, reason) =>
+  sendSMS(clientPhone, buildBookingCancellationText(referenceNumber, reason));
 
 /**
  * Send a booking reschedule SMS.
@@ -137,7 +149,7 @@ export const sendBookingCancellation = (referenceNumber, clientPhone, reason) =>
  * @param {Date|string} newDateTime - New scheduled date/time
  * @param {string} clientPhone - Client phone number
  */
-export const sendBookingReschedule = (referenceNumber, newDateTime, clientPhone) => {
+export const buildBookingRescheduleText = (referenceNumber, newDateTime) => {
   const date = new Date(newDateTime);
   const formattedDate = date.toLocaleDateString('en-KE', {
     weekday: 'short',
@@ -150,7 +162,8 @@ export const sendBookingReschedule = (referenceNumber, newDateTime, clientPhone)
     hour12: true
   });
 
-  const message = `Theolan Aluminium: Your booking ${referenceNumber} has been rescheduled to ${formattedDate} at ${formattedTime}. Reply CONFIRM or call 0712916504.`;
-
-  return sendSMS(clientPhone, message);
+  return `Theolan Aluminium: Your booking ${referenceNumber} has been rescheduled to ${formattedDate} at ${formattedTime}. Reply CONFIRM or call 0712916504.`;
 };
+
+export const sendBookingReschedule = (referenceNumber, newDateTime, clientPhone) =>
+  sendSMS(clientPhone, buildBookingRescheduleText(referenceNumber, newDateTime));
