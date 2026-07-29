@@ -61,7 +61,8 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 **Needs a product decision, not code:**
 
 1. **Order creation has no UI at all** (#45) — the entire orders feature is unreachable by customers. Biggest functional gap remaining.
-2. **`contact_method` is offered but never honoured** (#45) — customers pick Email or WhatsApp and get an SMS, or on Safaricom, nothing.
+2. **WhatsApp is offered on the booking form but not integrated** (#46) — currently treated as SMS. Integrate or remove the option.
+3. **Email is optional at signup**, which is now the only gap in the Safaricom rescue (#46). Consider requiring it, or prompting Safaricom users for one.
 
 **Needs the client / money:**
 
@@ -405,8 +406,13 @@ Deactivation also calls `revokeAllUserTokens`, so refresh tokens die alongside t
   Safaricom is the dominant carrier in Kenya, so as things stand the majority of prospective customers cannot complete signup. This is the single biggest blocker in the project.
 
 - **Proper fix, DEFERRED by user decision:** register a branded sender ID via Product Request in the AT dashboard. Public documentation as of July 2026 states KES 7,500 + 16% VAT = **KES 8,700 one-off** covering Safaricom and Airtel, approval in roughly 2–5 business days, Safaricom accepting submissions Mon/Thu before noon. Requires a letter on company letterhead, sample messages, registration certificate and KRA PIN. ID capped at 11 characters, must be non-generic and match the company name (e.g. `THEOLAN`). **Confirm cost and process directly with Africa's Talking — these figures are from public docs, not the account.**
-- **Interim fix, ✅ DELIVERED:** users choose their OTP channel, email or SMS — built and live, see #41. Safaricom users can now register, verify and reset passwords by email.
-- **Status:** 🟡 Mitigated, not solved. The app is usable for Safaricom customers, but **SMS to Safaricom still does not work** — booking confirmations never arrive, and phone-number changes (which require SMS to the new number by design) remain impossible for them. The branded sender ID is still the real fix.
+- **Interim fix, ✅ DELIVERED (two parts):**
+  1. Users choose their OTP channel, email or SMS — see #41. Safaricom users can register, verify and reset passwords by email.
+  2. Booking notifications route by `contact_method` **and fall back to email whenever SMS is rejected** — see #46. Safaricom customers now receive confirmations, cancellations and reschedule notices by email.
+- **Status:** 🟡 Substantially mitigated. Every customer-facing notification now reaches Safaricom users **provided they have an email address on file** — which is the remaining catch, since email is optional at signup unless they chose it as their OTP channel.
+- **Still broken for Safaricom, and only the branded sender ID fixes it:**
+  - SMS itself, for anyone without an email address
+  - **changing a phone number** — that flow must SMS the NEW number to prove possession, so email cannot substitute by design
 
 ### 35. Self-service credential editing with forced re-sync ✅ BUILT & VERIFIED
 
@@ -606,13 +612,50 @@ Recorded so they aren't lost. None are regressions; all are pre-existing.
 
 **1. Nothing in the app can create an order.** `orderApi.create` and `POST /orders` both exist, but **no page ever calls them** — the Quote page has no "place order" step. The entire orders feature is therefore unreachable by customers: status tracking, the timeline, M-Pesa deposits. Orders can only be created by direct API call. **This is the largest functional gap remaining** and needs a product decision before handover: should a customer be able to convert a quote into an order?
 
-**2. `contact_method` promises a choice the system doesn't honour.** The booking form offers SMS / WhatsApp / Email and stores the answer, but `bookingService` calls `sendBookingConfirmation` unconditionally over SMS. A customer choosing Email is simply not emailed. For Safaricom customers that is worse than cosmetic — they pick Email and receive nothing at all. Either honour it (route through the channel logic already built for OTPs, since email delivery now works) or remove the choice.
+**2.** ~~`contact_method` promises a choice the system doesn't honour.~~ ✅ **CLOSED by #46** — notifications now route by the customer's choice, with an email rescue when SMS is rejected. **WhatsApp remains unintegrated** and is treated as SMS; either integrate it or remove the option from the form.
 
-**3. `smsService` reports success for messages it never sent.** When the API key is missing or a placeholder it logs and returns `{ sent: true }`. Every caller then takes the happy path and logs success. Should return `sent: false` so the existing failure logging actually fires.
+**3.** ~~`smsService` reports success for messages it never sent.~~ ✅ **CLOSED by #46** — and a worse variant was found alongside it: `sendSMS` also reported success for messages the provider explicitly *rejected*, because it never checked the per-recipient status code.
 
 **4. `AdminProductsPage` still uses the dead React Query v5 `invalidateQueries(["key"])` array form** in three places (fixed in AdminGalleryPage, see #26/#39). It over-invalidates rather than failing, so it works by accident.
 
 **5. `_totalPages` in `GalleryPage` is dead code** — computed, never used.
+
+### 46. Booking notifications now honour `contact_method`, with email rescue ✅ FIXED
+
+Closes #45.2 and #45.3, and substantially mitigates #34.
+
+**The problem:** the booking form has always asked "Preferred Contact Method" (SMS / WhatsApp / Email) and stored the answer, but every notification went out by SMS regardless. Combined with Africa's Talking refusing Safaricom traffic (#34), **Safaricom customers received nothing at all** — no confirmation, cancellation or reschedule notice — while the app logged success.
+
+**Routing now:**
+
+1. `contact_method` is `email` and an address is on file → **email**
+2. otherwise → **SMS**
+3. **SMS did not send and an address exists → email as a rescue**
+
+Step 3 is the important one: a Safaricom customer who chose SMS now receives an email instead of silence, with no dependency on the KES 8,700 sender ID.
+
+**🔴 The bug that blocked all of this — `sendSMS` reported success for rejected messages.**
+
+```js
+if (smsData?.Recipients?.length > 0) {
+  logger.info('SMS sent successfully', ...);   // ← logged the failure status!
+  return { sent: true, ... };
+}
+```
+
+Africa's Talking returns **HTTP 200 with a per-recipient status**. Only `100 Processed`, `101 Sent`, `102 Queued` mean accepted; `402 InvalidSenderId`, `403 InvalidPhoneNumber`, `405 InsufficientBalance`, `406 UserInBlacklist`, `407 CouldNotRoute` are rejections. The code checked only that *a recipient entry existed*, so a Safaricom rejection returned `sent: true` — and even logged "SMS sent successfully" with the failure status in the same line. That is why the outbox looked empty while the logs looked healthy, and why the first version of the email fallback never fired.
+
+Now checks `statusCode` against the accepted list, handles numeric-string codes, and logs `SMS REJECTED by provider` with a hint naming the unregistered sender ID when the code is 402. **This also makes running out of AT credit visible** (`405`), which would previously have failed just as silently.
+
+**Second masking bug fixed:** `sendSMS` returned `{ sent: true }` when the API key was missing or a placeholder. Every caller logged a happy path for messages that never existed, and no fallback could fire. Now returns `sent: false` with a warning.
+
+**Message wording de-duplicated:** text builders (`buildBookingConfirmationText` and siblings) were extracted from `smsService`, so email and SMS share identical copy and cannot drift. The original `sendBooking*` functions remain and use the builders.
+
+**WhatsApp is still NOT integrated** — the form offers it, and it is treated as SMS (with the same email rescue). Either integrate it or remove the option.
+
+**Verified live:** booking with **Email** selected delivered the confirmation email (BKG007); booking with **SMS** selected on a **Safaricom** number delivered by email via the rescue path.
+
+**Status:** ✅ Closed.
 
 ---
 

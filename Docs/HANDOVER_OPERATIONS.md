@@ -54,11 +54,16 @@ will show nothing at all. Every message in the account's entire history went to 
 Airtel number. Roughly two thirds of Kenyan mobile users are on Safaricom, so for
 most customers the SMS channel effectively does not exist.
 
-**Mitigated but not solved.** Users can choose **email** for signup, verification
-and password reset, so nobody is locked out. Still broken for Safaricom users:
+**Substantially mitigated.** Users can choose **email** for signup, verification
+and password reset, and booking notifications now fall back to email automatically
+whenever SMS is rejected (audit log #46). So a Safaricom customer **with an email
+address on file** receives everything.
 
-- booking confirmation messages
-- changing their phone number (that flow must SMS the *new* number by design)
+Still broken for Safaricom users:
+
+- SMS itself, for anyone with **no email address** (email is optional at signup)
+- **changing their phone number** — that flow must SMS the *new* number to prove
+  possession, so email cannot substitute by design
 
 **The real fix:** register a branded sender ID in the Africa's Talking dashboard
 (Product Request). Published cost was **KES 7,500 + VAT ≈ KES 8,700 one-off**,
