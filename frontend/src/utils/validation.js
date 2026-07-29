@@ -78,11 +78,13 @@ export const signupSchema = z
           .string()
           .regex(phoneRegex, "Must be a valid East African number (e.g. +254XXXXXXXXX)"),
       ),
+    // REQUIRED — see backend authController for the reasoning. SMS cannot reach
+    // Safaricom numbers, so email is the only channel guaranteed to reach every
+    // customer, and booking notifications fall back to it.
     email: z
       .string()
-      .email("Invalid email address")
-      .optional()
-      .or(z.literal("")),
+      .min(1, "Email address is required")
+      .email("Invalid email address"),
     password: z
       .string()
       .min(8, "Password must be at least 8 characters")
@@ -98,17 +100,9 @@ export const signupSchema = z
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match",
     path: ["confirmPassword"],
-  })
-  // Email is optional in general, but required when it's the chosen delivery
-  // channel — otherwise there's nowhere to send the code. Mirrors the same
-  // check in the backend's AuthService.signup.
-  .refine(
-    (data) => data.verification_channel !== "email" || !!data.email,
-    {
-      message: "An email address is required to receive your code by email",
-      path: ["email"],
-    },
-  );
+  });
+// NOTE: a previous refine required email only when it was the chosen OTP
+// channel. That is now redundant — email is required for every signup.
 
 export const loginSchema = z.object({
   phone: z

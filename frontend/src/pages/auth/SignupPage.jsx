@@ -120,7 +120,7 @@ export default function SignupPage() {
 
         <div>
           <label htmlFor="email" className="input-label">
-            {channel === "email" ? "Email" : "Email (optional)"}
+            Email Address
           </label>
           <input
             id="email"

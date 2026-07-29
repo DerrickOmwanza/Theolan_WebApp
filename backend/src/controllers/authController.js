@@ -12,7 +12,14 @@ const signupSchema = Joi.object({
     'string.min': 'Name must be at least 2 characters'
   }),
   phone: Joi.string().trim().required().messages({ 'string.empty': 'Phone number is required' }),
-  email: Joi.string().trim().email().allow(null, '').optional(),
+  // REQUIRED since #47. SMS does not reach Safaricom numbers (audit log #34),
+  // so email is the only channel guaranteed to reach every customer — it is now
+  // the fallback for booking notifications and OTPs, not a nice-to-have.
+  email: Joi.string().trim().email().required().messages({
+    'string.empty': 'Email address is required',
+    'any.required': 'Email address is required',
+    'string.email': 'Must be a valid email address'
+  }),
   password: Joi.string()
     .required()
     .min(8)
