@@ -68,11 +68,11 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 
 **Small, self-contained code items:**
 
-5. `smsService` returns `sent: true` for messages it never sent (#45).
-6. `AdminProductsPage` dead v5 `invalidateQueries` array form, ×3 (#45).
-7. `_totalPages` dead code in `GalleryPage` (#45).
-8. **CRLF normalisation** (#33) — best done when nothing else is in flight.
-9. Timezone chain fully aware, retiring the 45-vs-48-hour residue (#44).
+5. ~~`smsService` returns `sent: true` for messages it never sent~~ — ✅ closed by #46.
+6. ~~`AdminProductsPage` dead v5 `invalidateQueries` array form, ×3~~ — ✅ closed.
+7. ~~`_totalPages` dead code in `GalleryPage`~~ — ✅ closed.
+8. ~~**CRLF normalisation** (#33)~~ — ✅ closed; the problem turned out not to exist. See #33.
+9. Timezone chain fully timezone-aware, retiring the 45-vs-48-hour residue (#44) — **the only code item still open.**
 
 ### PREVIOUS TASK — completed
 
@@ -378,13 +378,18 @@ Deactivation also calls `revokeAllUserTokens`, so refresh tokens die alongside t
 - **Verified after deploy:** `knex_migrations` = 13, and `pg_get_constraintdef` on both constraints shows the full 19-code alternation.
 - **Status:** ✅ Closed.
 
-### 33. Repo-wide CRLF/LF line-ending churn 🔴 OPEN
+### 33. CRLF/LF line endings ✅ CLOSED — and the original diagnosis was WRONG
 
-- **Discovered:** while preparing the first commit of the invite frontend.
-- **Issue:** the working tree has CRLF endings against an LF index, so `git status` reports ~147 files modified with ~20,000 churned lines nobody edited. There is no `.gitattributes` and `core.autocrlf` is unset.
-- **Danger:** staging a CRLF file by path still commits its whole-file churn — `--ignore-cr-at-eol` hides this from the diff *view* but does not stop it from being staged. `api.js` would have carried 642 junk lines for 14 real ones.
-- **Interim approach used:** strip carriage returns from only the touched files before staging, then `git add` by explicit path. Both commits so far are clean as a result.
-- **Proper fix, deferred:** a separate, clearly-labeled commit adding `.gitattributes` with `* text=auto eol=lf` followed by `git add --renormalize .`. Not mixed into feature work, because it rewrites `git blame` for every file in the repo and this history is the audit trail for the whole project. Best done when nothing else is in flight.
+- **Originally recorded as:** "the working tree has CRLF against an LF index, so `git status` reports ~147 files modified with ~20,000 churned lines nobody edited."
+- **⚠️ That was incorrect, and worth recording as a lesson.** When finally investigated properly (29 July), `git add --renormalize .` produced **no changes whatsoever** — the full staged diff contained only the new `.gitattributes`. The repository had been storing **everything as LF all along**, because Git for Windows with `core.autocrlf=true` converts correctly on commit.
+- **Where the phantom 147 files came from:** they were visible only from the Linux sandbox used for inspection, which compared the CRLF *working copy* against the LF *index* and reported every file as modified. On the developer's own Windows machine `git status` was clean the whole time. **Same repository, two different views — the noise was an artefact of the tooling doing the diagnosis, not a defect in the project.**
+- **What was actually done, and why it is still worth having:** committed a `.gitattributes` (49 lines, zero code changes) that
+  - pins `* text=auto eol=lf`, so the repo stays consistent for anyone who clones it **even with `autocrlf=false`** — that developer *would* have committed CRLF and created the mess originally imagined;
+  - pins `*.bat`/`*.cmd`/`*.ps1` to **CRLF** (a blanket `eol=lf` could break Windows batch files);
+  - pins `*.sh` to **LF**, and marks binaries explicitly so images are never converted or text-diffed.
+- **One genuine bug found and fixed on the way:** `start.sh` and `backend/scripts/cleanup-unused-images.sh` had CRLF shebangs in the local working copy — `#!/bin/bash^M` — which fails on Linux with `bad interpreter: /bin/bash^M`. Neither is referenced in `render.yaml` or `package.json`, so nothing in deployment was affected, but they did not run locally. Re-checking them out under the new rules produced clean `#!/bin/bash`.
+- **Lesson for future entries:** verify a problem from the environment that actually owns it before recording severity. The interim per-file carriage-return stripping used throughout was harmless but unnecessary.
+- **Status:** ✅ Closed. Zero risk realised — no history rewrite, no `git blame` disruption (nothing to renormalise), database and application untouched.
 
 ### 34. 🔴 SMS OTP does not reach Safaricom numbers — LAUNCH BLOCKER
 
