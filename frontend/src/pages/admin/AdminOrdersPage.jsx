@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
-import { orderApi } from "../../services/api.js";
+import { orderApi, paymentApi } from "../../services/api.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import { useAuth } from "../../contexts/AuthContext.jsx";
@@ -54,6 +54,13 @@ export default function AdminOrdersPage() {
   // Official-quote editing: which order is being priced, and the entered value
   const [pricingOrderId, setPricingOrderId] = useState(null);
   const [priceInput, setPriceInput] = useState("");
+  // Manual payment recording (bank transfer / cheque / cash / direct paybill)
+  const [payingOrderId, setPayingOrderId] = useState(null);
+  const [payForm, setPayForm] = useState({
+    amount_kes: "",
+    method: "bank_transfer",
+    reference: "",
+  });
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["admin-orders", activeStatus, page],
@@ -108,6 +115,54 @@ export default function AdminOrdersPage() {
       );
     },
   });
+
+  const closePayForm = () => {
+    setPayingOrderId(null);
+    setPayForm({ amount_kes: "", method: "bank_transfer", reference: "" });
+  };
+
+  const paymentMutation = useMutation({
+    mutationFn: ({ orderId, amount_kes, method, reference }) =>
+      paymentApi.recordManual({
+        order_id: orderId,
+        amount_kes: Number(amount_kes),
+        method,
+        ...(reference ? { reference } : {}),
+      }),
+    onSuccess: () => {
+      closePayForm();
+      refetch();
+    },
+    onError: (err) => {
+      alert(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          "Failed to record the payment",
+      );
+    },
+  });
+
+  const handleRecordPayment = (order) => {
+    const amount = Number(payForm.amount_kes);
+    if (!amount || amount <= 0) return;
+
+    const outstanding =
+      Number(order.total_price_kes) - Number(order.paid_amount_kes || 0);
+    if (amount > outstanding) {
+      alert(
+        `That exceeds the outstanding balance of ${formatKes(outstanding)}. ` +
+          `The server would reject it.`,
+      );
+      return;
+    }
+
+    paymentMutation.mutate({
+      orderId: order.id,
+      amount_kes: amount,
+      method: payForm.method,
+      reference: payForm.reference.trim(),
+    });
+  };
 
   const handleSavePricing = (orderId) => {
     const total = Number(priceInput);
@@ -309,6 +364,102 @@ export default function AdminOrdersPage() {
                       )}
                     </div>
                   )}
+
+                  {/* Record a payment received outside the app. Hidden once the
+                      order is fully paid or cancelled — nothing left to record. */}
+                  {order.status !== "cancelled" &&
+                    order.payment_status !== "paid_in_full" && (
+                      <div className="mt-3 pt-3 border-t border-charcoal-700">
+                        {payingOrderId === order.id ? (
+                          <div className="flex flex-wrap items-end gap-3">
+                            <div>
+                              <label className="input-label text-xs">
+                                Amount (KES)
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={payForm.amount_kes}
+                                onChange={(e) =>
+                                  setPayForm({ ...payForm, amount_kes: e.target.value })
+                                }
+                                className="input-field py-1 px-2 text-sm w-32"
+                              />
+                            </div>
+                            <div>
+                              <label className="input-label text-xs">Method</label>
+                              <select
+                                value={payForm.method}
+                                onChange={(e) =>
+                                  setPayForm({ ...payForm, method: e.target.value })
+                                }
+                                className="input-field py-1 px-2 text-sm"
+                              >
+                                <option value="bank_transfer">Bank transfer</option>
+                                <option value="cheque">Cheque</option>
+                                <option value="cash">Cash</option>
+                                <option value="mpesa">M-Pesa / Paybill</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="input-label text-xs">
+                                Reference (optional)
+                              </label>
+                              <input
+                                type="text"
+                                value={payForm.reference}
+                                onChange={(e) =>
+                                  setPayForm({ ...payForm, reference: e.target.value })
+                                }
+                                placeholder="Cheque no. / bank ref"
+                                className="input-field py-1 px-2 text-sm w-44"
+                              />
+                            </div>
+                            <button
+                              onClick={() => handleRecordPayment(order)}
+                              disabled={
+                                !payForm.amount_kes ||
+                                Number(payForm.amount_kes) <= 0 ||
+                                paymentMutation.isPending
+                              }
+                              className="btn-primary text-xs py-1 px-3 disabled:opacity-40"
+                            >
+                              {paymentMutation.isPending ? "Saving..." : "Record"}
+                            </button>
+                            <button
+                              onClick={closePayForm}
+                              className="btn-secondary text-xs py-1 px-3"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-3">
+                            <button
+                              onClick={() => {
+                                setPayingOrderId(order.id);
+                                setPayForm({
+                                  amount_kes: "",
+                                  method: "bank_transfer",
+                                  reference: "",
+                                });
+                              }}
+                              className="btn-secondary text-xs py-1 px-3"
+                            >
+                              Record Payment
+                            </button>
+                            <span className="text-xs text-silver-500">
+                              Outstanding:{" "}
+                              {formatKes(
+                                Number(order.total_price_kes) -
+                                  Number(order.paid_amount_kes || 0),
+                              )}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
                 </div>
 
                 {/* Status actions */}

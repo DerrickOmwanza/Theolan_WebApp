@@ -9,6 +9,29 @@ const initiatePaymentSchema = Joi.object({
   phone_number: Joi.string().trim().required()
 });
 
+/**
+ * A payment received outside the app, recorded by staff.
+ *
+ * 'mpesa' IS permitted here: a customer may pay the paybill directly rather
+ * than through the in-app STK push, and that still needs recording.
+ */
+const manualPaymentSchema = Joi.object({
+  order_id: Joi.string().uuid().required().messages({
+    'string.guid': 'A valid order is required'
+  }),
+  amount_kes: Joi.number().positive().required().messages({
+    'number.positive': 'Amount must be greater than zero',
+    'any.required': 'Amount is required'
+  }),
+  method: Joi.string().valid('bank_transfer', 'cheque', 'cash', 'mpesa').required().messages({
+    'any.only': 'Method must be one of: bank transfer, cheque, cash, M-Pesa'
+  }),
+  reference: Joi.string().trim().max(255).allow('', null).optional(),
+  paid_at: Joi.date().iso().max('now').optional().messages({
+    'date.max': 'Payment date cannot be in the future'
+  })
+});
+
 const validate = (schema, data) => {
   const { error, value } = schema.validate(data, { abortEarly: false, stripUnknown: true });
   if (error) {
@@ -68,6 +91,16 @@ const PaymentController = {
    * Manually trigger processing of expired/abandoned STK Push payments.
    * @access Private (admin only)
    */
+  /**
+   * POST /api/v1/payments/manual
+   * Record a bank transfer, cheque, cash or direct-paybill payment.
+   */
+  recordManualPayment: asyncHandler(async (req, res) => {
+    const data = validate(manualPaymentSchema, req.body);
+    const result = await PaymentService.recordManualPayment(data);
+    res.status(201).json(result);
+  }),
+
   processExpired: asyncHandler(async (req, res) => {
     const result = await PaymentService.processExpiredPayments();
     res.status(200).json({

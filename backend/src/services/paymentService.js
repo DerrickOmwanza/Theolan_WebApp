@@ -7,6 +7,106 @@ import { db } from '../config/database.js';
 import { ValidationError, NotFoundError, AuthorizationError } from '../middlewares/errorHandler.js';
 import logger from '../middlewares/logger.js';
 
+/**
+ * Apply a successful payment to its order: balance, payment status, order
+ * status, timeline entry and client notification.
+ *
+ * SHARED by the M-Pesa callback and by manually recorded payments (bank
+ * transfer, cheque, cash). Both channels must behave identically — the client
+ * accepts all of them, so a balance that only updates for M-Pesa would be
+ * permanently wrong.
+ *
+ * 🔴 FIXES A STATE-MACHINE BUG. The previous inline version did:
+ *      status: newPaymentStatus === 'paid_in_full' ? 'confirmed' : order.status
+ * which forced ANY fully-paid order back to 'confirmed', bypassing
+ * VALID_TRANSITIONS because it writes through OrderModel.update directly. Under
+ * the client's model — 40% deposit, balance paid in stages — the final payment
+ * arrives during 'fabrication' or 'ready', so this would have dragged orders
+ * BACKWARDS in the pipeline during normal operation.
+ *
+ * Correct rule: a payment only ever advances 'quoted' → 'confirmed', and only
+ * once the required deposit has been met. Later stages are driven by staff.
+ *
+ * @param {Object} args
+ * @param {string} args.orderId
+ * @param {number|string} args.amountKes - amount of THIS payment
+ * @param {string} args.reference - human-readable reference for the timeline
+ * @returns {Promise<{paidAmount:number,paymentStatus:string,orderStatus:string}|null>}
+ */
+const applyPaymentToOrder = async ({ orderId, amountKes, reference }) => {
+  const order = await OrderModel.findById(orderId);
+  if (!order) {
+    logger.error('Payment applied to a missing order', { orderId });
+    return null;
+  }
+
+  const amount = parseFloat(amountKes);
+  const newPaidAmount = parseFloat(order.paid_amount_kes || 0) + amount;
+  const totalPrice = parseFloat(order.total_price_kes);
+
+  const paymentStatus = newPaidAmount >= totalPrice ? 'paid_in_full' : 'deposit_received';
+
+  // Deposit required before work starts. Falls back to 40% if never set.
+  const depositRequired = order.deposit_amount
+    ? parseFloat(order.deposit_amount)
+    : Math.round(totalPrice * 0.4);
+
+  // Only ever a forward move, and only out of 'quoted'.
+  const depositMet = newPaidAmount >= depositRequired;
+  const orderStatus =
+    order.status === 'quoted' && depositMet ? 'confirmed' : order.status;
+
+  await OrderModel.update(order.id, {
+    paid_amount_kes: newPaidAmount,
+    payment_status: paymentStatus,
+    status: orderStatus
+  });
+
+  const balance = Math.max(0, totalPrice - newPaidAmount);
+  let description = `${reference}. Paid to date: KES ${newPaidAmount.toLocaleString()} of KES ${totalPrice.toLocaleString()}.`;
+  if (balance > 0) {
+    description += ` Balance: KES ${balance.toLocaleString()}.`;
+  } else {
+    description += ' Fully paid.';
+  }
+  if (orderStatus !== order.status) {
+    description += ' Deposit received — order confirmed, fabrication begins soon.';
+  }
+
+  await OrderModel.addEvent({
+    order_id: order.id,
+    title: `Payment received: KES ${amount.toLocaleString()}`,
+    description,
+    occurred_at: new Date()
+  });
+
+  const client = await UserModel.findById(order.client_id);
+  if (client) {
+    const msg =
+      `The Olan Glass and Aluminium: Ksh ${amount.toLocaleString()} payment received for Order ` +
+      `${order.reference_number}. ` +
+      (balance > 0
+        ? `Balance: Ksh ${balance.toLocaleString()}.`
+        : 'Fully paid — thank you.');
+    sendSMS(client.phone, msg).catch((err) => {
+      logger.error('Payment confirmation SMS failed (non-blocking)', {
+        error: err.message
+      });
+    });
+  }
+
+  logger.info('Payment applied to order', {
+    orderId: order.id,
+    amount,
+    paidAmount: newPaidAmount,
+    paymentStatus,
+    orderStatus,
+    balance
+  });
+
+  return { paidAmount: newPaidAmount, paymentStatus, orderStatus };
+};
+
 const PaymentService = {
   /**
    * Initiate M-Pesa STK Push for an order payment.
@@ -172,55 +272,21 @@ const PaymentService = {
         paid_at: new Date()
       });
 
-      // Update order paid amount and payment status
-      const order = await OrderModel.findById(payment.order_id);
-      if (order) {
-        const newPaidAmount = parseFloat(order.paid_amount_kes) + parseFloat(payment.amount_kes);
-        const totalPrice = parseFloat(order.total_price_kes);
+      // Apply to the order using the SAME logic as manually recorded payments,
+      // so the two channels can never drift apart.
+      const result = await applyPaymentToOrder({
+        orderId: payment.order_id,
+        amountKes: payment.amount_kes,
+        reference: `M-Pesa receipt: ${metadata.mpesaReceipt || 'N/A'}`
+      });
 
-        let newPaymentStatus = 'deposit_received';
-        if (newPaidAmount >= totalPrice) {
-          newPaymentStatus = 'paid_in_full';
-        }
-
-        await OrderModel.update(order.id, {
-          paid_amount_kes: newPaidAmount,
-          payment_status: newPaymentStatus,
-          // Auto-advance order status when fully paid
-          status: newPaymentStatus === 'paid_in_full' ? 'confirmed' : order.status
-        });
-
-        // Add timeline event
-        const eventTitle = `Payment received: KES ${parseFloat(payment.amount_kes).toLocaleString()}`;
-        let eventDescription = `M-Pesa receipt: ${metadata.mpesaReceipt || 'N/A'}. Payment status: ${newPaymentStatus}.`;
-        if (newPaymentStatus === 'paid_in_full') {
-          eventDescription += ' Order confirmed — fabrication begins soon.';
-        }
-
-        await OrderModel.addEvent({
-          order_id: order.id,
-          title: eventTitle,
-          description: eventDescription,
-          occurred_at: new Date()
-        });
-
-        // Send SMS confirmation to client
-        const client = await UserModel.findById(order.client_id);
-        if (client) {
-          const msg = `The Olan Glass and Aluminium: Ksh ${parseFloat(payment.amount_kes).toLocaleString()} payment received for Order ${order.reference_number}. ${newPaymentStatus === 'paid_in_full' ? 'Fully paid!' : 'Deposit confirmed. Fabrication begins soon.'}`;
-          sendSMS(client.phone, msg).catch((err) => {
-            logger.error('Payment confirmation SMS failed', { error: err.message });
-          });
-        }
-
-        logger.info('M-Pesa payment processed successfully', {
-          paymentId: payment.id,
-          orderId: order.id,
-          amount: payment.amount_kes,
-          receipt: metadata.mpesaReceipt,
-          newPaymentStatus
-        });
-      }
+      logger.info('M-Pesa payment processed successfully', {
+        paymentId: payment.id,
+        orderId: payment.order_id,
+        amount: payment.amount_kes,
+        receipt: metadata.mpesaReceipt,
+        newPaymentStatus: result?.paymentStatus
+      });
     } else {
       // Payment failed or cancelled
       await PaymentModel.update(payment.id, {
@@ -237,6 +303,103 @@ const PaymentService = {
     }
 
     return { result_code: 0 };
+  },
+
+  /**
+   * Record a payment received OUTSIDE the app — bank transfer, cheque or cash.
+   *
+   * The client accepts M-Pesa, bank deposits, cheques and paybill. Only M-Pesa
+   * flowed through the system before this, so any other method left the order's
+   * balance permanently wrong. Staff now record them here and the order updates
+   * exactly as it would for M-Pesa.
+   *
+   * Cheques are recorded when received; if one bounces, record a correcting
+   * entry rather than editing history.
+   *
+   * @param {Object} input
+   * @param {string} input.order_id
+   * @param {number} input.amount_kes
+   * @param {'bank_transfer'|'cheque'|'cash'} input.method
+   * @param {string} [input.reference] - bank ref, cheque number, receipt number
+   * @param {string} [input.paid_at] - ISO date; defaults to now
+   * @returns {Promise<Object>}
+   */
+  recordManualPayment: async ({ order_id, amount_kes, method, reference, paid_at }) => {
+    const order = await OrderModel.findById(order_id);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    if (order.status === 'cancelled') {
+      throw new ValidationError('Cannot record a payment against a cancelled order');
+    }
+
+    const totalPrice = parseFloat(order.total_price_kes);
+    const alreadyPaid = parseFloat(order.paid_amount_kes || 0);
+    const amount = parseFloat(amount_kes);
+
+    if (alreadyPaid + amount > totalPrice) {
+      throw new ValidationError(
+        `That would overpay the order. Total is KES ${totalPrice.toLocaleString()}, ` +
+          `already paid KES ${alreadyPaid.toLocaleString()}, ` +
+          `so at most KES ${(totalPrice - alreadyPaid).toLocaleString()} can be recorded.`
+      );
+    }
+
+    // Classify using the SAME vocabulary as the STK push path above
+    // ('full' | 'deposit' | 'final') rather than inventing a new term.
+    let paymentType = 'full';
+    if (alreadyPaid === 0 && amount < totalPrice) {
+      paymentType = 'deposit';
+    } else if (alreadyPaid > 0) {
+      paymentType = 'final';
+    }
+
+    const payment = await PaymentModel.create({
+      order_id,
+      amount_kes: amount,
+      method,
+      transaction_id: reference || null,
+      payment_type: paymentType,
+      status: 'success',
+      paid_at: paid_at ? new Date(paid_at) : new Date()
+    });
+
+    const methodLabels = {
+      bank_transfer: 'Bank transfer',
+      cheque: 'Cheque',
+      cash: 'Cash'
+    };
+    const label = methodLabels[method] || method;
+
+    const applied = await applyPaymentToOrder({
+      orderId: order_id,
+      amountKes: amount,
+      reference: reference ? `${label} (${reference})` : label
+    });
+
+    logger.info('Manual payment recorded', {
+      orderId: order_id,
+      paymentId: payment.id,
+      method,
+      amount,
+      paymentType
+    });
+
+    return {
+      success: true,
+      data: {
+        payment_id: payment.id,
+        order_id,
+        amount_kes: amount,
+        method,
+        payment_type: paymentType,
+        paid_amount_kes: applied?.paidAmount ?? alreadyPaid + amount,
+        payment_status: applied?.paymentStatus,
+        order_status: applied?.orderStatus,
+        balance_kes: Math.max(0, totalPrice - (applied?.paidAmount ?? alreadyPaid + amount))
+      }
+    };
   },
 
   /**

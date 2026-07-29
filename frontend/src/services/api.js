@@ -276,6 +276,9 @@ export const paymentApi = {
   initiateSTK: (data) => api.post("/payments/initiate-stk", data),
   getPaymentStatus: (checkoutRequestId) =>
     api.get(`/payments/status/${checkoutRequestId}`),
+  // Admin records a payment received outside the app: bank transfer, cheque,
+  // cash, or a paybill payment made directly rather than through STK push.
+  recordManual: (data) => api.post("/payments/manual", data),
 };
 
 // ============================================================

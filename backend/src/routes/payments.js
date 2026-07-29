@@ -30,6 +30,14 @@ router.post('/mpesa-callback', PaymentController.mpesaCallback);
  * @desc    Manually trigger processing of expired/abandoned STK Push payments
  * @access  Private (admin only)
  */
+/**
+ * @route   POST /api/v1/payments/manual
+ * @desc    Record a payment received outside the app — bank transfer, cheque,
+ *          cash, or a paybill payment made directly rather than via STK push.
+ * @access  Private (admin only)
+ */
+router.post('/manual', protect, authorize('admin'), PaymentController.recordManualPayment);
+
 router.post('/admin/process-expired', protect, authorize('admin'), PaymentController.processExpired);
 
 export { router as paymentRoutes };
