@@ -19,6 +19,16 @@ const updateOrderSchema = Joi.object({
   milestone_description: Joi.string().trim().max(2000).allow('', null).optional()
 });
 
+// The official price, set by an admin after the site visit. Deposit is optional
+// — it defaults to 40% of the total in the service layer.
+const updatePricingSchema = Joi.object({
+  total_price_kes: Joi.number().positive().required().messages({
+    'number.positive': 'Total price must be greater than zero',
+    'any.required': 'Total price is required'
+  }),
+  deposit_amount_kes: Joi.number().positive().allow(null).optional()
+});
+
 const listOrdersQuerySchema = Joi.object({
   status: Joi.string()
     .valid(...ORDER_STATUSES)
@@ -94,6 +104,16 @@ const OrderController = {
    * Admin lists all orders with optional filters.
    * @access Private (admin only)
    */
+  /**
+   * PATCH /api/v1/orders/:id/pricing
+   * Admin sets the official price after a site visit. Deposit defaults to 40%.
+   */
+  updateOrderPricing: asyncHandler(async (req, res) => {
+    const data = validate(updatePricingSchema, req.body);
+    const result = await OrderService.updatePricing(req.params.id, data);
+    res.status(200).json(result);
+  }),
+
   adminListOrders: asyncHandler(async (req, res) => {
     const options = validate(listOrdersQuerySchema, req.query);
     const result = await OrderService.adminListOrders(options);

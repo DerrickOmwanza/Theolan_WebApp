@@ -691,9 +691,23 @@ export default function OrderDetailPage() {
               Payment Summary
             </h3>
 
+            {/* Until an admin has priced it after the site visit, this figure is
+                the customer's own calculator estimate — say so plainly rather
+                than presenting it as a confirmed price. */}
+            {order.status === "quoted" && (
+              <div className="mb-4 p-3 rounded-md bg-gold/10 border border-gold/30">
+                <p className="text-xs text-gold-400">
+                  Estimate only — we&apos;ll confirm the final price after a site
+                  visit. A 40% deposit starts the work.
+                </p>
+              </div>
+            )}
+
             <div className="space-y-3">
               <div className="flex justify-between text-sm">
-                <span className="text-silver-400">Total Price</span>
+                <span className="text-silver-400">
+                  {order.status === "quoted" ? "Estimated Price" : "Total Price"}
+                </span>
                 <span className="text-warmwhite font-medium">
                   {formatKes(order.total_price_kes)}
                 </span>

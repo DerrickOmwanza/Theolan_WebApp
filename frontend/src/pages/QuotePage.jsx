@@ -1,8 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { productApi, quoteApi } from '../services/api.js';
+import { useSearchParams, Link, useNavigate } from 'react-router-dom';
+import { productApi, quoteApi, orderApi } from '../services/api.js';
 import LoadingSpinner from '../components/LoadingSpinner.jsx';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { useAuth } from '../contexts/AuthContext.jsx';
+import toast from 'react-hot-toast';
 
 const FINISHES = [
   { value: 'mill', label: 'Mill Finish', multiplier: 1.0 },
@@ -63,6 +65,8 @@ const LOCAL_PRODUCTS = [
 
 export default function QuotePage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
   
   // Get pre-fill parameters from URL
   const prefillProductId = searchParams.get('product_id') || '';
@@ -179,6 +183,85 @@ export default function QuotePage() {
       total: Math.round(total),
     };
   }, [form, products]);
+
+  // ============================================================
+  // Request an official quote
+  // ============================================================
+  //
+  // Creates an order at status 'quoted'. Per the client: a customer who has
+  // their own measurements may request a quote online, but the OFFICIAL price
+  // comes from the business after a site visit. So the figure sent here is the
+  // calculator's estimate, and an admin sets the real price before confirming.
+  // Nothing is committed by this — 'quoted' → 'confirmed' is admin-only.
+
+  const estimateKes =
+    Number(
+      quoteResult?.data?.estimate_kes ??
+        quoteResult?.data?.estimated_kes ??
+        liveQuote?.total ??
+        0,
+    ) || 0;
+
+  const buildOrderPayload = () => {
+    const finishLabel =
+      FINISHES.find((f) => f.value === form.finish)?.label || form.finish;
+    const qty = Number(form.quantity) || 1;
+    const area = (Number(form.width_meters) * Number(form.height_meters)).toFixed(2);
+
+    return {
+      product_summary: [
+        selectedProduct?.name || 'Aluminium project',
+        `${form.width_meters}m x ${form.height_meters}m`,
+        finishLabel,
+        form.double_glazing ? 'double glazed' : null,
+        qty > 1 ? `qty ${qty}` : null,
+      ]
+        .filter(Boolean)
+        .join(', '),
+      dimensions_notes: [
+        `Customer-supplied measurements: ${form.width_meters}m wide x ${form.height_meters}m high`,
+        `Area: ${area} m² per unit, quantity ${qty}`,
+        `Finish: ${finishLabel}`,
+        `Double glazing: ${form.double_glazing ? 'yes' : 'no'}`,
+        '',
+        'Requested online from the quote calculator. Price is an ESTIMATE only —',
+        'to be confirmed by site visit before this order is confirmed.',
+      ].join('\n'),
+      total_price_kes: estimateKes,
+    };
+  };
+
+  const requestQuoteMutation = useMutation({
+    mutationFn: () => orderApi.create(buildOrderPayload()),
+    onSuccess: (res) => {
+      const ref = res?.data?.data?.reference_number;
+      toast.success(
+        ref
+          ? `Quote request submitted (${ref}). We'll confirm the final price after a site visit.`
+          : "Quote request submitted. We'll confirm the final price after a site visit.",
+      );
+      navigate('/orders');
+    },
+    onError: (err) => {
+      toast.error(
+        err.response?.data?.message ||
+          'Could not submit your quote request. Please try again.',
+      );
+    },
+  });
+
+  const handleRequestQuote = () => {
+    if (!user) {
+      toast('Please log in so we can attach this quote to your account.');
+      navigate('/auth/login', { state: { from: '/quote' } });
+      return;
+    }
+    if (estimateKes <= 0) {
+      toast.error('Please calculate an estimate first.');
+      return;
+    }
+    requestQuoteMutation.mutate();
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -405,10 +488,27 @@ export default function QuotePage() {
             <p className="text-sm text-silver-500 mb-6">
               * This is an estimate. Final pricing depends on site assessment, structural requirements, and installation complexity.
             </p>
+
             <div className="flex flex-wrap gap-4">
               <Link to="/booking" className="btn-primary">Book a Site Visit</Link>
+              <button
+                type="button"
+                onClick={handleRequestQuote}
+                disabled={requestQuoteMutation.isPending}
+                className="btn-secondary disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {requestQuoteMutation.isPending
+                  ? 'Submitting...'
+                  : 'Request Official Quote'}
+              </button>
               <Link to="/products" className="btn-secondary">Browse Products</Link>
             </div>
+
+            <p className="mt-4 text-xs text-silver-500">
+              Have your own measurements? Request an official quote and we&apos;ll
+              confirm the final price after a site visit. You can track it under
+              {user ? ' My Orders' : ' My Orders once you log in'}.
+            </p>
           </div>
         )}
       </section>

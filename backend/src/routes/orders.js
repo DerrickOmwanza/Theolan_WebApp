@@ -27,6 +27,14 @@ router.get('/', protect, OrderController.listOrders);
 router.get('/admin', protect, authorize('admin'), OrderController.adminListOrders);
 
 /**
+ * @route   PATCH /api/v1/orders/:id/pricing
+ * @desc    Admin sets the official price after a site visit (deposit = 40%).
+ *          Declared BEFORE '/:id' so the more specific path matches first.
+ * @access  Private (admin only)
+ */
+router.patch('/:id/pricing', protect, authorize('admin'), OrderController.updateOrderPricing);
+
+/**
  * @route   PATCH /api/v1/orders/:id
  * @desc    Admin updates order status (state machine)
  * @access  Private (admin only)

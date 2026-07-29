@@ -51,6 +51,9 @@ export default function AdminOrdersPage() {
   const [activeStatus, setActiveStatus] = useState("all");
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const [page, setPage] = useState(1);
+  // Official-quote editing: which order is being priced, and the entered value
+  const [pricingOrderId, setPricingOrderId] = useState(null);
+  const [priceInput, setPriceInput] = useState("");
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["admin-orders", activeStatus, page],
@@ -88,6 +91,38 @@ export default function AdminOrdersPage() {
       alert(err.response?.data?.error?.message || "Failed to update status");
     },
   });
+
+  const pricingMutation = useMutation({
+    mutationFn: ({ orderId, total_price_kes }) =>
+      orderApi.adminUpdatePricing(orderId, { total_price_kes }),
+    onSuccess: () => {
+      setPricingOrderId(null);
+      setPriceInput("");
+      refetch();
+    },
+    onError: (err) => {
+      alert(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          "Failed to save the official quote",
+      );
+    },
+  });
+
+  const handleSavePricing = (orderId) => {
+    const total = Number(priceInput);
+    if (!total || total <= 0) return;
+    if (
+      !confirm(
+        `Set the official price to KES ${total.toLocaleString()}?\n\n` +
+          `Deposit (40%): KES ${Math.round(total * 0.4).toLocaleString()}\n\n` +
+          `The customer will see this as their confirmed quote.`,
+      )
+    ) {
+      return;
+    }
+    pricingMutation.mutate({ orderId, total_price_kes: total });
+  };
 
   const orders = data?.data?.data || [];
   // total lives under data.pagination.total, not data.total
@@ -202,10 +237,78 @@ export default function AdminOrdersPage() {
                     {order.product_summary}
                   </p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-silver-500">
-                    <span>{formatKes(order.total_price_kes)}</span>
+                    <span>
+                      {formatKes(order.total_price_kes)}
+                      {order.status === "quoted" && (
+                        <span className="ml-1 text-gold-400">(estimate)</span>
+                      )}
+                    </span>
                     <span>Paid: {formatKes(order.paid_amount_kes)}</span>
                     <span>Created: {formatDate(order.created_at)}</span>
                   </div>
+
+                  {/* Official quote — only while still a quote. Once confirmed,
+                      the customer has committed and pricing is locked. */}
+                  {order.status === "quoted" && (
+                    <div className="mt-3 pt-3 border-t border-charcoal-700">
+                      {pricingOrderId === order.id ? (
+                        <div className="flex flex-wrap items-end gap-3">
+                          <div>
+                            <label className="input-label text-xs">
+                              Official total (KES)
+                            </label>
+                            <input
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={priceInput}
+                              onChange={(e) => setPriceInput(e.target.value)}
+                              placeholder={order.total_price_kes}
+                              className="input-field py-1 px-2 text-sm w-40"
+                            />
+                          </div>
+                          <div className="text-xs text-silver-500 pb-2">
+                            Deposit (40%):{" "}
+                            <span className="text-warmwhite">
+                              {priceInput > 0
+                                ? formatKes(Math.round(Number(priceInput) * 0.4))
+                                : "—"}
+                            </span>
+                          </div>
+                          <button
+                            onClick={() => handleSavePricing(order.id)}
+                            disabled={
+                              !priceInput ||
+                              Number(priceInput) <= 0 ||
+                              pricingMutation.isPending
+                            }
+                            className="btn-primary text-xs py-1 px-3 disabled:opacity-40"
+                          >
+                            {pricingMutation.isPending ? "Saving..." : "Save Quote"}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setPricingOrderId(null);
+                              setPriceInput("");
+                            }}
+                            className="btn-secondary text-xs py-1 px-3"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => {
+                            setPricingOrderId(order.id);
+                            setPriceInput(order.total_price_kes ?? "");
+                          }}
+                          className="btn-secondary text-xs py-1 px-3"
+                        >
+                          Set Official Quote
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Status actions */}

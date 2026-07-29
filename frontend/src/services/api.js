@@ -262,6 +262,9 @@ export const orderApi = {
   list: (params) => api.get("/orders", { params }),
   getById: (id) => api.get(`/orders/${id}`),
   adminUpdate: (id, data) => api.patch(`/orders/${id}`, data),
+  // Official price after the site visit. Deposit defaults to 40% server-side.
+  // Only permitted while the order is still 'quoted'.
+  adminUpdatePricing: (id, data) => api.patch(`/orders/${id}/pricing`, data),
   adminList: (params) => api.get("/orders/admin", { params }),
 };
 

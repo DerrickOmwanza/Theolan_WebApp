@@ -7,6 +7,11 @@ import logger from '../middlewares/logger.js';
 // Valid transitions: from → [allowed next states]
 // ============================================================
 
+// Deposit taken before work begins, as a fraction of the total price.
+// 40% was specified by the client; the balance is paid in stages as the job
+// progresses, recorded by staff as payments arrive.
+const DEPOSIT_PERCENTAGE = 0.40;
+
 const VALID_TRANSITIONS = {
   quoted: ['confirmed', 'cancelled'],
   confirmed: ['fabrication', 'cancelled'],
@@ -246,6 +251,81 @@ const OrderService = {
       success: true,
       data: {
         id: updated.id,
+        status: updated.status,
+        updated_at: updated.updated_at
+      }
+    };
+  },
+
+  /**
+   * Set the OFFICIAL price on a quote, after the site visit.
+   *
+   * Business rule (confirmed with the client): a customer may request a quote
+   * online using their own measurements, but the official price comes from the
+   * business after a site visit. The figure a customer submits is therefore an
+   * estimate; this is where it becomes real.
+   *
+   * The deposit is 40% of the total by default. An explicit deposit may be
+   * passed to override it for a job that is negotiated differently.
+   *
+   * LOCKED AFTER CONFIRMATION: pricing can only change while the order is still
+   * 'quoted'. Once an admin confirms it, the customer has committed to a figure
+   * and it must not move underneath them.
+   *
+   * @param {string} orderId
+   * @param {Object} input - { total_price_kes, deposit_amount_kes? }
+   * @returns {Promise<Object>} Updated order pricing
+   */
+  updatePricing: async (orderId, { total_price_kes, deposit_amount_kes } = {}) => {
+    const order = await OrderModel.findById(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    if (order.status !== 'quoted') {
+      throw new ValidationError(
+        `Pricing can only be changed while an order is still a quote. This order is '${order.status}'.`
+      );
+    }
+
+    const deposit =
+      deposit_amount_kes != null
+        ? Number(deposit_amount_kes)
+        : Math.round(Number(total_price_kes) * DEPOSIT_PERCENTAGE);
+
+    if (deposit > Number(total_price_kes)) {
+      throw new ValidationError('Deposit cannot be greater than the total price');
+    }
+
+    const updated = await OrderModel.update(orderId, {
+      total_price_kes,
+      deposit_amount: deposit
+    });
+
+    await OrderModel.addEvent({
+      order_id: orderId,
+      title: 'Official quote issued',
+      description:
+        `Final price confirmed after site visit: KES ${Number(total_price_kes).toLocaleString()}. ` +
+        `Deposit required to begin: KES ${deposit.toLocaleString()} ` +
+        `(${Math.round(DEPOSIT_PERCENTAGE * 100)}%).`,
+      occurred_at: new Date()
+    });
+
+    logger.info('Order pricing updated', {
+      orderId,
+      referenceNumber: order.reference_number,
+      from: order.total_price_kes,
+      to: total_price_kes,
+      deposit
+    });
+
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        total_price_kes: parseFloat(updated.total_price_kes),
+        deposit_amount: updated.deposit_amount ? parseFloat(updated.deposit_amount) : null,
         status: updated.status,
         updated_at: updated.updated_at
       }
