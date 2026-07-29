@@ -53,13 +53,28 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 
 ### NEXT UP
 
-Nothing is half-built. Highest-value remaining work, in rough priority order:
+**Awaiting live test (built, deployed, unverified):**
 
-1. **Branded Africa's Talking sender ID** (#34) — KES 8,700 one-off. Email now covers signup and password reset, but Safaricom customers still get no booking confirmations and cannot change their phone number. This is the last customer-facing hole.
-2. **DNS access for `olanallumint.co.ke`** — blocks both the custom domain and Brevo domain authentication (#41), which would stop OTP emails showing a `brevosend.com` sender.
-3. **Admin Gallery pagination** (#26) — abandoned after file corruption, needs a careful retry.
-4. **Order and booking update-schema sweep** (#40) — two confirmed cases of forms sending fields the API silently discards.
-5. **CRLF normalisation** (#33) — best done when nothing else is in flight.
+- **Order milestone notes** (#43) — blocked on there being no way to create an order; seed one via API to test.
+- **Booking filter tabs** (#44) — just built.
+
+**Needs a product decision, not code:**
+
+1. **Order creation has no UI at all** (#45) — the entire orders feature is unreachable by customers. Biggest functional gap remaining.
+2. **`contact_method` is offered but never honoured** (#45) — customers pick Email or WhatsApp and get an SMS, or on Safaricom, nothing.
+
+**Needs the client / money:**
+
+3. **Branded Africa's Talking sender ID** (#34) — KES 8,700 one-off. Email now covers signup and password reset, but Safaricom customers silently receive no booking confirmations, cancellations or reschedule notices, and cannot change their phone number.
+4. **DNS access for `olanallumint.co.ke`** — blocks both the custom domain and Brevo domain authentication (#41), which would stop OTP emails showing a `brevosend.com` sender.
+
+**Small, self-contained code items:**
+
+5. `smsService` returns `sent: true` for messages it never sent (#45).
+6. `AdminProductsPage` dead v5 `invalidateQueries` array form, ×3 (#45).
+7. `_totalPages` dead code in `GalleryPage` (#45).
+8. **CRLF normalisation** (#33) — best done when nothing else is in flight.
+9. Timezone chain fully aware, retiring the 45-vs-48-hour residue (#44).
 
 ### PREVIOUS TASK — completed
 
@@ -376,7 +391,8 @@ Deactivation also calls `revokeAllUserTokens`, so refresh tokens die alongside t
 ### 34. 🔴 SMS OTP does not reach Safaricom numbers — LAUNCH BLOCKER
 
 - **Discovered:** while testing the phone-change flow (#35). OTP arrived instantly on an Airtel number; Safaricom numbers receive nothing.
-- **Root cause (not a code bug):** the Africa's Talking dashboard shows messages going out with sender ID `AFRICASTKNG` — AT's shared default, used when an account has no registered branded sender ID. Safaricom filters unregistered alphanumeric sender IDs; Airtel is more permissive. **The dashboard reports status `Sent` and the account is still charged (KES 0.80)** — AT accepted and billed the message, Safaricom dropped it downstream. Check the delivery report, not the Sent column.
+- **Root cause (not a code bug):** messages go out with sender ID `AFRICASTKNG` — AT's shared default, used when an account has no registered branded sender ID. Safaricom refuses unregistered alphanumeric sender IDs; Airtel is more permissive.
+- **⚠️ REFINED 28 July after reviewing the full outbox — the behaviour is worse than first understood.** Every entry in the entire message history goes to an **Airtel** number (0736, 0753, 0762, 0765). **Not one Safaricom number appears anywhere in the outbox, ever** — including messages the app definitely attempted. Safaricom-destined messages are **rejected at the API boundary: never logged, never billed, no error surfaced to the application.** So this is not "delivery is unreliable" — for roughly two thirds of the Kenyan mobile market, **the SMS channel does not exist**, and it fails completely invisibly. Initial diagnosis assumed messages were accepted then dropped downstream; the outbox disproves that.
 - **Blast radius — every flow sharing `sendSMS`:**
 
   | Flow | Safaricom user impact |
@@ -542,6 +558,62 @@ Other options considered: rewriting `emailService.js` to use Brevo's HTTP API on
 - **Remaining ceilings, deliberate and documented** in `Docs/HANDOVER_OPERATIONS.md`: gallery lightbox at 1000 items, quote dropdown at 500 products, plus all third-party account limits.
 - **Status:** ✅ Closed.
 
+### 43. Update-schema sweep — clean, but three built features were unreachable ✅
+
+- **Goal:** verify no other form sends fields its API schema silently discards (the bug behind #10 and #40).
+- **Result — no silent discards remain.** Admin Orders sends `{status}`, both cancel buttons send `{status:'cancelled'}`, products and settings were already verified. All accepted.
+- **But the sweep found the mirror image:** three features fully implemented in the backend with **no UI able to reach them**.
+
+  1. **Booking reschedule** — `updateBooking` accepted `scheduled_at`, validated the new time, checked conflicts, restored the old slot, marked the new one taken and sent a reschedule SMS. Nothing in the app ever sent `scheduled_at`, so customers could only cancel and rebook.
+  2. **Cancellation reason** — `reason` was accepted and passed into the cancellation SMS. Both cancel buttons sent only the status, so every cancellation message went out with no explanation.
+  3. **Order milestones** — `transitionStatus` accepted `milestone_title`/`milestone_description` to build the timeline customers see. The admin UI never sent them, so every entry read "Status changed to X".
+
+- **All three wired up, no backend changes required:**
+  - Milestone note: optional prompt after confirming a status change, using `prompt()` to match this page's existing `confirm()`/`alert()` idiom. Cancelling the prompt means "no note", not abandoning the change.
+  - Cancellation reason: a real field inside the existing confirm dialogs (customer and admin), not a browser prompt.
+  - Reschedule: button on scheduled bookings opening a dialog with the existing `DateTimePicker`. Slots fetched **only when the dialog opens**.
+- **Gotcha worth remembering:** the booking update schema marks `status` as **required**, so a reschedule must send `status:'scheduled'` alongside `scheduled_at` — sending only the new time is rejected.
+- **Reschedule intentionally inherits the 48-hour rule** (reuses `canCancel`). Allowing free rescheduling inside 48 hours would be a way around the cancellation cutoff.
+- **Test status:** reschedule ✅ confirmed working live; cancellation reason ✅ confirmed working; **milestone notes ⏳ NOT yet tested** — requires an order, and nothing in the UI creates one (see #45).
+- **Status:** ✅ Built. One test outstanding.
+
+### 44. Three bugs found while testing the booking flow ✅ FIXED
+
+**1. Cancel dialog was completely unclickable** (pre-existing, both customer and admin pages).
+
+```jsx
+<div className="fixed inset-0 z-50 ...">
+  <div className="fixed inset-0 bg-black/60" />   ← positioned
+  <div className="bg-charcoal-700 ...">           ← static, painted UNDERNEATH
+```
+
+The backdrop is `fixed` (a positioned element) while the content box was static, so the backdrop rendered on top and swallowed every click — the dialog looked frozen. Fixed by adding `relative` to the content box. The reschedule dialog built in #43 already had it, which is why that one worked and made the contrast obvious.
+
+**2. Booking times displayed 3 hours late — whole booking flow, not just reschedule.** The picker sends a naive `"2026-08-10T15:00:00"` with no timezone. Node parses that as server-local; Render runs UTC; stored as `15:00+00`. The UI then formatted with `toLocaleDateString`, converting UTC into the viewer's zone (+3 in Kenya) and rendering **18:00**. Pick 15:00, see 18:00 — indistinguishable from "the system chose its own time", which is exactly how it was reported.
+
+- **Fix:** `timeZone: "UTC"` on the display formatters (bookings list, reschedule dialog, admin bookings, admin calendar). These slots are **wall-clock business hours (09:00–16:30)**, not timezone-aware instants, so they should read identically for everyone.
+- **Deliberately NOT changed:** `BookingPage`'s review step formats the raw picker string, which parses as local and was already correct — adding UTC there would have broken it. Same-looking code, opposite fix, because the data source differs.
+- **Known residue:** the 48-hour cancellation cutoff compares that wall-clock value against real time, so in Kenya it effectively fires at 45 hours. Harmless now; the full fix is making the whole chain timezone-aware (append `+03:00` when building the datetime, convert back when matching slots server-side), which touches slot lookup and needs its own test round.
+- **Verified:** bookings now display at the exact slot times chosen (09:00 and 09:30 on adjacent slots).
+
+**3. Cancelled bookings stacked up in the customer's list**, burying upcoming visits. Added **All / Scheduled / Completed / Cancelled** filter tabs matching the Orders page, filtering **server-side** via the existing `status` param so it works correctly with pagination. Empty state adapts ("No cancelled bookings" + *Show all*). ⏳ Not yet tested live.
+
+**Also confirmed during testing:** double-booking cannot be triggered through the UI, because a booked slot disappears from the available list — prevention rather than error handling. The conflict check remains as a race-condition backstop, already proven at the database level in #9.
+
+### 45. Open gaps discovered during testing 🔴
+
+Recorded so they aren't lost. None are regressions; all are pre-existing.
+
+**1. Nothing in the app can create an order.** `orderApi.create` and `POST /orders` both exist, but **no page ever calls them** — the Quote page has no "place order" step. The entire orders feature is therefore unreachable by customers: status tracking, the timeline, M-Pesa deposits. Orders can only be created by direct API call. **This is the largest functional gap remaining** and needs a product decision before handover: should a customer be able to convert a quote into an order?
+
+**2. `contact_method` promises a choice the system doesn't honour.** The booking form offers SMS / WhatsApp / Email and stores the answer, but `bookingService` calls `sendBookingConfirmation` unconditionally over SMS. A customer choosing Email is simply not emailed. For Safaricom customers that is worse than cosmetic — they pick Email and receive nothing at all. Either honour it (route through the channel logic already built for OTPs, since email delivery now works) or remove the choice.
+
+**3. `smsService` reports success for messages it never sent.** When the API key is missing or a placeholder it logs and returns `{ sent: true }`. Every caller then takes the happy path and logs success. Should return `sent: false` so the existing failure logging actually fires.
+
+**4. `AdminProductsPage` still uses the dead React Query v5 `invalidateQueries(["key"])` array form** in three places (fixed in AdminGalleryPage, see #26/#39). It over-invalidates rather than failing, so it works by accident.
+
+**5. `_totalPages` in `GalleryPage` is dead code** — computed, never used.
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed
@@ -575,11 +647,14 @@ Report back, then wait for my decision on the approach before writing any code.
 ### Other open items
 
 - **Branded Africa's Talking sender ID** (#34) — deferred by decision, but this is the real fix for Safaricom SMS. Until it's done, SMS-only users on Safaricom are locked out.
-- **Admin Gallery pagination** (#26) — abandoned after file corruption, needs a fresh careful attempt.
+- ~~**Admin Gallery pagination**~~ — ✅ closed. Built with windowed page numbers; fixed three bugs on the way (dead v5 `invalidateQueries` form, category tabs derived from the current page only, `replace("_"," ")` replacing just the first underscore). A first attempt shipped a page-navigation bug — `keepPreviousData: true` is v5 syntax that is silently ignored, so `data` went undefined mid-fetch and a clamp effect bounced every page change back to page 1. Fixed with `placeholderData: keepPreviousData` plus a guard on the clamp.
 - **Shower cubicles** — mentioned twice in the client's intake form, no product/category exists.
 - **M-Pesa fully untestable** without real Daraja credentials (user hasn't signed up).
 - ~~**Gallery photo DB rows missing**~~ — ✅ resolved. All photos re-added manually through the admin panel after #38 unblocked uploads. **Back this table up** (`SELECT * FROM gallery_photos ORDER BY created_at` → export CSV to the repo); it has now been lost once and re-entering ~67 photos by hand should not have to happen twice.
-- **Audit the order and booking update schemas** for the form-sends-more-than-API-accepts gap described in #40. Two confirmed instances so far.
+- ~~**Audit the order and booking update schemas**~~ — ✅ done, clean. See #43; the sweep instead surfaced three *unreachable* backend features, now wired up.
+- **No UI creates orders** (#45) — needs a product decision.
+- **`contact_method` offered but not honoured** (#45).
+- **`smsService` reports success for unsent messages** (#45).
 - ~~**Manual constraint drift**~~ — ✅ closed by #36, which also caught three live bugs this drift had caused.
 - **`olanallumint.co.ke` does not serve the site** — DNS/domain config unresolved.
 - **Brand colour mismatch** — client requested cream/brown/black; live site uses charcoal/gold/cobalt/silver. User explicitly chose to leave this alone.

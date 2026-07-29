@@ -43,9 +43,16 @@ and gives no warning.
 
 **The single most important outstanding item.**
 
-Africa's Talking sends using the shared sender ID `AFRICASTKNG`. Safaricom filters
+Africa's Talking sends using the shared sender ID `AFRICASTKNG`. Safaricom refuses
 unregistered alphanumeric sender IDs, so **SMS never arrives on Safaricom numbers**
-— while Airtel works fine. The dashboard reports "Sent" and still bills for it.
+— while Airtel works fine.
+
+**It fails invisibly.** Safaricom-destined messages are rejected at the API
+boundary: they never appear in the AT outbox, are never billed, and no error
+reaches the application. Checking the outbox will NOT show a failed message — it
+will show nothing at all. Every message in the account's entire history went to an
+Airtel number. Roughly two thirds of Kenyan mobile users are on Safaricom, so for
+most customers the SMS channel effectively does not exist.
 
 **Mitigated but not solved.** Users can choose **email** for signup, verification
 and password reset, so nobody is locked out. Still broken for Safaricom users:
