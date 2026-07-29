@@ -15,6 +15,11 @@ const BASE_URL = IS_SANDBOX
   ? 'https://api.sandbox.africastalking.com'
   : 'https://api.africastalking.com';
 
+// Africa's Talking per-recipient status codes that mean the message was
+// accepted for delivery. Anything else is a rejection.
+//   100 Processed · 101 Sent · 102 Queued
+const ACCEPTED_STATUS_CODES = [100, 101, 102];
+
 /**
  * Send an SMS message to a single recipient.
  *
@@ -56,17 +61,44 @@ export const sendSMS = async (phone, message) => {
 
     if (smsData?.Recipients?.length > 0) {
       const recipient = smsData.Recipients[0];
-      logger.info('SMS sent successfully', {
+      const code = Number(recipient.statusCode);
+
+      // Africa's Talking returns HTTP 200 with a PER-RECIPIENT status. Only
+      // 100 (Processed), 101 (Sent) and 102 (Queued) mean accepted. Everything
+      // else is a rejection — 402 InvalidSenderId, 403 InvalidPhoneNumber,
+      // 405 InsufficientBalance, 406 UserInBlacklist, 407 CouldNotRoute, etc.
+      //
+      // This check was MISSING: any recipient entry was treated as success, so
+      // rejected messages were logged as "sent successfully" and callers had no
+      // idea. It is why Safaricom rejections looked like successes and never
+      // triggered the email fallback.
+      const accepted = ACCEPTED_STATUS_CODES.includes(code);
+
+      if (accepted) {
+        logger.info('SMS accepted by provider', {
+          phone,
+          messageId: recipient.messageId,
+          cost: recipient.cost,
+          status: recipient.status,
+          statusCode: code
+        });
+        return {
+          sent: true,
+          messageId: recipient.messageId,
+          cost: recipient.cost
+        };
+      }
+
+      logger.warn('SMS REJECTED by provider', {
         phone,
-        messageId: recipient.messageId,
-        cost: recipient.cost,
-        status: recipient.status
+        status: recipient.status,
+        statusCode: code,
+        hint:
+          code === 402
+            ? 'InvalidSenderId — the sender ID is not registered with this network (see audit log #34)'
+            : undefined
       });
-      return {
-        sent: true,
-        messageId: recipient.messageId,
-        cost: recipient.cost
-      };
+      return { sent: false, reason: recipient.status, statusCode: code };
     }
 
     logger.warn('SMS send returned no recipients', { phone, response: result });
