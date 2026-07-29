@@ -1,0 +1,49 @@
+# Line ending policy
+#
+# WHY THIS FILE EXISTS:
+# Git for Windows was checking files out with CRLF while the repository held a
+# mix of CRLF and LF, so `git status` permanently reported ~130 modified files
+# and ~20,000 changed lines that nobody had edited. Real changes were buried in
+# whitespace noise, and every commit risked dragging junk along with it.
+#
+# `text=auto eol=lf` means: detect text files, store them with LF in the
+# repository, and check them out with LF. Binary files (images, fonts, PDFs) are
+# auto-detected and left completely untouched.
+
+* text=auto eol=lf
+
+# ------------------------------------------------------------------
+# Files where the line ending genuinely matters
+# ------------------------------------------------------------------
+
+# Windows batch files MUST keep CRLF. Some Windows command interpreters
+# mis-handle LF-only batch files, particularly around multi-line constructs.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# PowerShell is CRLF by convention on Windows and some older hosts are fussy.
+*.ps1 text eol=crlf
+
+# Shell scripts MUST be LF. A CRLF shebang produces the classic
+# "/bin/bash^M: bad interpreter: No such file or directory" on Linux.
+# start.sh and backend/scripts/cleanup-unused-images.sh were BOTH broken this
+# way before this file was added.
+*.sh text eol=lf
+
+# ------------------------------------------------------------------
+# Explicitly binary — never convert, never diff as text
+# ------------------------------------------------------------------
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.mp4 binary
+*.webm binary
+*.zip binary
