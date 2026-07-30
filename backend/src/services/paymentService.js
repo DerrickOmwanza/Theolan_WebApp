@@ -215,16 +215,75 @@ const PaymentService = {
       }
     }
 
+    let current = payment;
+
+    // 🔴 DO NOT rely on the callback alone.
+    //
+    // This used to return the stored row and nothing more. If Safaricom's
+    // callback never arrived — common in sandbox, and possible in production
+    // whenever the callback URL is unreachable or Render is asleep — the row
+    // stayed 'pending' forever. The customer was debited, the frontend polled
+    // until it timed out, and the order was never credited. Real money in, no
+    // record of it.
+    //
+    // So when the row is still pending, ASK Safaricom directly. This makes
+    // payment confirmation self-correcting: the poll the frontend already
+    // performs now reconciles the payment by itself.
+    if (payment.status === 'pending') {
+      try {
+        const query = await querySTKPushStatus(checkoutRequestId);
+
+        // ResultCode 0 = the customer completed the payment
+        if (query?.resultCode === '0' || query?.resultCode === 0) {
+          logger.warn('Payment confirmed by direct query — callback never arrived', {
+            checkoutRequestId,
+            paymentId: payment.id
+          });
+
+          await PaymentModel.update(payment.id, {
+            status: 'success',
+            mpesa_result_code: '0',
+            mpesa_result_description: query.resultDesc || 'Confirmed via status query',
+            paid_at: new Date()
+          });
+
+          await applyPaymentToOrder({
+            orderId: payment.order_id,
+            amountKes: payment.amount_kes,
+            reference: `M-Pesa (confirmed by status query)`
+          });
+
+          current = await PaymentModel.findById(payment.id);
+        } else if (query?.resultCode && query.resultCode !== '0') {
+          // A definite failure — cancelled, wrong PIN, insufficient funds
+          await PaymentModel.update(payment.id, {
+            status: 'failed',
+            mpesa_result_code: String(query.resultCode),
+            mpesa_result_description: query.resultDesc || 'Failed per status query'
+          });
+          current = await PaymentModel.findById(payment.id);
+        }
+        // No resultCode yet means still genuinely in flight — leave it pending.
+      } catch (err) {
+        // Never fail the status check because the query failed; the caller just
+        // keeps polling and the callback may still arrive.
+        logger.error('STK status query failed (non-blocking)', {
+          checkoutRequestId,
+          error: err.message
+        });
+      }
+    }
+
     return {
       success: true,
       data: {
-        id: payment.id,
-        status: payment.status,
-        amount_kes: parseFloat(payment.amount_kes),
-        payment_type: payment.payment_type,
-        mpesa_receipt: payment.transaction_id || null,
-        created_at: payment.created_at,
-        updated_at: payment.updated_at
+        id: current.id,
+        status: current.status,
+        amount_kes: parseFloat(current.amount_kes),
+        payment_type: current.payment_type,
+        mpesa_receipt: current.transaction_id || null,
+        created_at: current.created_at,
+        updated_at: current.updated_at
       }
     };
   },

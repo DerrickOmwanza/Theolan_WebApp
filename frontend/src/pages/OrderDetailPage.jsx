@@ -712,6 +712,20 @@ export default function OrderDetailPage() {
                   {formatKes(order.total_price_kes)}
                 </span>
               </div>
+              {/* Deposit required before work begins. Shown until it has been
+                  met — after that the balance is the only figure that matters. */}
+              {order.deposit_amount_kes > 0 &&
+                parseFloat(order.paid_amount_kes) < order.deposit_amount_kes && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-silver-400">
+                      Deposit to start (40%)
+                    </span>
+                    <span className="text-gold-400 font-medium">
+                      {formatKes(order.deposit_amount_kes)}
+                    </span>
+                  </div>
+                )}
+
               <div className="flex justify-between text-sm">
                 <span className="text-silver-400">Paid</span>
                 <span className="text-green-400">

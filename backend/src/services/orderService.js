@@ -196,6 +196,11 @@ const OrderService = {
         status: order.status,
         total_price_kes: parseFloat(order.total_price_kes),
         paid_amount_kes: parseFloat(order.paid_amount_kes),
+        // The deposit required before work begins (40% of the total). This was
+        // MISSING from the response, so the customer's dashboard could only ever
+        // show the full price — the deposit figure existed in the database and
+        // was used to charge them, but was never sent to the client.
+        deposit_amount_kes: order.deposit_amount ? parseFloat(order.deposit_amount) : null,
         payment_status: order.payment_status,
         scheduled_installation_at: order.scheduled_installation_at,
         assigned_technician: null, // Will be populated when admin assigns
