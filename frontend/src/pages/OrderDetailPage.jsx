@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orderApi, paymentApi } from "../services/api.js";
@@ -227,6 +227,27 @@ function PaymentModal({ order, onClose, onSuccess }) {
   const remaining =
     parseFloat(order.total_price_kes) - parseFloat(order.paid_amount_kes);
 
+  // What this payment is FOR. Until the 40% deposit has been met, the amount due
+  // is the outstanding deposit — not the whole balance. The button says "Pay
+  // Deposit", so offering the full price contradicted it and made the customer
+  // work out the figure themselves.
+  const paidSoFar = parseFloat(order.paid_amount_kes) || 0;
+  const depositRequired = parseFloat(order.deposit_amount_kes) || 0;
+  const depositOutstanding = Math.max(0, depositRequired - paidSoFar);
+  const isDepositStage = depositOutstanding > 0;
+  const suggestedAmount = isDepositStage
+    ? Math.min(depositOutstanding, remaining)
+    : remaining;
+
+  // Prefill with the amount actually due, while leaving it editable — a customer
+  // may choose to pay more than the deposit, up to the full balance.
+  useEffect(() => {
+    if (amount === "" && suggestedAmount > 0) {
+      setAmount(String(Math.round(suggestedAmount)));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [suggestedAmount]);
+
   // STK Push expires in ~2 min on phone. We poll for 90 seconds total (30 attempts x 3s).
   const MAX_POLL_ATTEMPTS = 30;
   const POLL_INTERVAL_MS = 3000;
@@ -358,12 +379,29 @@ function PaymentModal({ order, onClose, onSuccess }) {
               Pay for Order
             </h3>
             <p className="text-sm text-silver-400 mb-6">
-              {order.reference_number} — {formatKes(remaining)} remaining
+              {order.reference_number} —{" "}
+              {isDepositStage ? (
+                <>
+                  <span className="text-gold-400">
+                    {formatKes(depositOutstanding)} deposit due
+                  </span>{" "}
+                  of {formatKes(remaining)} total
+                </>
+              ) : (
+                <>{formatKes(remaining)} remaining</>
+              )}
             </p>
 
             <form onSubmit={handlePay} className="space-y-4">
               <div>
-                <label className="input-label">Amount (KES)</label>
+                <label className="input-label">
+                  Amount (KES)
+                  {isDepositStage && (
+                    <span className="ml-2 font-normal text-xs text-silver-500">
+                      deposit prefilled — you may pay more
+                    </span>
+                  )}
+                </label>
                 <input
                   type="number"
                   value={amount}
