@@ -1,5 +1,10 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation, keepPreviousData } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import { orderApi, paymentApi } from "../../services/api.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import Pagination from "../../components/Pagination.jsx";
@@ -55,6 +60,8 @@ export default function AdminOrdersPage() {
   const [pricingOrderId, setPricingOrderId] = useState(null);
   const [priceInput, setPriceInput] = useState("");
   // Manual payment recording (bank transfer / cheque / cash / direct paybill)
+  const queryClient = useQueryClient();
+  const [expandedOrderId, setExpandedOrderId] = useState(null);
   const [payingOrderId, setPayingOrderId] = useState(null);
   const [payForm, setPayForm] = useState({
     amount_kes: "",
@@ -115,6 +122,46 @@ export default function AdminOrdersPage() {
       );
     },
   });
+
+  // Payment history for one order at a time, so a payment can be reversed.
+  const { data: paymentsData, isLoading: paymentsLoading } = useQuery({
+    queryKey: ["order-payments", expandedOrderId],
+    queryFn: () => paymentApi.listForOrder(expandedOrderId),
+    enabled: !!expandedOrderId,
+  });
+  const orderPayments = paymentsData?.data?.data || [];
+
+  const reverseMutation = useMutation({
+    mutationFn: ({ paymentId, reason }) =>
+      paymentApi.reverse(paymentId, { reason }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["order-payments"] });
+      refetch();
+    },
+    onError: (err) => {
+      alert(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          "Failed to reverse the payment",
+      );
+    },
+  });
+
+  const handleReverse = (payment) => {
+    const reason = prompt(
+      `Reverse this payment of ${formatKes(payment.amount_kes)}?\n\n` +
+        `Give a reason — it is recorded permanently and shown on the ` +
+        `customer's order timeline.\n\n` +
+        `e.g. "Cheque returned unpaid", "M-Pesa reversal", "Recorded in error"`,
+      "",
+    );
+    if (reason === null) return; // cancelled the prompt
+    if (reason.trim().length < 3) {
+      alert("A reason is required to reverse a payment.");
+      return;
+    }
+    reverseMutation.mutate({ paymentId: payment.id, reason: reason.trim() });
+  };
 
   const closePayForm = () => {
     setPayingOrderId(null);
@@ -460,6 +507,74 @@ export default function AdminOrdersPage() {
                         )}
                       </div>
                     )}
+
+                  {/* Payment history — needed so a bounced cheque or reversed
+                      M-Pesa payment can be undone. */}
+                  {Number(order.paid_amount_kes) > 0 && (
+                    <div className="mt-3 pt-3 border-t border-charcoal-700">
+                      <button
+                        onClick={() =>
+                          setExpandedOrderId(
+                            expandedOrderId === order.id ? null : order.id,
+                          )
+                        }
+                        className="text-xs text-cobalt-300 hover:text-cobalt"
+                      >
+                        {expandedOrderId === order.id ? "Hide" : "View"} payments
+                      </button>
+
+                      {expandedOrderId === order.id && (
+                        <div className="mt-2 space-y-2">
+                          {paymentsLoading ? (
+                            <p className="text-xs text-silver-500">Loading…</p>
+                          ) : orderPayments.length === 0 ? (
+                            <p className="text-xs text-silver-500">
+                              No payment records.
+                            </p>
+                          ) : (
+                            orderPayments.map((p) => (
+                              <div
+                                key={p.id}
+                                className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs bg-charcoal-800 rounded px-3 py-2"
+                              >
+                                <span className="text-warmwhite font-medium">
+                                  {formatKes(p.amount_kes)}
+                                </span>
+                                <span className="text-silver-400 capitalize">
+                                  {p.method?.replace(/_/g, " ")}
+                                </span>
+                                <span
+                                  className={
+                                    p.status === "success"
+                                      ? "text-green-400"
+                                      : p.status === "reversed"
+                                        ? "text-red-400"
+                                        : "text-silver-500"
+                                  }
+                                >
+                                  {p.status}
+                                </span>
+                                {p.reference && (
+                                  <span className="text-silver-500">
+                                    {p.reference}
+                                  </span>
+                                )}
+                                {p.status === "success" && (
+                                  <button
+                                    onClick={() => handleReverse(p)}
+                                    disabled={reverseMutation.isPending}
+                                    className="ml-auto text-red-400 hover:text-red-300 disabled:opacity-40"
+                                  >
+                                    Reverse
+                                  </button>
+                                )}
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Status actions */}

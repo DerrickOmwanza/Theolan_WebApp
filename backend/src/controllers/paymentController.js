@@ -32,6 +32,16 @@ const manualPaymentSchema = Joi.object({
   })
 });
 
+// A reason is REQUIRED. Reversing money without recording why would leave the
+// audit trail useless when someone asks about it months later.
+const reversePaymentSchema = Joi.object({
+  reason: Joi.string().trim().min(3).max(500).required().messages({
+    'string.empty': 'A reason for the reversal is required',
+    'any.required': 'A reason for the reversal is required',
+    'string.min': 'Please give a slightly fuller reason'
+  })
+});
+
 const validate = (schema, data) => {
   const { error, value } = schema.validate(data, { abortEarly: false, stripUnknown: true });
   if (error) {
@@ -99,6 +109,25 @@ const PaymentController = {
     const data = validate(manualPaymentSchema, req.body);
     const result = await PaymentService.recordManualPayment(data);
     res.status(201).json(result);
+  }),
+
+  /**
+   * GET /api/v1/payments/order/:orderId
+   * List payments recorded against an order (admin).
+   */
+  listForOrder: asyncHandler(async (req, res) => {
+    const result = await PaymentService.listForOrder(req.params.orderId);
+    res.status(200).json(result);
+  }),
+
+  /**
+   * POST /api/v1/payments/:id/reverse
+   * Reverse a successful payment — bounced cheque, dispute, M-Pesa reversal.
+   */
+  reversePayment: asyncHandler(async (req, res) => {
+    const { reason } = validate(reversePaymentSchema, req.body);
+    const result = await PaymentService.reversePayment(req.params.id, reason);
+    res.status(200).json(result);
   }),
 
   processExpired: asyncHandler(async (req, res) => {

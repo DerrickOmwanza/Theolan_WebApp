@@ -38,6 +38,20 @@ router.post('/mpesa-callback', PaymentController.mpesaCallback);
  */
 router.post('/manual', protect, authorize('admin'), PaymentController.recordManualPayment);
 
+/**
+ * @route   GET /api/v1/payments/order/:orderId
+ * @desc    List payments against an order
+ * @access  Private (admin only)
+ */
+router.get('/order/:orderId', protect, authorize('admin'), PaymentController.listForOrder);
+
+/**
+ * @route   POST /api/v1/payments/:id/reverse
+ * @desc    Reverse a successful payment (bounced cheque, dispute, reversal)
+ * @access  Private (admin only)
+ */
+router.post('/:id/reverse', protect, authorize('admin'), PaymentController.reversePayment);
+
 router.post('/admin/process-expired', protect, authorize('admin'), PaymentController.processExpired);
 
 export { router as paymentRoutes };

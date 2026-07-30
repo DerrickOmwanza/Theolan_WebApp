@@ -279,6 +279,10 @@ export const paymentApi = {
   // Admin records a payment received outside the app: bank transfer, cheque,
   // cash, or a paybill payment made directly rather than through STK push.
   recordManual: (data) => api.post("/payments/manual", data),
+  // Admin: inspect and reverse payments against an order (bounced cheque,
+  // dispute, M-Pesa reversal). Reversal keeps the record and marks it reversed.
+  listForOrder: (orderId) => api.get(`/payments/order/${orderId}`),
+  reverse: (paymentId, data) => api.post(`/payments/${paymentId}/reverse`, data),
 };
 
 // ============================================================

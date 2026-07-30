@@ -481,6 +481,137 @@ const PaymentService = {
    * @returns {Promise<Object>} Processing summary
    */
   /**
+   * Reverse a successful payment: a bounced cheque, a disputed transaction, an
+   * M-Pesa reversal, or a mistaken entry.
+   *
+   * WHY THIS EXISTS: paid_amount_kes could only ever increase, and amount_kes
+   * has a `> 0` CHECK constraint, so a negative correcting entry was impossible.
+   * There was no way to undo a payment at all. A bounced cheque would have left
+   * the order permanently showing money the business never received.
+   *
+   * The payment record is NOT deleted — it is marked 'reversed' so the audit
+   * trail survives. The order's paid amount and payment status are recalculated
+   * from scratch rather than adjusted, so they cannot drift.
+   *
+   * The order's PIPELINE status is deliberately left alone: if fabrication has
+   * begun, a bounced cheque is a commercial problem, not a reason for software
+   * to un-manufacture something. Staff decide whether to move it back.
+   *
+   * @param {string} paymentId
+   * @param {string} reason - why it was reversed (required, for the audit trail)
+   */
+  reversePayment: async (paymentId, reason) => {
+    const payment = await PaymentModel.findById(paymentId);
+    if (!payment) {
+      throw new NotFoundError('Payment not found');
+    }
+
+    if (payment.status !== 'success') {
+      throw new ValidationError(
+        `Only a successful payment can be reversed. This one is '${payment.status}'.`
+      );
+    }
+
+    await PaymentModel.update(paymentId, {
+      status: 'reversed',
+      mpesa_result_description: `REVERSED: ${reason}`
+    });
+
+    const order = await OrderModel.findById(payment.order_id);
+    if (!order) {
+      logger.error('Reversed a payment whose order is missing', { paymentId });
+      return { success: true, data: { payment_id: paymentId, status: 'reversed' } };
+    }
+
+    // Recalculate from the surviving successful payments rather than subtracting,
+    // so the total can never drift out of step with the payment records.
+    const successful = await db('payments')
+      .where({ order_id: order.id, status: 'success' })
+      .sum({ total: 'amount_kes' })
+      .first();
+
+    const paidAmount = parseFloat(successful?.total || 0);
+    const totalPrice = parseFloat(order.total_price_kes);
+
+    let paymentStatus = 'unpaid';
+    if (paidAmount >= totalPrice) {
+      paymentStatus = 'paid_in_full';
+    } else if (paidAmount > 0) {
+      paymentStatus = 'deposit_received';
+    }
+
+    await OrderModel.update(order.id, {
+      paid_amount_kes: paidAmount,
+      payment_status: paymentStatus
+    });
+
+    const amount = parseFloat(payment.amount_kes);
+    await OrderModel.addEvent({
+      order_id: order.id,
+      title: `Payment reversed: KES ${amount.toLocaleString()}`,
+      description:
+        `${reason}. Paid to date is now KES ${paidAmount.toLocaleString()} of ` +
+        `KES ${totalPrice.toLocaleString()}. ` +
+        `Outstanding: KES ${Math.max(0, totalPrice - paidAmount).toLocaleString()}.`,
+      occurred_at: new Date()
+    });
+
+    const client = await UserModel.findById(order.client_id);
+    if (client) {
+      sendSMS(
+        client.phone,
+        `The Olan Glass and Aluminium: a payment of Ksh ${amount.toLocaleString()} on Order ` +
+          `${order.reference_number} has been reversed. Outstanding: Ksh ` +
+          `${Math.max(0, totalPrice - paidAmount).toLocaleString()}. Call 0712916504 with any questions.`
+      ).catch((err) => {
+        logger.error('Reversal SMS failed (non-blocking)', { error: err.message });
+      });
+    }
+
+    logger.warn('Payment reversed', {
+      paymentId,
+      orderId: order.id,
+      amount,
+      reason,
+      paidAmount,
+      paymentStatus
+    });
+
+    return {
+      success: true,
+      data: {
+        payment_id: paymentId,
+        status: 'reversed',
+        order_id: order.id,
+        paid_amount_kes: paidAmount,
+        payment_status: paymentStatus,
+        balance_kes: Math.max(0, totalPrice - paidAmount)
+      }
+    };
+  },
+
+  /**
+   * List payments for an order, so staff can see what to reverse.
+   */
+  listForOrder: async (orderId) => {
+    const payments = await PaymentModel.findByOrderId(orderId);
+    return {
+      success: true,
+      data: payments.map((p) => ({
+        id: p.id,
+        amount_kes: parseFloat(p.amount_kes),
+        method: p.method,
+        status: p.status,
+        payment_type: p.payment_type,
+        reference: p.transaction_id || null,
+        note: p.mpesa_result_description || null,
+        paid_at: p.paid_at,
+        created_at: p.created_at
+      }))
+    };
+  },
+
+  /**
    * Fire-and-forget reconciliation, throttled. Safe to call on every admin
    * request. Never awaited, never throws — it must not slow or break the caller.
    */
