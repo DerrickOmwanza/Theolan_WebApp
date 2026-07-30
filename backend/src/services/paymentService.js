@@ -44,12 +44,8 @@ const applyPaymentToOrder = async ({ orderId, amountKes, reference }) => {
   const newPaidAmount = parseFloat(order.paid_amount_kes || 0) + amount;
   const totalPrice = parseFloat(order.total_price_kes);
 
-  const paymentStatus = newPaidAmount >= totalPrice ? 'paid_in_full' : 'deposit_received';
-
-  // Deposit required before work starts. Falls back to 40% if never set.
-  const depositRequired = order.deposit_amount
-    ? parseFloat(order.deposit_amount)
-    : Math.round(totalPrice * 0.4);
+  const depositRequired = depositRequiredFor(order, totalPrice);
+  const paymentStatus = derivePaymentStatus(newPaidAmount, totalPrice, depositRequired);
 
   // Only ever a forward move, and only out of 'quoted'.
   const depositMet = newPaidAmount >= depositRequired;
@@ -106,6 +102,34 @@ const applyPaymentToOrder = async ({ orderId, amountKes, reference }) => {
 
   return { paidAmount: newPaidAmount, paymentStatus, orderStatus };
 };
+
+/**
+ * Derive an order's payment_status from what has actually been received.
+ *
+ * Single source of truth, used when applying AND when reversing a payment, so
+ * the two can never disagree.
+ *
+ * 'deposit_received' means the deposit really has been received. Previously any
+ * non-zero amount was labelled that way, so KES 5 against a KES 20 deposit
+ * displayed as "Deposit Paid" — see migration 19.
+ *
+ * @param {number} paid - total received
+ * @param {number} total - order total
+ * @param {number} depositRequired - deposit needed before work begins
+ */
+const derivePaymentStatus = (paid, total, depositRequired) => {
+  if (paid >= total) return 'paid_in_full';
+  if (depositRequired > 0 && paid >= depositRequired) return 'deposit_received';
+  if (paid > 0) return 'partially_paid';
+  return 'unpaid';
+};
+
+/**
+ * The deposit an order requires before work begins. Falls back to 40% when it
+ * was never set explicitly (older orders, or ones created before pricing).
+ */
+const depositRequiredFor = (order, totalPrice) =>
+  order.deposit_amount ? parseFloat(order.deposit_amount) : Math.round(totalPrice * 0.4);
 
 // Opportunistic reconciliation of orphaned payments.
 //
@@ -540,12 +564,11 @@ const PaymentService = {
     const paidAmount = parseFloat(successful?.total || 0);
     const totalPrice = parseFloat(order.total_price_kes);
 
-    let paymentStatus = 'unpaid';
-    if (paidAmount >= totalPrice) {
-      paymentStatus = 'paid_in_full';
-    } else if (paidAmount > 0) {
-      paymentStatus = 'deposit_received';
-    }
+    const paymentStatus = derivePaymentStatus(
+      paidAmount,
+      totalPrice,
+      depositRequiredFor(order, totalPrice)
+    );
 
     await OrderModel.update(order.id, {
       paid_amount_kes: paidAmount,

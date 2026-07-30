@@ -30,6 +30,7 @@ const statusLabels = {
 
 const paymentLabels = {
   unpaid: "Unpaid",
+  partially_paid: "Part Paid",
   deposit_received: "Deposit Paid",
   paid_in_full: "Paid in Full",
 };

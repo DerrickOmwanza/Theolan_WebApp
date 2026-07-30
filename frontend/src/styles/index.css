@@ -191,6 +191,11 @@
   .badge-unpaid {
     @apply bg-red-500/20 text-red-400;
   }
+  /* Some money received, but less than the required deposit. Distinct from
+     deposit_received so staff can tell at a glance that work should not start. */
+  .badge-partially_paid {
+    @apply bg-orange-500/20 text-orange-400;
+  }
   .badge-deposit_received {
     @apply bg-amber-500/20 text-amber-400;
   }
