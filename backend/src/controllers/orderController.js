@@ -1,5 +1,6 @@
 import Joi from 'joi';
 import OrderService from '../services/orderService.js';
+import PaymentService from '../services/paymentService.js';
 import { asyncHandler, ValidationError } from '../middlewares/errorHandler.js';
 
 const ORDER_STATUSES = ['quoted', 'confirmed', 'fabrication', 'ready', 'installed', 'cancelled'];
@@ -117,6 +118,12 @@ const OrderController = {
   adminListOrders: asyncHandler(async (req, res) => {
     const options = validate(listOrdersQuerySchema, req.query);
     const result = await OrderService.adminListOrders(options);
+
+    // Housekeeping — recovers payments whose M-Pesa callback never arrived, so
+    // money a customer actually paid gets credited even if their browser closed
+    // before the poll resolved. Throttled, not awaited, cannot fail this request.
+    PaymentService.maybeReconcilePendingPayments();
+
     res.status(200).json(result);
   })
 };

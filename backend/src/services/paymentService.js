@@ -107,6 +107,16 @@ const applyPaymentToOrder = async ({ orderId, amountKes, reference }) => {
   return { paidAmount: newPaidAmount, paymentStatus, orderStatus };
 };
 
+// Opportunistic reconciliation of orphaned payments.
+//
+// A payment whose callback never arrives, and whose customer closed the tab
+// before the poll resolved it, is real money with no record against the order.
+// Run from a normal admin request path rather than a cron job — Render's free
+// tier spins the service down and scheduled work may never fire, the same
+// reasoning as the booking slot horizon and the auth-row pruning.
+const RECONCILE_INTERVAL_MS = 10 * 60 * 1000; // at most every 10 minutes
+let lastReconcileAt = 0;
+
 const PaymentService = {
   /**
    * Initiate M-Pesa STK Push for an order payment.
@@ -470,6 +480,25 @@ const PaymentService = {
    *
    * @returns {Promise<Object>} Processing summary
    */
+  /**
+   * Fire-and-forget reconciliation, throttled. Safe to call on every admin
+   * request. Never awaited, never throws — it must not slow or break the caller.
+   */
+  maybeReconcilePendingPayments: () => {
+    if (Date.now() - lastReconcileAt < RECONCILE_INTERVAL_MS) return;
+    lastReconcileAt = Date.now();
+
+    PaymentService.processExpiredPayments()
+      .then((summary) => {
+        if (summary.recovered > 0 || summary.cancelled > 0) {
+          logger.info('Opportunistic payment reconciliation ran', summary);
+        }
+      })
+      .catch((err) => {
+        logger.error('Payment reconciliation failed', { error: err.message });
+      });
+  },
+
   processExpiredPayments: async () => {
     const FIVE_MINUTES_AGO = new Date(Date.now() - 5 * 60 * 1000);
 
@@ -483,7 +512,9 @@ const PaymentService = {
       return { processed: 0, cancelled: 0, errors: 0 };
     }
 
+    let recovered = 0;
     let cancelled = 0;
+    let unresolved = 0;
     let errors = 0;
 
     for (const payment of pendingPayments) {
@@ -491,33 +522,71 @@ const PaymentService = {
         // Query Daraja API for the actual status
         const queryResult = await querySTKPushStatus(payment.mpesa_checkout_request_id);
 
-        // ResultCode: 0 = success, 1 = cancelled by user, 2 = insufficient funds, etc.
-        if (queryResult.resultCode !== 0) {
+        // 🔴 Safaricom returns ResultCode as a STRING ("0"), so the previous
+        // `queryResult.resultCode !== 0` was true even for SUCCESSFUL payments
+        // and marked them 'cancelled'. Combined with there being no success
+        // branch at all, this endpoint would have written off real money that a
+        // customer had actually paid. Normalise before comparing.
+        const raw = queryResult?.resultCode;
+        const code = raw === undefined || raw === null || raw === '' ? null : Number(raw);
+
+        if (code === 0) {
+          // The customer DID pay and no callback ever arrived. Credit it.
+          await PaymentModel.update(payment.id, {
+            status: 'success',
+            mpesa_result_code: '0',
+            mpesa_result_description:
+              queryResult.resultDesc || 'Recovered by reconciliation',
+            paid_at: new Date()
+          });
+
+          await applyPaymentToOrder({
+            orderId: payment.order_id,
+            amountKes: payment.amount_kes,
+            reference: 'M-Pesa (recovered by reconciliation)'
+          });
+
+          logger.warn('Orphaned payment RECOVERED — money had been paid but never credited', {
+            paymentId: payment.id,
+            checkoutRequestId: payment.mpesa_checkout_request_id,
+            amount: payment.amount_kes
+          });
+
+          recovered++;
+        } else if (code !== null && Number.isFinite(code)) {
+          // A definite failure: 1 cancelled by user, 2 insufficient funds, etc.
           await PaymentModel.update(payment.id, {
             status: 'cancelled',
-            mpesa_result_code: queryResult.resultCode.toString(),
+            mpesa_result_code: String(code),
             mpesa_result_description: queryResult.resultDesc
           });
 
           logger.info('Expired payment cancelled', {
             paymentId: payment.id,
             checkoutRequestId: payment.mpesa_checkout_request_id,
-            resultCode: queryResult.resultCode,
+            resultCode: code,
             resultDesc: queryResult.resultDesc
           });
 
           cancelled++;
+        } else {
+          // Safaricom gave no usable verdict. LEAVE IT PENDING — do not guess.
+          logger.warn('Payment status still unresolved, left pending for review', {
+            paymentId: payment.id,
+            checkoutRequestId: payment.mpesa_checkout_request_id,
+            queryResult
+          });
+          unresolved++;
         }
       } catch (error) {
-        // If query fails, mark as cancelled anyway (callback likely lost)
-        await PaymentModel.update(payment.id, {
-          status: 'cancelled',
-          mpesa_result_code: 'ERROR',
-          mpesa_result_description: `Query failed: ${error.message}`
-        });
-
-        logger.warn('Failed to query payment status, marked as cancelled', {
+        // 🔴 Previously this marked the payment 'cancelled' on any query error,
+        // reasoning "callback likely lost". That silently writes off money the
+        // customer may genuinely have paid. A failed query tells us NOTHING
+        // about whether the payment succeeded — so leave it pending and retry
+        // on the next run.
+        logger.error('Payment status query failed, left pending for retry', {
           paymentId: payment.id,
+          checkoutRequestId: payment.mpesa_checkout_request_id,
           error: error.message
         });
 
@@ -527,13 +596,17 @@ const PaymentService = {
 
     logger.info('Expired payment processing complete', {
       total: pendingPayments.length,
+      recovered,
       cancelled,
+      unresolved,
       errors
     });
 
     return {
       processed: pendingPayments.length,
+      recovered,
       cancelled,
+      unresolved,
       errors
     };
   }
