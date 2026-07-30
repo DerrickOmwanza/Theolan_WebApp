@@ -150,9 +150,14 @@ export default function AdminOrdersPage() {
   const handleReverse = (payment) => {
     const reason = prompt(
       `Reverse this payment of ${formatKes(payment.amount_kes)}?\n\n` +
-        `Give a reason — it is recorded permanently and shown on the ` +
-        `customer's order timeline.\n\n` +
-        `e.g. "Cheque returned unpaid", "M-Pesa reversal", "Recorded in error"`,
+        `THIS CORRECTS THE RECORD ONLY — it does NOT move any money.\n` +
+        `Refunds must be arranged separately. M-Pesa payments into a till\n` +
+        `cannot be reversed by the business; the customer must contact\n` +
+        `Safaricom, who verify with the till holder.\n\n` +
+        `Give a reason — recorded permanently and shown on the customer's\n` +
+        `order timeline.\n\n` +
+        `e.g. "Cheque returned unpaid", "Safaricom reversed the transaction", ` +
+        `"Recorded in error"`,
       "",
     );
     if (reason === null) return; // cancelled the prompt

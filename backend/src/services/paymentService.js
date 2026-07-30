@@ -497,6 +497,13 @@ const PaymentService = {
    * begun, a bounced cheque is a commercial problem, not a reason for software
    * to un-manufacture something. Staff decide whether to move it back.
    *
+   * ⚠️ THIS IS BOOKKEEPING, NOT A REFUND. It moves no money and calls no payment
+   * API. Deliberately so: M-Pesa funds paid into a till CANNOT be reversed by
+   * the business — the customer must contact Safaricom, who verify with the till
+   * holder, and it is often refused. Safaricom also does not notify this app
+   * when it reverses a transaction, so such reversals must be recorded here by
+   * hand once the business learns of them.
+   *
    * @param {string} paymentId
    * @param {string} reason - why it was reversed (required, for the audit trail)
    */

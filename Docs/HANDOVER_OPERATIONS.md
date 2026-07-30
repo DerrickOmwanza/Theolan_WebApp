@@ -91,7 +91,39 @@ products, 16/page for the public gallery.
 
 ---
 
-## 5. Routine maintenance
+## 5. Payments — what the system can and cannot do
+
+**It records money; it never moves money out.** The only outbound payment action
+is the M-Pesa STK push that asks a customer to pay.
+
+**The "Reverse" button on a payment is bookkeeping, not a refund.** It marks the
+payment reversed, recalculates the order balance and tells the customer — but no
+money changes hands. Use it for:
+
+- a cheque returned unpaid
+- a payment recorded in error
+- a transaction Safaricom has already reversed
+
+**Refunding an M-Pesa payment is not something the business can do.** Funds paid
+into a till cannot be pulled back. The customer must contact Safaricom, who
+verify with the till holder before considering it, and it is often refused. Plan
+around this rather than promising refunds.
+
+**Safaricom does not tell the app when it reverses a transaction.** If a reversal
+happens, record it with the Reverse button or the order balance will overstate
+what was received.
+
+**Payments confirm in one of three ways**, in order of speed:
+
+1. Safaricom's callback (instant) — needs `mpesa_callback_url` reachable
+2. The status query, when the customer's browser polls after paying
+3. Opportunistic reconciliation, when an admin loads the Orders page
+
+Three exist because a lost callback used to mean money debited with no record.
+If payments only ever confirm by (2) or (3), the callback URL is unreachable —
+worth fixing, but nothing is lost either way.
+
+## 6. Routine maintenance
 
 **Re-export the data backups after significant changes** (new products, pricing
 updates, a batch of gallery uploads). See `backend/backups/README.md` for the
@@ -107,7 +139,7 @@ once a day, keeping 7 days for audit. No action needed.
 
 ---
 
-## 6. Domain — `olanallumint.co.ke` 🔴 OPEN
+## 7. Domain — `olanallumint.co.ke` 🔴 OPEN
 
 The domain does not resolve. Consequences:
 
@@ -121,7 +153,7 @@ provide DNS access.
 
 ---
 
-## 7. When something breaks, check in this order
+## 8. When something breaks, check in this order
 
 1. **Is it the platform?** Render logs, Render status, Neon status.
 2. **Has something run out?** Africa's Talking balance, Brevo daily quota,
