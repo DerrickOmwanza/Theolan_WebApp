@@ -713,6 +713,34 @@ Found while testing #47. Every one of these lost or misreported money **without 
 - **Money paid into a till cannot be reversed by the business.** The customer must contact Safaricom, who verify with the till holder; it is often refused. **The "Reverse" button is therefore bookkeeping, not a refund** — it moves no money and calls no payment API. Stated in the confirmation prompt, in the service comments, and in `HANDOVER_OPERATIONS.md` §5.
 - **Production Daraja credentials require a registered paybill or till**, which the business does not yet have. Until then the app can only run against the sandbox.
 
+### 50. Technicians — assignment, installation scheduling and management ✅ BUILT & VERIFIED
+
+**The dormant-capability pattern again, at its largest.** The `technicians` table, its seed data, its calendar colour codes and its joins across bookings and orders have all existed since migration 2 — but **nothing ever set `assigned_technician_id`**, on either table. No customer could be told who was attending their site visit, and `scheduled_installation_at` was never set either, so nobody could be told when installation was happening. All the infrastructure, none of the last step.
+
+**Built:**
+
+1. **Technician assignment on bookings** — `PATCH /bookings/:id/technician`. The customer is told who is coming, over their chosen channel.
+2. **Installation scheduling on orders** — `PATCH /orders/:id/installation` sets the date, the fitter, or both independently (a date can be agreed before a fitter is allocated). Writes a timeline entry and notifies the customer.
+3. **Technician management** — full admin page: add, edit, deactivate/reactivate, delete. Previously staff could only be added with direct SQL, which is not something a business can be handed.
+4. **Customers see the technician's name and a tappable phone number** on both bookings and orders — agreed as deliberate: it helps coordination on the day.
+
+**Removal policy.** `assigned_technician_id` is a foreign key with no `ON DELETE` clause, so Postgres refuses to delete anyone ever assigned — correct, since deleting them would erase who attended past jobs. So "remove" **deactivates** (hidden from new assignments, history intact, reversible), and **permanent deletion is offered only for a technician never assigned to anything**, enforced server-side as well as hidden in the UI.
+
+**Bugs found while wiring it up:**
+
+- **`AdminBookingsPage` read `booking.technician_name` — a field returned by no endpoint.** That page had therefore *never* displayed a technician, assigned or not.
+- **The same data came back under three different names**: `technician` (admin bookings), `assigned_technician` (client bookings, order detail), and the imaginary `technician_name`. Normalised to `assigned_technician` everywhere rather than documenting the trap.
+- **`adminFindAll` for orders never joined `technicians`**, so the admin dropdown could not have prefilled.
+- **`getOrderDetail` returned `assigned_technician: null` hardcoded**, with a comment saying "will be populated when admin assigns". Assignment now existed, so without fixing this the customer would still have seen nobody.
+
+**Payment notifications were SMS-only.** `applyPaymentToOrder` called `sendSMS` directly, so **Safaricom customers were never told their money had been received** — the same bug the booking flow had before #46, in a place not previously looked at. `notifyClient` was extracted from `bookingService` into a shared **`notificationService`**, now used by bookings, payments, reversals and installation notices. Four flows, one delivery path, no room to drift.
+
+**Note on time handling:** the installation date **is** a timezone-aware instant (a `datetime-local` converted to ISO), unlike booking slots which are wall-clock business hours. Deliberate — an installation is not constrained to the 09:00–16:30 slot grid. Do not "fix" one to match the other.
+
+**A false alarm worth recording:** the installer dropdown appeared empty during testing. First diagnosis — an empty `technicians` table, by analogy with the empty `time_slots` in #37 — was **wrong**; SQL showed all three rows present. The real cause was simply that the backend commit had not yet deployed to Render. Verify what the API actually returns before theorising about data.
+
+**Verified live:** technician assigned to BKG008 and shown to the customer with phone; installation scheduled on ORD002 (27 Aug, Brian Ochieng) and visible on the customer's order; technician added, edited, deactivated with a job-count warning, and deleted when unassigned.
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed

@@ -89,6 +89,17 @@ cd backend  && npm run migrate:latest
     calls no payment API — deliberately, because M-Pesa funds paid into a till
     cannot be pulled back by the business. Audit #49.
 
+12. **All customer notifications go through `notificationService.notifyClient`.**
+    It honours the customer's chosen channel and falls back to email whenever
+    SMS is refused — which is always, for Safaricom. Calling `sendSMS` directly
+    silently excludes two thirds of customers; that bug has now occurred twice,
+    in bookings and in payments. Audit #46, #50.
+
+13. **Two different time models coexist, on purpose.** Booking slots are
+    **wall-clock** business hours (display with `timeZone: "UTC"`); installation
+    dates are **timezone-aware instants** from a `datetime-local` picker, because
+    installations are not tied to the slot grid. Do not unify them. Audit #44, #50.
+
 ## Things that look broken but are not
 
 - **Booking slots maintain themselves.** `ensureSlotCoverage()` extends
@@ -115,8 +126,9 @@ cd backend  && npm run migrate:latest
   **Phone-number changes remain impossible for Safaricom users**, since that flow
   must SMS the new number by design. Audit #34, #46.
 - **WhatsApp is offered on the booking form but not integrated** — treated as SMS.
-- **`scheduled_installation_at` and `assigned_technician_id`** exist on orders and
-  are read back, but nothing sets them.
+- ~~`scheduled_installation_at` and `assigned_technician_id` are never set.~~
+  ✅ **Closed** — technicians can be assigned to bookings and orders, and
+  installations scheduled, from the admin dashboard. Audit #50.
 
 ## Working habits that caught real bugs here
 
