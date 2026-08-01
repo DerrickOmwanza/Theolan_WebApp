@@ -469,7 +469,11 @@ const BookingService = {
             phone: b.client_phone
           }
         : null,
-      technician: b.technician_name
+      // Named `assigned_technician` to match the client booking list, the order
+      // detail and the admin order list. This endpoint alone used `technician`,
+      // and the admin page read `technician_name` — a third spelling that
+      // existed nowhere, so no technician ever displayed. Audit log #50.
+      assigned_technician: b.technician_name
         ? {
             id: b.assigned_technician_id,
             name: b.technician_name,

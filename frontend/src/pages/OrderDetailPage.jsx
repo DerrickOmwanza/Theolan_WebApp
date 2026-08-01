@@ -852,6 +852,27 @@ export default function OrderDetailPage() {
                   </span>
                 </div>
               )}
+              {/* Who is fitting it, and how to reach them. Until now nothing
+                  ever set assigned_technician_id and the API returned a
+                  hardcoded null, so this could never appear. Audit log #50. */}
+              {order.assigned_technician && (
+                <div className="flex justify-between">
+                  <span className="text-silver-400">Installer</span>
+                  <span className="text-right">
+                    <span className="text-silver-300 block">
+                      {order.assigned_technician.name}
+                    </span>
+                    {order.assigned_technician.phone && (
+                      <a
+                        href={`tel:${order.assigned_technician.phone}`}
+                        className="text-cobalt-300 hover:text-cobalt text-xs"
+                      >
+                        {order.assigned_technician.phone}
+                      </a>
+                    )}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </div>

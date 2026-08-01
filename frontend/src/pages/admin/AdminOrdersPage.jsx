@@ -5,7 +5,7 @@ import {
   useQueryClient,
   keepPreviousData,
 } from "@tanstack/react-query";
-import { orderApi, paymentApi } from "../../services/api.js";
+import { orderApi, paymentApi, technicianApi } from "../../services/api.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import { useAuth } from "../../contexts/AuthContext.jsx";
@@ -63,6 +63,8 @@ export default function AdminOrdersPage() {
   // Manual payment recording (bank transfer / cheque / cash / direct paybill)
   const queryClient = useQueryClient();
   const [expandedOrderId, setExpandedOrderId] = useState(null);
+  const [installOrderId, setInstallOrderId] = useState(null);
+  const [installForm, setInstallForm] = useState({ date: "", technician_id: "" });
   const [payingOrderId, setPayingOrderId] = useState(null);
   const [payForm, setPayForm] = useState({
     amount_kes: "",
@@ -123,6 +125,47 @@ export default function AdminOrdersPage() {
       );
     },
   });
+
+  // Active technicians, for the installer dropdown.
+  const { data: techData } = useQuery({
+    queryKey: ["technicians"],
+    queryFn: () => technicianApi.list(),
+    enabled: !!user && user.role === "admin",
+    staleTime: 5 * 60 * 1000,
+  });
+  const technicians = techData?.data?.data || [];
+
+  const installMutation = useMutation({
+    mutationFn: ({ orderId, payload }) =>
+      orderApi.adminScheduleInstallation(orderId, payload),
+    onSuccess: () => {
+      setInstallOrderId(null);
+      setInstallForm({ date: "", technician_id: "" });
+      refetch();
+    },
+    onError: (err) => {
+      alert(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          "Failed to schedule installation",
+      );
+    },
+  });
+
+  const handleScheduleInstall = (order) => {
+    const payload = {};
+    if (installForm.date) {
+      payload.scheduled_installation_at = new Date(installForm.date).toISOString();
+    }
+    if (installForm.technician_id) {
+      payload.technician_id = installForm.technician_id;
+    }
+    if (Object.keys(payload).length === 0) {
+      alert("Set an installation date, an installer, or both.");
+      return;
+    }
+    installMutation.mutate({ orderId: order.id, payload });
+  };
 
   // Payment history for one order at a time, so a payment can be reversed.
   const { data: paymentsData, isLoading: paymentsLoading } = useQuery({
@@ -513,6 +556,94 @@ export default function AdminOrdersPage() {
                         )}
                       </div>
                     )}
+
+                  {/* Installation scheduling — offered once the job is real
+                      (past 'quoted') and not cancelled. */}
+                  {order.status !== "quoted" && order.status !== "cancelled" && (
+                    <div className="mt-3 pt-3 border-t border-charcoal-700">
+                      {installOrderId === order.id ? (
+                        <div className="flex flex-wrap items-end gap-3">
+                          <div>
+                            <label className="input-label text-xs">
+                              Installation date &amp; time
+                            </label>
+                            <input
+                              type="datetime-local"
+                              value={installForm.date}
+                              onChange={(e) =>
+                                setInstallForm({ ...installForm, date: e.target.value })
+                              }
+                              className="input-field py-1 px-2 text-sm"
+                            />
+                          </div>
+                          <div>
+                            <label className="input-label text-xs">Installer</label>
+                            <select
+                              value={installForm.technician_id}
+                              onChange={(e) =>
+                                setInstallForm({
+                                  ...installForm,
+                                  technician_id: e.target.value,
+                                })
+                              }
+                              className="input-field py-1 px-2 text-sm"
+                            >
+                              <option value="">Not assigned</option>
+                              {technicians.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <button
+                            onClick={() => handleScheduleInstall(order)}
+                            disabled={installMutation.isPending}
+                            className="btn-primary text-xs py-1 px-3 disabled:opacity-40"
+                          >
+                            {installMutation.isPending ? "Saving..." : "Save"}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setInstallOrderId(null);
+                              setInstallForm({ date: "", technician_id: "" });
+                            }}
+                            className="btn-secondary text-xs py-1 px-3"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-3">
+                          <button
+                            onClick={() => {
+                              setInstallOrderId(order.id);
+                              setInstallForm({
+                                date: order.scheduled_installation_at
+                                  ? new Date(order.scheduled_installation_at)
+                                      .toISOString()
+                                      .slice(0, 16)
+                                  : "",
+                                technician_id: order.assigned_technician?.id || "",
+                              });
+                            }}
+                            className="btn-secondary text-xs py-1 px-3"
+                          >
+                            {order.scheduled_installation_at
+                              ? "Edit Installation"
+                              : "Schedule Installation"}
+                          </button>
+                          {order.scheduled_installation_at && (
+                            <span className="text-xs text-silver-500">
+                              {formatDate(order.scheduled_installation_at)}
+                              {order.assigned_technician?.name &&
+                                ` · ${order.assigned_technician.name}`}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Payment history — needed so a bounced cheque or reversed
                       M-Pesa payment can be undone. */}

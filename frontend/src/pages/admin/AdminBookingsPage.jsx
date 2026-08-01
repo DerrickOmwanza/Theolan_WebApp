@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { bookingApi } from "../../services/api.js";
+import { bookingApi, technicianApi } from "../../services/api.js";
 import { useAuth } from "../../contexts/AuthContext.jsx";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import toast from "react-hot-toast";
@@ -51,6 +51,39 @@ export default function AdminBookingsPage() {
       }),
     enabled: !!user && user.role === "admin",
   });
+
+  // Active technicians, for the assignment dropdown.
+  const { data: techData } = useQuery({
+    queryKey: ["technicians"],
+    queryFn: () => technicianApi.list(),
+    enabled: !!user && user.role === "admin",
+    staleTime: 5 * 60 * 1000, // staff list changes rarely
+  });
+  const technicians = techData?.data?.data || [];
+
+  const assignMutation = useMutation({
+    mutationFn: ({ bookingId, technicianId }) =>
+      bookingApi.adminAssignTechnician(bookingId, technicianId || null),
+    onSuccess: (_res, vars) => {
+      toast.success(
+        vars.technicianId
+          ? "Technician assigned — the customer has been notified"
+          : "Technician unassigned",
+      );
+      queryClient.invalidateQueries({ queryKey: ["admin-bookings"] });
+    },
+    onError: (err) => {
+      toast.error(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          "Failed to assign technician",
+      );
+    },
+  });
+
+  const handleAssignTechnician = (booking, technicianId) => {
+    assignMutation.mutate({ bookingId: booking.id, technicianId });
+  };
 
   const cancelMutation = useMutation({
     // `reason` is passed straight into the cancellation SMS by the backend.
@@ -181,10 +214,43 @@ export default function AdminBookingsPage() {
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-silver-500">
                       <span>{formatDate(booking.scheduled_at)}</span>
                       <span>{formatTime(booking.scheduled_at)}</span>
-                      {booking.technician_name && (
-                        <span>Tech: {booking.technician_name}</span>
-                      )}
                     </div>
+
+                    {/* Technician assignment. The technicians table and its
+                        colour codes have existed since migration 2, but nothing
+                        ever set assigned_technician_id — so no customer could
+                        be told who was attending. */}
+                    {booking.status !== "cancelled" && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <label className="text-xs text-silver-500">
+                          Technician
+                        </label>
+                        <select
+                          value={booking.assigned_technician?.id || ""}
+                          onChange={(e) =>
+                            handleAssignTechnician(booking, e.target.value)
+                          }
+                          disabled={assignMutation.isPending}
+                          className="input-field py-1 px-2 text-sm"
+                        >
+                          <option value="">Unassigned</option>
+                          {technicians.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name}
+                            </option>
+                          ))}
+                        </select>
+                        {/* All four endpoints now return `assigned_technician`.
+                            This page previously read `technician_name`, which
+                            existed nowhere — so no technician ever displayed,
+                            assigned or not. Audit log #50. */}
+                        {booking.assigned_technician?.phone && (
+                          <span className="text-xs text-silver-500">
+                            {booking.assigned_technician.phone}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className="flex-shrink-0">
                     {canCancel && (

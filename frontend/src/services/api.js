@@ -204,6 +204,17 @@ export const bookingApi = {
   getById: (id) => api.get(`/bookings/${id}`),
   update: (id, data) => api.patch(`/bookings/${id}`, data),
   adminList: (params) => api.get("/bookings/admin", { params }), // Admin list all
+  // Assign the technician attending a site visit. Send null to unassign.
+  adminAssignTechnician: (id, technicianId) =>
+    api.patch(`/bookings/${id}/technician`, { technician_id: technicianId }),
+};
+
+// ============================================================
+// API Methods — Technicians (Admin)
+// ============================================================
+// Admin-only: exposes staff phone numbers, so never called from public pages.
+export const technicianApi = {
+  list: () => api.get("/technicians"),
 };
 
 // ============================================================
@@ -265,6 +276,9 @@ export const orderApi = {
   // Official price after the site visit. Deposit defaults to 40% server-side.
   // Only permitted while the order is still 'quoted'.
   adminUpdatePricing: (id, data) => api.patch(`/orders/${id}/pricing`, data),
+  // Installation date and/or fitter. Either may be sent independently.
+  adminScheduleInstallation: (id, data) =>
+    api.patch(`/orders/${id}/installation`, data),
   adminList: (params) => api.get("/orders/admin", { params }),
 };
 

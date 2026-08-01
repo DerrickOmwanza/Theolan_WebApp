@@ -147,6 +147,14 @@ const OrderService = {
       created_at: o.created_at,
       updated_at: o.updated_at,
       scheduled_installation_at: o.scheduled_installation_at,
+      // Same key as the order-detail endpoint, so the admin UI reads one shape.
+      assigned_technician: o.technician_name
+        ? {
+            id: o.assigned_technician_id,
+            name: o.technician_name,
+            phone: o.technician_phone
+          }
+        : null,
       client: o.client_name
         ? {
             name: o.client_name,

@@ -267,12 +267,28 @@ export default function BookingsPage() {
                 </div>
 
                 <div className="flex items-center gap-3 flex-shrink-0">
+                  {/* Who is attending, and how to reach them on the day. The
+                      client endpoint returns `assigned_technician` (the admin
+                      one returns `technician` — different keys, same data).
+                      No longer hidden on mobile: this is exactly the detail a
+                      customer wants on their phone when someone is due. */}
                   {booking.assigned_technician && (
-                    <div className="text-sm text-silver-400 hidden sm:block">
+                    <div className="text-sm text-silver-400">
                       Technician:{" "}
                       <span className="text-warmwhite">
                         {booking.assigned_technician.name}
                       </span>
+                      {booking.assigned_technician.phone && (
+                        <>
+                          {" · "}
+                          <a
+                            href={`tel:${booking.assigned_technician.phone}`}
+                            className="text-cobalt-300 hover:text-cobalt"
+                          >
+                            {booking.assigned_technician.phone}
+                          </a>
+                        </>
+                      )}
                     </div>
                   )}
                   

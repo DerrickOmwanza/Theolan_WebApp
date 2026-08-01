@@ -45,8 +45,16 @@ const OrderModel = {
    */
   adminFindAll: async ({ status, limit = 20, offset = 0 } = {}) => {
     let query = db('orders')
-      .select('orders.*', 'users.name as client_name', 'users.phone as client_phone')
+      .select(
+        'orders.*',
+        'users.name as client_name',
+        'users.phone as client_phone',
+        // Needed so the admin list can show and prefill the assigned installer.
+        'technicians.name as technician_name',
+        'technicians.phone as technician_phone'
+      )
       .leftJoin('users', 'orders.client_id', 'users.id')
+      .leftJoin('technicians', 'orders.assigned_technician_id', 'technicians.id')
       .orderBy('orders.created_at', 'desc');
 
     if (status) {
