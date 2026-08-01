@@ -778,6 +778,17 @@ Found while testing #47. Every one of these lost or misreported money **without 
 
 **Remaining size is almost entirely framework** — React, React Router, React Query, Sentry, Zod. Reducing it further would mean removing a dependency, not more splitting. Sentry is the largest candidate if the bundle ever needs to shrink again.
 
+### 53. No seeded product could be edited 🔴 FIXED
+
+- **Reported as:** editing a product's image threw *"Please enter a URL"* for `/media/product_page/balustrade-railing-horizontal-champagne.png`.
+- **The actual scope was far wider than the message suggested.** The product catalogue was seeded with **root-relative paths** (`/media/...`), not Cloudinary URLs — those images ship with the site. Two independent layers rejected that:
+  1. **Frontend:** the field was `<input type="url">`, and browsers reject anything without a scheme.
+  2. **Backend:** `image_url: Joi.string().uri()` — `.uri()` requires a scheme too.
+- **Consequence:** because the edit form always sends `image_url` along with everything else, **no seeded product could be saved at all** — not to change its price, name, finish or published state. The entire catalogue was read-only from the admin dashboard, and the error message pointed at Cloudinary, which was never involved.
+- **Fix:** a shared `imageLocation` validator accepting **either** a full `http(s)://` URL **or** a root-relative path beginning with `/`, applied to all four schemas that carry an image (product create/update, gallery upload/update). The admin field is now `type="text"` with a label and hint describing both forms. Verified that `javascript:alert(1)`, bare `media/foo.png` and free text are still rejected — loosening a URL validator is an easy way to open an injection hole.
+- **Left alone deliberately:** `AdminGalleryPage` keeps `type="url"` because gallery images really are Cloudinary uploads, and `SettingsPage` keeps it for the M-Pesa callback URL, which must be absolute. The backend now accepts both forms everywhere regardless.
+- **Lesson:** the misleading label ("Or paste Cloudinary URL") hid the real model — products use bundled images, gallery uses Cloudinary. Naming a field after one implementation makes the other look like an error.
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed

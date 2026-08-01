@@ -224,14 +224,23 @@ export default function AdminProductsPage() {
                   </div>
                 )}
                 <div className="my-2">
-                  <label className="input-label">Or paste Cloudinary URL</label>
+                  <label className="input-label">Or paste an image URL or path</label>
+                  {/* type="text", NOT type="url". The seeded catalogue uses
+                      root-relative paths like /media/product_page/foo.png, and
+                      the browser's url validation rejects those outright — so
+                      no seeded product could be saved at all, not even to change
+                      its price. Audit log #53. */}
                   <input
-                    type="url"
+                    type="text"
                     value={formData.image_url}
                     onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                    placeholder="https://res.cloudinary.com/..."
+                    placeholder="https://res.cloudinary.com/... or /media/product_page/name.png"
                     className="input-field"
                   />
+                  <p className="mt-1 text-xs text-silver-500">
+                    A full https:// URL, or a path beginning with / for images
+                    bundled with the site.
+                  </p>
                 </div>
               </div>
               <div>

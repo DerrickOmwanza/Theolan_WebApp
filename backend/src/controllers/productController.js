@@ -87,8 +87,35 @@ const galleryQuerySchema = Joi.object({
   offset: Joi.number().integer().min(0).default(0)
 });
 
+/**
+ * An image location: either a full URL (Cloudinary uploads) or a root-relative
+ * path such as `/media/product_page/foo.png` (images bundled with the site).
+ *
+ * 🔴 WAS `Joi.string().uri()`, which REQUIRES a scheme and therefore rejected
+ * every relative path. The seeded product catalogue uses relative paths, so no
+ * seeded product could be saved at all — not even to change its price, because
+ * the edit form always sends image_url along with the rest. The admin form also
+ * used <input type="url">, so the browser blocked it before the request left.
+ * Audit log #53.
+ */
+const imageLocation = Joi.string()
+  .max(500)
+  .custom((value, helpers) => {
+    if (value === '') return value;
+    const isAbsoluteUrl = /^https?:\/\//i.test(value);
+    const isRootRelativePath = value.startsWith('/');
+    if (!isAbsoluteUrl && !isRootRelativePath) {
+      return helpers.error('string.imageLocation');
+    }
+    return value;
+  })
+  .messages({
+    'string.imageLocation':
+      'Must be a full URL (https://...) or a path beginning with /'
+  });
+
 const uploadGallerySchema = Joi.object({
-  image_url: Joi.string().uri().max(500).allow('').optional(),
+  image_url: imageLocation.allow('').optional(),
   category: Joi.string()
     .valid(...CATEGORIES)
     .required()
@@ -113,7 +140,7 @@ const uploadGallerySchema = Joi.object({
  * form sends must be listed here, or it will fail silently.
  */
 const updateGallerySchema = Joi.object({
-  image_url: Joi.string().uri().max(500).optional(),
+  image_url: imageLocation.optional(),
   category: Joi.string()
     .valid(...CATEGORIES)
     .optional()
@@ -141,7 +168,7 @@ const createProductSchema = Joi.object({
     .messages({ 'any.only': 'Finish must be one of: ' + FINISHES.join(', ') }),
   description: Joi.string().trim().max(2000).allow('', null).optional(),
   base_price_per_sqm_kes: Joi.number().positive().required(),
-  image_url: Joi.string().uri().max(500).allow('').optional(),
+  image_url: imageLocation.allow('').optional(),
   published: Joi.boolean().optional().default(true)
 });
 
@@ -157,7 +184,7 @@ const updateProductSchema = Joi.object({
     .messages({ 'any.only': 'Finish must be one of: ' + FINISHES.join(', ') }),
   description: Joi.string().trim().max(2000).allow('', null).optional(),
   base_price_per_sqm_kes: Joi.number().positive().optional(),
-  image_url: Joi.string().uri().max(500).allow('').optional(),
+  image_url: imageLocation.allow('').optional(),
   published: Joi.boolean().optional()
 });
 
