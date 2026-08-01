@@ -58,7 +58,7 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 **Needs a product decision, not code:**
 
 1. ~~Order creation has no UI at all~~ — ✅ **closed by #47.**
-2. **WhatsApp is offered on the booking form but not integrated** (#46) — currently treated as SMS. Integrate or remove the option.
+2. ~~WhatsApp is offered on the booking form but not integrated~~ — ✅ **closed by #51**, removed rather than faked.
 3. ~~Email is optional at signup~~ — ✅ **closed by #47**, now required at both layers.
 4. **`scheduled_installation_at` and `assigned_technician_id`** exist on orders and are read back, but nothing sets them — so "when are you installing?" and "who is coming?" still cannot be answered.
 
@@ -740,6 +740,14 @@ Found while testing #47. Every one of these lost or misreported money **without 
 **A false alarm worth recording:** the installer dropdown appeared empty during testing. First diagnosis — an empty `technicians` table, by analogy with the empty `time_slots` in #37 — was **wrong**; SQL showed all three rows present. The real cause was simply that the backend commit had not yet deployed to Render. Verify what the API actually returns before theorising about data.
 
 **Verified live:** technician assigned to BKG008 and shown to the customer with phone; installation scheduled on ORD002 (27 Aug, Brian Ochieng) and visible on the customer's order; technician added, edited, deactivated with a job-count warning, and deleted when unassigned.
+
+### 51. WhatsApp option removed ✅
+
+- **The problem:** the booking form offered "Preferred Contact Method — SMS / WhatsApp / Email", but **no WhatsApp integration exists**: no WhatsApp Business API, no provider, nothing. Anyone choosing it silently received an SMS instead — and for a Safaricom customer that meant nothing at all, since Africa's Talking refuses those messages outright (#34).
+- **Why removed rather than integrated:** WhatsApp Business API requires Meta business verification plus a provider, so it is weeks of work and an ongoing cost. Meanwhile the email fallback built in #46 already reaches every customer. **Offering a channel the system does not honour is worse than not offering it** — the customer makes a choice, believes it, and is not contacted.
+- **What changed:** removed from the booking form's options and from the API's accepted values (`CONTACT_METHODS`).
+- **What deliberately did NOT change:** the database CHECK constraint still permits `'whatsapp'`, because existing bookings hold that value and a migration narrowing it would fail against them. `notificationService` still treats it as SMS for those legacy rows. Re-offering it should only happen alongside a real integration.
+- **Status:** ✅ Closed. The form now promises only what it delivers.
 
 ---
 

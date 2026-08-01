@@ -14,9 +14,13 @@ const PROPERTY_TYPES = [
   { value: "industrial", label: "Industrial" },
 ];
 
+// WhatsApp was REMOVED as an option (audit #51). It was offered here but never
+// integrated — no WhatsApp Business API, no provider — so anyone choosing it
+// silently received an SMS instead, and for Safaricom customers that meant
+// nothing at all. Offering a channel the system does not honour is worse than
+// not offering it. Re-add only alongside a real integration.
 const CONTACT_METHODS = [
   { value: "sms", label: "SMS" },
-  { value: "whatsapp", label: "WhatsApp" },
   { value: "email", label: "Email" },
 ];
 

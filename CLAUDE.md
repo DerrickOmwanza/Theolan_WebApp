@@ -125,7 +125,9 @@ cd backend  && npm run migrate:latest
   required at signup. Only a branded sender ID (~KES 8,700) truly fixes it.
   **Phone-number changes remain impossible for Safaricom users**, since that flow
   must SMS the new number by design. Audit #34, #46.
-- **WhatsApp is offered on the booking form but not integrated** — treated as SMS.
+- ~~WhatsApp is offered on the booking form but not integrated.~~ ✅ **Closed** —
+  the option was removed rather than faked. The DB constraint still permits the
+  value for legacy rows. Audit #51.
 - ~~`scheduled_installation_at` and `assigned_technician_id` are never set.~~
   ✅ **Closed** — technicians can be assigned to bookings and orders, and
   installations scheduled, from the admin dashboard. Audit #50.

@@ -24,9 +24,12 @@ import logger from '../middlewares/logger.js';
  * confirmations were calling sendSMS directly, so Safaricom customers were told
  * nothing when their money was received — the same bug the booking flow had.
  *
- * NOTE: 'whatsapp' is offered by the booking form but there is NO WhatsApp
- * integration. It is treated as SMS (with the same email rescue). Either
- * integrate it or remove the option — audit log #45.
+ * NOTE: 'whatsapp' is NO LONGER offered — it was removed from the booking form
+ * and from the API's accepted values in #51, because there was no integration
+ * behind it. This function still treats it as SMS (with the email rescue) for
+ * the LEGACY bookings that already hold that value; the database constraint
+ * still permits it for the same reason. Do not re-offer it without a real
+ * WhatsApp Business integration.
  *
  * Never throws. A failed notification must never fail the operation that
  * triggered it.

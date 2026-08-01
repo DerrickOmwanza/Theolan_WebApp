@@ -12,7 +12,13 @@ import { validate } from '../utils/validate.js';
 // 'curtain_walls' (plural) — a pre-existing inconsistency, preserved on purpose.
 const SERVICE_TYPES = ['windows', 'doors', 'curtain_wall', 'partitions', 'balustrades', 'glazing', 'shower_cubicles', 'aluminium_fabrications', 'stainless_steel_railings', 'frameless_glass', 'gypsum_ceilings', 'kitchen_cabinets', 'floor_tiling'];
 const PROPERTY_TYPES = ['residential', 'commercial', 'industrial'];
-const CONTACT_METHODS = ['sms', 'whatsapp', 'email'];
+// 'whatsapp' is deliberately NOT accepted for new bookings — it was offered
+// without any integration behind it, so it silently became an SMS. See #51.
+//
+// The DATABASE constraint still permits it, on purpose: existing bookings hold
+// that value and a migration narrowing the constraint would fail against them.
+// notificationService still handles it for those legacy rows.
+const CONTACT_METHODS = ['sms', 'email'];
 const BOOKING_STATUSES = ['scheduled', 'completed', 'cancelled', 'no_show'];
 
 const createBookingSchema = Joi.object({
