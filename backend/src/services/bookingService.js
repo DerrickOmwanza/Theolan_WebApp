@@ -1,5 +1,6 @@
 import BookingModel from '../models/bookingModel.js';
 import UserModel from '../models/userModel.js';
+import TechnicianModel from '../models/technicianModel.js';
 import {
   ValidationError,
   ConflictError,
@@ -7,74 +8,14 @@ import {
   AuthorizationError
 } from '../middlewares/errorHandler.js';
 import {
-  sendSMS,
   buildBookingConfirmationText,
   buildBookingCancellationText,
   buildBookingRescheduleText
 } from './smsService.js';
-import EmailService from './emailService.js';
+// Channel-aware delivery with an email rescue — shared with orders so both
+// flows behave identically for Safaricom customers. See notificationService.
+import { notifyClient } from './notificationService.js';
 import logger from '../middlewares/logger.js';
-
-/**
- * Deliver a booking notification over the client's chosen channel.
- *
- * WHY THIS EXISTS:
- * The booking form has always asked "Preferred Contact Method" (SMS / WhatsApp /
- * Email) and stored the answer — but every notification went out by SMS
- * regardless, so the choice was never honoured. Worse, Africa's Talking refuses
- * Safaricom-destined messages outright (audit log #34), so Safaricom customers
- * received NOTHING at all: no confirmation, cancellation or reschedule notice.
- *
- * Behaviour:
- *   1. contact_method 'email' + an address on file  → email
- *   2. otherwise                                    → SMS
- *   3. if SMS did not send and an address exists    → email as a rescue
- *
- * Step 3 is what covers Safaricom customers who chose SMS: they now get an
- * email instead of silence.
- *
- * NOTE: 'whatsapp' is offered by the form but there is NO WhatsApp integration.
- * It is treated as SMS (with the same email rescue). Either integrate WhatsApp
- * or remove the option — see audit log #45.
- *
- * Never throws. A failed notification must never fail the booking itself.
- *
- * @returns {Promise<{channel: string}>} channel actually used, or 'none'
- */
-const notifyClient = async ({ user, contactMethod, subject, heading, text }) => {
-  if (!user) return { channel: 'none' };
-
-  const emailPayload = { subject, heading, body: text };
-  const hasEmail = !!user.email;
-
-  if (contactMethod === 'email' && hasEmail) {
-    const result = await EmailService.sendBookingNotice(user.email, emailPayload);
-    if (result.success) return { channel: 'email' };
-    logger.warn('Preferred email notification failed, falling back to SMS', {
-      userId: user.id
-    });
-  }
-
-  const sms = await sendSMS(user.phone, text);
-  if (sms.sent) return { channel: 'sms' };
-
-  if (hasEmail) {
-    const result = await EmailService.sendBookingNotice(user.email, emailPayload);
-    if (result.success) {
-      logger.info('SMS undeliverable — notification sent by email instead', {
-        userId: user.id
-      });
-      return { channel: 'email_fallback' };
-    }
-  }
-
-  logger.error('Booking notification could not be delivered on any channel', {
-    userId: user.id,
-    contactMethod,
-    hasEmail
-  });
-  return { channel: 'none' };
-};
 
 // How far ahead bookable slots are kept available, in days (12 weeks).
 // Availability lookups top the horizon up to this point automatically, so the
@@ -541,6 +482,89 @@ const BookingService = {
       success: true,
       data: bookings,
       pagination: { total, limit, offset }
+    };
+  },
+
+  /**
+   * Assign (or unassign) a technician to a booking, and tell the customer who
+   * is coming.
+   *
+   * The technicians table, its seed data and its colour codes have existed
+   * since migration 2, and `assigned_technician_id` was read back everywhere —
+   * but nothing ever set it, so every booking showed no technician and the
+   * customer could not be told who would arrive. Audit log #50.
+   *
+   * Pass technicianId = null to clear an assignment.
+   */
+  assignTechnician: async (bookingId, technicianId) => {
+    const booking = await BookingModel.findById(bookingId);
+    if (!booking) {
+      throw new NotFoundError('Booking not found');
+    }
+
+    if (booking.status === 'cancelled') {
+      throw new ValidationError('Cannot assign a technician to a cancelled booking');
+    }
+
+    let technician = null;
+    if (technicianId) {
+      technician = await TechnicianModel.findById(technicianId);
+      if (!technician) {
+        throw new NotFoundError('Technician not found');
+      }
+      if (technician.status !== 'active') {
+        throw new ValidationError(`${technician.name} is not an active technician`);
+      }
+    }
+
+    await BookingModel.update(bookingId, {
+      assigned_technician_id: technicianId || null
+    });
+
+    // Only tell the customer when someone IS assigned. Being told an assignment
+    // was removed is noise unless a replacement follows.
+    if (technician) {
+      const client = await UserModel.findById(booking.client_id);
+      if (client) {
+        const when = new Date(booking.scheduled_at).toLocaleString('en-KE', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          // Slots are wall-clock business hours, not timezone-aware instants.
+          timeZone: 'UTC'
+        });
+
+        notifyClient({
+          user: client,
+          contactMethod: booking.contact_method || 'sms',
+          subject: `Your site visit — ${booking.reference_number}`,
+          heading: 'We have assigned a technician to your visit',
+          text:
+            `The Olan Glass and Aluminium: ${technician.name} will attend your site visit ` +
+            `on ${when}. Ref: ${booking.reference_number}. ` +
+            `Call 0712916504 if you need to reach us.`
+        }).catch((err) => {
+          logger.error('Technician assignment notification failed (non-blocking)', {
+            bookingId,
+            error: err.message
+          });
+        });
+      }
+    }
+
+    logger.info('Technician assigned to booking', {
+      bookingId,
+      technicianId: technicianId || null,
+      referenceNumber: booking.reference_number
+    });
+
+    return {
+      success: true,
+      data: {
+        id: bookingId,
+        assigned_technician: technician
+          ? { id: technician.id, name: technician.name, phone: technician.phone }
+          : null
+      }
     };
   }
 };

@@ -35,6 +35,18 @@ router.get('/admin', protect, authorize('admin'), OrderController.adminListOrder
 router.patch('/:id/pricing', protect, authorize('admin'), OrderController.updateOrderPricing);
 
 /**
+ * @route   PATCH /api/v1/orders/:id/installation
+ * @desc    Set the installation date and/or the technician fitting it
+ * @access  Private (admin only)
+ */
+router.patch(
+  '/:id/installation',
+  protect,
+  authorize('admin'),
+  OrderController.scheduleInstallation
+);
+
+/**
  * @route   PATCH /api/v1/orders/:id
  * @desc    Admin updates order status (state machine)
  * @access  Private (admin only)

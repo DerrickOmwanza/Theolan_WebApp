@@ -1,4 +1,9 @@
 import OrderModel from '../models/orderModel.js';
+import TechnicianModel from '../models/technicianModel.js';
+import UserModel from '../models/userModel.js';
+// Channel-aware delivery with an email rescue — shared with bookings and
+// payments so every customer notification reaches Safaricom users.
+import { notifyClient } from './notificationService.js';
 import { ValidationError, NotFoundError, AuthorizationError } from '../middlewares/errorHandler.js';
 import logger from '../middlewares/logger.js';
 
@@ -186,6 +191,11 @@ const OrderService = {
       is_current: e.is_current
     }));
 
+    // Resolve the assigned installer, if there is one.
+    const technician = order.assigned_technician_id
+      ? await TechnicianModel.findById(order.assigned_technician_id)
+      : null;
+
     return {
       success: true,
       data: {
@@ -203,7 +213,13 @@ const OrderService = {
         deposit_amount_kes: order.deposit_amount ? parseFloat(order.deposit_amount) : null,
         payment_status: order.payment_status,
         scheduled_installation_at: order.scheduled_installation_at,
-        assigned_technician: null, // Will be populated when admin assigns
+        // Was hardcoded null with "will be populated when admin assigns" — but
+        // nothing assigned, and nothing read it back either. Now that
+        // scheduleInstallation() exists, actually resolve the technician or the
+        // customer still sees nobody. Audit log #50.
+        assigned_technician: technician
+          ? { id: technician.id, name: technician.name, phone: technician.phone }
+          : null,
         created_at: order.created_at,
         updated_at: order.updated_at,
         timeline
@@ -258,6 +274,114 @@ const OrderService = {
         id: updated.id,
         status: updated.status,
         updated_at: updated.updated_at
+      }
+    };
+  },
+
+  /**
+   * Schedule the installation: when it happens and who is fitting it.
+   *
+   * `scheduled_installation_at` and `assigned_technician_id` have existed on
+   * orders since the beginning and were read back in the API, but NOTHING ever
+   * set them — so a customer whose order reached 'ready' could not be told when
+   * anyone was coming, or who. Audit log #50.
+   *
+   * Either field may be set independently: a date can be agreed before a fitter
+   * is allocated, and vice versa.
+   *
+   * @param {string} orderId
+   * @param {Object} input - { scheduled_installation_at?, technician_id? }
+   */
+  scheduleInstallation: async (orderId, { scheduled_installation_at, technician_id }) => {
+    const order = await OrderModel.findById(orderId);
+    if (!order) {
+      throw new NotFoundError('Order not found');
+    }
+
+    if (order.status === 'cancelled') {
+      throw new ValidationError('Cannot schedule installation for a cancelled order');
+    }
+
+    let technician = null;
+    if (technician_id) {
+      technician = await TechnicianModel.findById(technician_id);
+      if (!technician) {
+        throw new NotFoundError('Technician not found');
+      }
+      if (technician.status !== 'active') {
+        throw new ValidationError(`${technician.name} is not an active technician`);
+      }
+    }
+
+    const updates = {};
+    if (scheduled_installation_at !== undefined) {
+      updates.scheduled_installation_at = scheduled_installation_at
+        ? new Date(scheduled_installation_at)
+        : null;
+    }
+    if (technician_id !== undefined) {
+      updates.assigned_technician_id = technician_id || null;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      throw new ValidationError('Nothing to update');
+    }
+
+    const updated = await OrderModel.update(orderId, updates);
+
+    const when = updated.scheduled_installation_at
+      ? new Date(updated.scheduled_installation_at).toLocaleString('en-KE', {
+          dateStyle: 'medium',
+          timeStyle: 'short',
+          timeZone: 'UTC'
+        })
+      : null;
+
+    const parts = [];
+    if (when) parts.push(`Installation scheduled for ${when}`);
+    if (technician) parts.push(`${technician.name} will carry out the work`);
+    const summary = parts.join('. ') + '.';
+
+    await OrderModel.addEvent({
+      order_id: orderId,
+      title: when ? 'Installation scheduled' : 'Installer assigned',
+      description: summary,
+      occurred_at: new Date()
+    });
+
+    const client = await UserModel.findById(order.client_id);
+    if (client) {
+      notifyClient({
+        user: client,
+        contactMethod: client.notification_preference || 'sms',
+        subject: `Installation details — ${order.reference_number}`,
+        heading: when ? 'Your installation is scheduled' : 'Your installer has been assigned',
+        text:
+          `The Olan Glass and Aluminium: ${summary} ` +
+          `Order ${order.reference_number}. Call 0712916504 with any questions.`
+      }).catch((err) => {
+        logger.error('Installation notification failed (non-blocking)', {
+          orderId,
+          error: err.message
+        });
+      });
+    }
+
+    logger.info('Installation scheduled', {
+      orderId,
+      referenceNumber: order.reference_number,
+      scheduledFor: updated.scheduled_installation_at,
+      technicianId: technician_id || null
+    });
+
+    return {
+      success: true,
+      data: {
+        id: updated.id,
+        scheduled_installation_at: updated.scheduled_installation_at,
+        assigned_technician: technician
+          ? { id: technician.id, name: technician.name, phone: technician.phone }
+          : null
       }
     };
   },

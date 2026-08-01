@@ -58,6 +58,14 @@ const availableSlotsQuerySchema = Joi.object({
   end_date: Joi.date().iso().optional()
 });
 
+// null clears the assignment; a UUID assigns that technician.
+const assignTechnicianSchema = Joi.object({
+  technician_id: Joi.string().uuid().allow(null).required().messages({
+    'string.guid': 'A valid technician must be selected',
+    'any.required': 'technician_id is required (send null to unassign)'
+  })
+});
+
 const listBookingsQuerySchema = Joi.object({
   status: Joi.string()
     .valid(...BOOKING_STATUSES)
@@ -133,6 +141,16 @@ const BookingController = {
    * Admin lists all bookings with optional filters.
    * @access Private (admin only)
    */
+  /**
+   * PATCH /api/v1/bookings/:id/technician
+   * Assign or clear the technician attending a site visit.
+   */
+  assignTechnician: asyncHandler(async (req, res) => {
+    const { technician_id } = validate(assignTechnicianSchema, req.body);
+    const result = await BookingService.assignTechnician(req.params.id, technician_id);
+    res.status(200).json(result);
+  }),
+
   adminListBookings: asyncHandler(async (req, res) => {
     const options = validate(listBookingsQuerySchema, req.query);
     const result = await BookingService.adminListBookings(options);

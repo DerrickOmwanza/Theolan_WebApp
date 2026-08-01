@@ -56,6 +56,20 @@ router.get('/:id', protect, BookingController.getBooking);
  * @desc    Cancel or reschedule a booking
  * @access  Private (client — own bookings only)
  */
+/**
+ * @route   PATCH /api/v1/bookings/:id/technician
+ * @desc    Assign or clear the technician attending this visit
+ * @access  Private (admin only)
+ *
+ * Declared BEFORE '/:id' so the more specific path matches first.
+ */
+router.patch(
+  '/:id/technician',
+  protect,
+  authorize('admin'),
+  BookingController.assignTechnician
+);
+
 router.patch('/:id', protect, BookingController.updateBooking);
 
 export { router as bookingRoutes };

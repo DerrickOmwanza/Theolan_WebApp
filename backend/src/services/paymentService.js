@@ -1,7 +1,9 @@
 import PaymentModel from '../models/paymentModel.js';
 import OrderModel from '../models/orderModel.js';
 import { initiateSTKPush, parseCallbackMetadata, querySTKPushStatus } from './mpesaService.js';
-import { sendSMS } from './smsService.js';
+// Channel-aware delivery with an email rescue — shared with bookings so both
+// flows reach Safaricom customers. Payment notices used to be SMS-only.
+import { notifyClient } from './notificationService.js';
 import UserModel from '../models/userModel.js';
 import { db } from '../config/database.js';
 import { ValidationError, NotFoundError, AuthorizationError } from '../middlewares/errorHandler.js';
@@ -84,8 +86,17 @@ const applyPaymentToOrder = async ({ orderId, amountKes, reference }) => {
       (balance > 0
         ? `Balance: Ksh ${balance.toLocaleString()}.`
         : 'Fully paid — thank you.');
-    sendSMS(client.phone, msg).catch((err) => {
-      logger.error('Payment confirmation SMS failed (non-blocking)', {
+
+    // Channel-aware, with an email rescue. This used to call sendSMS directly,
+    // so Safaricom customers were never told their money had been received.
+    notifyClient({
+      user: client,
+      contactMethod: client.notification_preference || 'sms',
+      subject: `Payment received — ${order.reference_number}`,
+      heading: 'We have received your payment',
+      text: msg
+    }).catch((err) => {
+      logger.error('Payment confirmation notification failed (non-blocking)', {
         error: err.message
       });
     });
@@ -588,13 +599,19 @@ const PaymentService = {
 
     const client = await UserModel.findById(order.client_id);
     if (client) {
-      sendSMS(
-        client.phone,
+      const msg =
         `The Olan Glass and Aluminium: a payment of Ksh ${amount.toLocaleString()} on Order ` +
-          `${order.reference_number} has been reversed. Outstanding: Ksh ` +
-          `${Math.max(0, totalPrice - paidAmount).toLocaleString()}. Call 0712916504 with any questions.`
-      ).catch((err) => {
-        logger.error('Reversal SMS failed (non-blocking)', { error: err.message });
+        `${order.reference_number} has been reversed. Outstanding: Ksh ` +
+        `${Math.max(0, totalPrice - paidAmount).toLocaleString()}. Call 0712916504 with any questions.`;
+
+      notifyClient({
+        user: client,
+        contactMethod: client.notification_preference || 'sms',
+        subject: `Payment reversed — ${order.reference_number}`,
+        heading: 'A payment on your order has been reversed',
+        text: msg
+      }).catch((err) => {
+        logger.error('Reversal notification failed (non-blocking)', { error: err.message });
       });
     }
 

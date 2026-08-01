@@ -14,6 +14,7 @@ import { bookingRoutes } from './routes/bookings.js';
 import { quoteRoutes } from './routes/quote.js';
 import { productRoutes } from './routes/products.js';
 import { orderRoutes } from './routes/orders.js';
+import { technicianRoutes } from './routes/technicians.js';
 import { paymentRoutes } from './routes/payments.js';
 import analyticsRoutes from './routes/analytics.js';
 import settingsRoutes from './routes/settings.js';
@@ -215,6 +216,9 @@ app.use('/api/v1/orders', orderRoutes);
 
 // Payment routes (M-Pesa STK Push + callback webhook)
 app.use('/api/v1/payments', paymentRoutes);
+
+// Technician routes (admin only — used for assignment dropdowns)
+app.use('/api/v1/technicians', technicianRoutes);
 
 // Profile/User settings routes
 app.use('/api/v1/profile', profileRoutes);

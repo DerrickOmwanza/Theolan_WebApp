@@ -30,6 +30,17 @@ const updatePricingSchema = Joi.object({
   deposit_amount_kes: Joi.number().positive().allow(null).optional()
 });
 
+// Installation scheduling. Both fields optional so a date can be set before a
+// fitter is allocated, or vice versa — but at least one must be present.
+const scheduleInstallationSchema = Joi.object({
+  scheduled_installation_at: Joi.date().iso().allow(null).optional().messages({
+    'date.format': 'Installation date must be a valid date'
+  }),
+  technician_id: Joi.string().uuid().allow(null).optional().messages({
+    'string.guid': 'A valid technician must be selected'
+  })
+}).or('scheduled_installation_at', 'technician_id');
+
 const listOrdersQuerySchema = Joi.object({
   status: Joi.string()
     .valid(...ORDER_STATUSES)
@@ -112,6 +123,16 @@ const OrderController = {
   updateOrderPricing: asyncHandler(async (req, res) => {
     const data = validate(updatePricingSchema, req.body);
     const result = await OrderService.updatePricing(req.params.id, data);
+    res.status(200).json(result);
+  }),
+
+  /**
+   * PATCH /api/v1/orders/:id/installation
+   * Set when the installation happens and who is fitting it.
+   */
+  scheduleInstallation: asyncHandler(async (req, res) => {
+    const data = validate(scheduleInstallationSchema, req.body);
+    const result = await OrderService.scheduleInstallation(req.params.id, data);
     res.status(200).json(result);
   }),
 
