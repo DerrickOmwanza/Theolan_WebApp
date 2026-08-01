@@ -73,6 +73,22 @@ cd backend  && npm run migrate:latest
    were lost when it moved to Neon — including a `media_type` column whose
    absence broke all gallery uploads. Audit #36, #38.
 
+9. **CHECK constraints must list every value the code can write.** This has bitten
+   four times: booking service types, gallery finishes, `payments.status`
+   rejecting `'cancelled'`, and `orders.payment_status` lacking
+   `'partially_paid'`. The write throws, the error gets swallowed, and the
+   operation silently does nothing. Derive constraint values from the
+   application's own lists, as migrations 14, 17, 18 and 19 do. Audit #36, #48.
+
+10. **Money has one code path each.** `applyPaymentToOrder` is shared by M-Pesa
+    and manual payments; `derivePaymentStatus` decides payment status for both
+    applying and reversing. Two paths handling the same money is how several
+    bugs in audit #48 diverged in the first place. Do not add a third.
+
+11. **Reversing a payment is bookkeeping, not a refund.** It moves no money and
+    calls no payment API — deliberately, because M-Pesa funds paid into a till
+    cannot be pulled back by the business. Audit #49.
+
 ## Things that look broken but are not
 
 - **Booking slots maintain themselves.** `ensureSlotCoverage()` extends
@@ -80,15 +96,18 @@ cd backend  && npm run migrate:latest
   — Render's free tier sleeps and scheduled jobs may never fire. Audit #37.
 - **Expired OTPs and refresh tokens are pruned automatically** on login, at most
   once a day, keeping 7 days for audit.
+- **Payments confirm three ways on purpose** — Safaricom's callback (instant),
+  a direct status query when the customer's browser polls, and opportunistic
+  reconciliation when an admin opens Orders. The redundancy exists because a
+  lost callback used to mean money debited with no record. Audit #48.
 - **Render sleeps when idle**, so the first request after a quiet spell takes
   ~50 seconds. Looks like an outage; isn't.
 
 ## Known gaps (deliberate, documented)
 
-- **Nothing in the UI creates an order.** `POST /orders` and `orderApi.create`
-  both exist and the whole downstream feature works — tracking, timeline, M-Pesa
-  deposit — but no page ever calls it. Awaiting a product decision on whether
-  customers should place orders online. Audit #45.
+- ~~Nothing in the UI creates an order.~~ ✅ **Closed** — customers request a
+  quote from the Quote page, admins set the official price after a site visit.
+  Audit #47.
 - **SMS does not reach Safaricom numbers** (~two thirds of the market). Africa's
   Talking rejects them at the API boundary: not logged, not billed, no error.
   Mitigated — booking notifications and OTPs fall back to email, and email is now

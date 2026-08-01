@@ -57,9 +57,10 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 
 **Needs a product decision, not code:**
 
-1. **Order creation has no UI at all** (#45) — the entire orders feature is unreachable by customers. Biggest functional gap remaining.
+1. ~~Order creation has no UI at all~~ — ✅ **closed by #47.**
 2. **WhatsApp is offered on the booking form but not integrated** (#46) — currently treated as SMS. Integrate or remove the option.
-3. **Email is optional at signup**, which is now the only gap in the Safaricom rescue (#46). Consider requiring it, or prompting Safaricom users for one.
+3. ~~Email is optional at signup~~ — ✅ **closed by #47**, now required at both layers.
+4. **`scheduled_installation_at` and `assigned_technician_id`** exist on orders and are read back, but nothing sets them — so "when are you installing?" and "who is coming?" still cannot be answered.
 
 **Needs the client / money:**
 
@@ -658,6 +659,55 @@ Now checks `statusCode` against the accepted list, handles numeric-string codes,
 **Verified live:** booking with **Email** selected delivered the confirmation email (BKG007); booking with **SMS** selected on a **Safaricom** number delivered by email via the rescue path.
 
 **Status:** ✅ Closed.
+
+### 47. Orders and payments — the flow the client actually wanted ✅ BUILT & VERIFIED
+
+Closes the largest gap in #45: nothing in the UI could create an order, so the whole orders feature was unreachable.
+
+**Client's answers (WhatsApp, 30 July):** a customer may request a quote online *if they have their own measurements*, but **the official quote comes from the business after a site visit**. Deposit is **40% up front**, the balance "divided as per the process". Payments by **M-Pesa, bank deposit, cheque or paybill**. Customers should track progress.
+
+**Built in three phases:**
+
+1. **Request a quote** — a *Request Official Quote* button on the quote result creates an order at status `quoted`, carrying product, dimensions, finish and the calculator's figure, with notes recording that the measurements are customer-supplied and the price is an estimate. Not logged in → redirected to login.
+2. **Official quote** — admin sets the real post-visit price on a `quoted` order; the 40% deposit calculates automatically (`DEPOSIT_PERCENTAGE`, overridable per job). **Pricing locks once the order leaves `quoted`**, so a price can never move under a customer who has committed. Writes a customer-visible timeline entry.
+3. **Payments by any method** — admin records bank transfers, cheques and cash; migration 17 added `cheque` to the method constraint. The customer pays the 40% deposit by M-Pesa STK push, which was already built.
+
+**Deliberate choices:** the estimate is labelled "Estimated Price" with a banner until an admin prices it; the payment form prefills the *outstanding deposit* rather than the full balance; "the rest divided as per the process" is handled by recording payments as they arrive rather than hard-coding an instalment schedule.
+
+**Email is now REQUIRED at signup** (both layers). With SMS unusable for Safaricom, email is the only channel guaranteed to reach every customer — it is the fallback for both notifications and OTPs, so an account without one is unreachable.
+
+**Verified end to end:** quote requested → priced at KES 50 (deposit KES 20) → deposit paid by M-Pesa → cheque recorded → payments reversed → overpayment refused at both layers → signup blocked without email at both layers.
+
+### 48. Payment integrity — a cluster of silent money bugs 🔴 ALL FIXED
+
+Found while testing #47. Every one of these lost or misreported money **without any error surfacing**. Recorded individually because the pattern matters more than any single bug.
+
+**1. A lost callback meant money vanished.** `getPaymentStatus` only read its own database row and waited for Safaricom's callback. When the callback never arrived the row stayed `pending` forever — the customer was debited, the frontend polled until timeout, the order was never credited. **Now the poll queries Safaricom directly** when a row is still pending, and applies the payment. Confirmed live: *"M-Pesa (confirmed by status query)"*.
+
+**2. Reconciliation marked SUCCESSFUL payments as cancelled.** `processExpiredPayments` compared `resultCode !== 0` — but Safaricom returns the **string** `"0"`, and `"0" !== 0` is true. There was also no success branch at all. Run as written, it would have written off real money as never paid. Now normalises the code, **credits** successes, and only cancels definite failures.
+
+**3. A failed query was treated as a failed payment.** On any query error it marked the payment cancelled, reasoning "callback likely lost". A failed query says nothing about whether the customer paid. Now left `pending` and retried.
+
+**4. `payments.status` rejected a value the code writes.** The constraint allowed only `('pending','success','failed')` while the code writes `'cancelled'`. Every such write threw and was swallowed, so expired payments could never be cancelled — they stayed pending forever, silently. Migration 18 widened it and added `'reversed'`.
+
+**5. Any payment forced the order back to `confirmed`.** `status: paid_in_full ? 'confirmed' : order.status`, written via `OrderModel.update` so `VALID_TRANSITIONS` never saw it. Under a 40%-deposit model the balance arrives during `fabrication` or `ready` — so orders would have marched **backwards** in normal trading. Now a payment only ever advances `quoted → confirmed`, and only once the deposit is met.
+
+**6. `deposit_amount` was never sent to the client.** It existed in the database and was used to charge the customer, but was absent from the order detail response — so the dashboard could only ever show the total. Reported by the user as "the 40% deposit does not pick in the customer dashboard".
+
+**7. A part payment claimed the deposit was settled.** `paid > 0 → 'deposit_received'`, so **KES 5 against a KES 20 deposit displayed "Deposit Paid"**. Since the 40% deposit is what authorises work to start, this could have sent a barely-paid job into fabrication. Migration 19 added `partially_paid` **and backfilled existing rows**; both the payment and reversal paths now call one `derivePaymentStatus`.
+
+**8. Payments could never be reversed.** `paid_amount_kes` only ever increased and `amount_kes` has a `> 0` CHECK, so a bounced cheque was uncorrectable. Reversal now marks the payment `reversed` (never deletes it) and **recalculates the order total from the surviving successful payments**, so it cannot drift.
+
+**Structural fix underneath all of this:** M-Pesa and manual payments now share one `applyPaymentToOrder`, and payment status comes from one `derivePaymentStatus`. Two code paths handling the same money was how several of these diverged.
+
+**Payments now confirm three ways**, deliberately redundant: the callback (instant), the status query (when the customer's browser polls), and opportunistic reconciliation (when an admin opens Orders, throttled, no cron — Render's free tier can't be trusted with scheduled work).
+
+### 49. M-Pesa sandbox and reversals — reality, recorded 📌
+
+- **Sandbox debits real money.** STK push to a real handset with a real PIN moves actual funds to Safaricom's `Daraja-Sandbox` paybill (shortcode 174379), which **auto-reverses them**, usually within the hour. An earlier claim in this session that "the money goes nowhere" was wrong — it goes, then comes back.
+- **Safaricom never notifies the app of a reversal.** Reversals must be recorded by hand or the order balance overstates what was received.
+- **Money paid into a till cannot be reversed by the business.** The customer must contact Safaricom, who verify with the till holder; it is often refused. **The "Reverse" button is therefore bookkeeping, not a refund** — it moves no money and calls no payment API. Stated in the confirmation prompt, in the service comments, and in `HANDOVER_OPERATIONS.md` §5.
+- **Production Daraja credentials require a registered paybill or till**, which the business does not yet have. Until then the app can only run against the sandbox.
 
 ---
 
