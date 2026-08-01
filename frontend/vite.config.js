@@ -34,6 +34,31 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        /**
+         * Split third-party libraries into their own chunk.
+         *
+         * WHY: this does NOT make the first visit faster — the same bytes are
+         * downloaded either way. It helps RETURNING visitors. Previously the
+         * framework (React, Router, React Query, Sentry, Zod) and the app's own
+         * code shared one file, so every deploy invalidated the whole ~155 kB
+         * even when only a page had changed. Split apart, the vendor chunk
+         * keeps its filename hash across deploys and stays cached; a returning
+         * customer re-downloads only the small app chunk.
+         *
+         * Deliberately ONE vendor chunk rather than several. Finer splitting
+         * (react / router / query separately) risks module-initialisation order
+         * problems for a negligible gain — React and its scheduler in
+         * particular must not be separated.
+         */
+        manualChunks(id) {
+          if (id.includes("node_modules")) {
+            return "vendor";
+          }
+        },
+      },
+    },
   },
   test: {
     globals: true,

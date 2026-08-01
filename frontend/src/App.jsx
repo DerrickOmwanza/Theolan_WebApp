@@ -1,12 +1,29 @@
+import { Suspense, lazy } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { useAuth } from "./contexts/AuthContext.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+
+// ============================================================
+// Code splitting
+// ============================================================
+// The whole app used to ship as one bundle, so EVERY customer downloaded the
+// entire admin dashboard — orders management, analytics, gallery admin,
+// technician management — despite never being able to open it. On a Kenyan
+// mobile connection that is wasted time on first load.
+//
+// Admin pages and the admin layout are now lazy-loaded: their code is fetched
+// only when an admin actually navigates to /admin/*. Customer-facing pages stay
+// eagerly imported, because splitting those would add a network round-trip to
+// the paths people use most.
+//
+// Anything lazy MUST render inside <Suspense>, or React throws. The single
+// boundary below covers every route.
 
 // Layouts
 import PublicLayout from "./layouts/PublicLayout.jsx";
 import AuthLayout from "./layouts/AuthLayout.jsx";
 import ClientLayout from "./layouts/ClientLayout.jsx";
-import AdminLayout from "./layouts/AdminLayout.jsx";
+const AdminLayout = lazy(() => import("./layouts/AdminLayout.jsx"));
 
 // Auth Pages
 import LoginPage from "./pages/auth/LoginPage.jsx";
@@ -28,24 +45,29 @@ import QuotePage from "./pages/QuotePage.jsx";
 import BookingPage from "./pages/BookingPage.jsx";
 import AboutPage from "./pages/AboutPage.jsx";
 import ContactPage from "./pages/ContactPage.jsx";
-import PrivacyPolicyPage from "./pages/PrivacyPolicyPage.jsx";
-import TermsOfServicePage from "./pages/TermsOfServicePage.jsx";
+// Privacy and Terms are lazy — long static text nobody lands on first.
 
 // Client Pages
 import OrdersPage from "./pages/OrdersPage.jsx";
 import OrderDetailPage from "./pages/OrderDetailPage.jsx";
 import BookingsPage from "./pages/BookingsPage.jsx";
 
-// Admin Pages
-import AdminOrdersPage from "./pages/admin/AdminOrdersPage.jsx";
-import AdminCalendarPage from "./pages/admin/AdminCalendarPage.jsx";
-import AdminBookingsPage from "./pages/admin/AdminBookingsPage.jsx";
-import AnalyticsPage from "./pages/admin/AnalyticsPage.jsx";
-import SettingsPage from "./pages/admin/SettingsPage.jsx";
-import AdminGalleryPage from "./pages/admin/AdminGalleryPage.jsx";
-import AdminProductsPage from "./pages/admin/AdminProductsPage.jsx";
-import AdminAccountsPage from "./pages/admin/AdminAccountsPage.jsx";
-import AdminTechniciansPage from "./pages/admin/AdminTechniciansPage.jsx";
+// Admin Pages — lazy: never downloaded by customers
+const AdminOrdersPage = lazy(() => import("./pages/admin/AdminOrdersPage.jsx"));
+const AdminCalendarPage = lazy(() => import("./pages/admin/AdminCalendarPage.jsx"));
+const AdminBookingsPage = lazy(() => import("./pages/admin/AdminBookingsPage.jsx"));
+const AnalyticsPage = lazy(() => import("./pages/admin/AnalyticsPage.jsx"));
+const SettingsPage = lazy(() => import("./pages/admin/SettingsPage.jsx"));
+const AdminGalleryPage = lazy(() => import("./pages/admin/AdminGalleryPage.jsx"));
+const AdminProductsPage = lazy(() => import("./pages/admin/AdminProductsPage.jsx"));
+const AdminAccountsPage = lazy(() => import("./pages/admin/AdminAccountsPage.jsx"));
+const AdminTechniciansPage = lazy(() =>
+  import("./pages/admin/AdminTechniciansPage.jsx"),
+);
+
+// Rarely-visited public pages — safe to split, nobody lands here first.
+const PrivacyPolicyPage = lazy(() => import("./pages/PrivacyPolicyPage.jsx"));
+const TermsOfServicePage = lazy(() => import("./pages/TermsOfServicePage.jsx"));
 
 // Error Pages
 import NotFoundPage from "./pages/NotFoundPage.jsx";
@@ -63,6 +85,17 @@ export default function App() {
   }
 
   return (
+    /* Every lazy route must render inside a Suspense boundary or React throws.
+       One boundary here covers them all. The fallback matches the auth-loading
+       spinner above so a chunk fetch looks like part of the app, not a flash of
+       nothing. */
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center min-h-screen bg-charcoal-800">
+          <div className="animate-spin rounded-full h-12 w-12 border-2 border-cobalt/30 border-t-cobalt" />
+        </div>
+      }
+    >
     <Routes>
       {/* ============================== */}
       {/* PUBLIC ROUTES                  */}
@@ -160,5 +193,6 @@ export default function App() {
       {/* ============================== */}
       <Route path="*" element={<Navigate to="/404" replace />} />
     </Routes>
+    </Suspense>
   );
 }

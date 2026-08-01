@@ -69,7 +69,7 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 
 **Performance (optional, not a defect):**
 
-- **Frontend ships as a single 610 kB bundle (168 kB gzipped).** The build warns about it. Everything works, and that size is normal for a React app — but because there is no code splitting, **every customer downloads the entire admin dashboard** (orders management, analytics, gallery admin, technician assignment) despite never being able to open it. Route-based lazy loading of the `/admin` routes would likely cut the customer-facing bundle by roughly a third, which matters on Kenyan mobile connections. Perhaps 20 lines in the router. Worth doing before launch, not urgent.
+- ~~Frontend ships as a single 610 kB bundle.~~ ✅ **Closed by #52** — admin routes lazy-loaded and vendor chunked. Real saving was 7.7% on first load (my 15–25% estimate was wrong), plus ~73% less on repeat visits.
 
 **Small, self-contained code items:**
 
@@ -748,6 +748,35 @@ Found while testing #47. Every one of these lost or misreported money **without 
 - **What changed:** removed from the booking form's options and from the API's accepted values (`CONTACT_METHODS`).
 - **What deliberately did NOT change:** the database CHECK constraint still permits `'whatsapp'`, because existing bookings hold that value and a migration narrowing it would fail against them. `notificationService` still treats it as SMS for those legacy rows. Re-offering it should only happen alongside a real integration.
 - **Status:** ✅ Closed. The form now promises only what it delivers.
+
+### 52. Frontend bundle — route splitting and vendor chunking ✅ DONE
+
+**Starting point:** one 610.33 kB bundle (167.83 kB gzipped). Every customer downloaded the entire admin dashboard — nine pages they could never open.
+
+**Change 1 — lazy-load admin routes.** `React.lazy` for all `/admin/*` pages, `AdminLayout`, and the two long static legal pages, behind a single `<Suspense>` boundary. Customer-facing pages stay eager: splitting those would add a round-trip to the paths people actually use.
+
+| | Before | After | Saved |
+|---|---|---|---|
+| Main bundle | 610.33 kB | 534.59 kB | 75.7 kB |
+| **Gzipped** | **167.83 kB** | **154.89 kB** | **12.9 kB (7.7%)** |
+
+**⚠️ The estimate was wrong and that is worth recording.** I predicted 15–25%; the real figure was **7.7%**. The assumption — that the admin pages were a large share of the bundle — was simply false. All twelve chunks together are only ~26 kB gzipped. **The bundle is framework-heavy, not page-heavy**, so further route splitting would achieve very little. Measure before promising.
+
+**Change 2 — vendor chunk** (`manualChunks`: everything from `node_modules` into one `vendor` chunk).
+
+| Chunk | Size | Gzipped |
+|---|---|---|
+| `vendor` | 357.69 kB | 113.69 kB |
+| `index` (app code) | 177.33 kB | 41.11 kB |
+| First-visit total | 535 kB | **154.8 kB — unchanged** |
+
+**This does NOT speed up the first visit, by design.** The benefit is cache stability: previously every deploy invalidated the whole 155 kB even for a one-line change, because framework and app code shared a file. Now a returning visitor re-downloads only the ~41 kB app chunk — **roughly 73% less on repeat visits**, which matters because deploys will be frequent after handover.
+
+**One vendor chunk deliberately, not several.** Splitting React, Router and Query apart risks module-initialisation order problems — React and its scheduler must not be separated — for negligible gain.
+
+**Side effect:** Vite's "chunks larger than 500 kB" warning no longer fires, since no single chunk exceeds it. Useful in itself: a future genuine size problem won't be buried in a warning everyone has learned to ignore.
+
+**Remaining size is almost entirely framework** — React, React Router, React Query, Sentry, Zod. Reducing it further would mean removing a dependency, not more splitting. Sentry is the largest candidate if the bundle ever needs to shrink again.
 
 ---
 
