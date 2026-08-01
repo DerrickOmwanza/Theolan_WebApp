@@ -214,7 +214,16 @@ export const bookingApi = {
 // ============================================================
 // Admin-only: exposes staff phone numbers, so never called from public pages.
 export const technicianApi = {
+  // Active only — for assignment dropdowns.
   list: () => api.get("/technicians"),
+  // Includes inactive staff — for the management screen, so someone who has
+  // left remains visible and can be reactivated.
+  listAll: () => api.get("/technicians", { params: { include_inactive: true } }),
+  create: (data) => api.post("/technicians", data),
+  update: (id, data) => api.patch(`/technicians/${id}`, data),
+  // Permanent removal. The API refuses this if they have ever been assigned —
+  // deactivate instead, which preserves job history.
+  remove: (id) => api.delete(`/technicians/${id}`),
 };
 
 // ============================================================

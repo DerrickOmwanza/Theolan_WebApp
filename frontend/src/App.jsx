@@ -45,6 +45,7 @@ import SettingsPage from "./pages/admin/SettingsPage.jsx";
 import AdminGalleryPage from "./pages/admin/AdminGalleryPage.jsx";
 import AdminProductsPage from "./pages/admin/AdminProductsPage.jsx";
 import AdminAccountsPage from "./pages/admin/AdminAccountsPage.jsx";
+import AdminTechniciansPage from "./pages/admin/AdminTechniciansPage.jsx";
 
 // Error Pages
 import NotFoundPage from "./pages/NotFoundPage.jsx";
@@ -135,6 +136,7 @@ export default function App() {
         <Route path="/admin/gallery" element={<AdminGalleryPage />} />
         <Route path="/admin/products" element={<AdminProductsPage />} />
         <Route path="/admin/admins" element={<AdminAccountsPage />} />
+        <Route path="/admin/technicians" element={<AdminTechniciansPage />} />
         {/* Admins get their own self-service pages, reusing the same
             components as clients but rendered inside AdminLayout. Without
             these, an admin hitting /account/profile is bounced to /403. */}

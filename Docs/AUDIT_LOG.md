@@ -67,6 +67,10 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 3. **Branded Africa's Talking sender ID** (#34) — KES 8,700 one-off. Email now covers signup and password reset, but Safaricom customers silently receive no booking confirmations, cancellations or reschedule notices, and cannot change their phone number.
 4. **DNS access for `olanallumint.co.ke`** — blocks both the custom domain and Brevo domain authentication (#41), which would stop OTP emails showing a `brevosend.com` sender.
 
+**Performance (optional, not a defect):**
+
+- **Frontend ships as a single 610 kB bundle (168 kB gzipped).** The build warns about it. Everything works, and that size is normal for a React app — but because there is no code splitting, **every customer downloads the entire admin dashboard** (orders management, analytics, gallery admin, technician assignment) despite never being able to open it. Route-based lazy loading of the `/admin` routes would likely cut the customer-facing bundle by roughly a third, which matters on Kenyan mobile connections. Perhaps 20 lines in the router. Worth doing before launch, not urgent.
+
 **Small, self-contained code items:**
 
 5. ~~`smsService` returns `sent: true` for messages it never sent~~ — ✅ closed by #46.
