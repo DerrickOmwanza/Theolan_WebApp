@@ -107,7 +107,7 @@ export default function AdminCalendarPage() {
                 : "bg-charcoal-700 text-silver-400 hover:text-warmwhite hover:bg-charcoal-600"
             }`}
           >
-            {status.replace("_", " ")}
+            {status.replace(/_/g, " ")}
           </button>
         ))}
       </div>
@@ -132,7 +132,7 @@ export default function AdminCalendarPage() {
                     </span>
                   </div>
                   <p className="text-sm text-silver-300 mb-1 capitalize">
-                    {booking.service_type?.replace("_", " ")}
+                    {booking.service_type?.replace(/_/g, " ")}
                   </p>
                   <p className="text-sm text-silver-500 mb-1 truncate">
                     {booking.location}

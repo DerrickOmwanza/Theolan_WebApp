@@ -85,7 +85,7 @@ export default function FeaturedProjects() {
                 )}
                 {photo.category && !isVideo(photo) && (
                   <div className="absolute top-3 right-3 badge-cobalt text-xs capitalize backdrop-blur-sm">
-                    {photo.category.replace("_", " ")}
+                    {photo.category.replace(/_/g, " ")}
                   </div>
                 )}
               </div>
@@ -96,7 +96,7 @@ export default function FeaturedProjects() {
                   </h3>
                 ) : (
                   <h3 className="text-warmwhite font-heading font-semibold text-base mb-1 line-clamp-1 capitalize">
-                    {photo.category?.replace("_", " ") || "Project"}
+                    {photo.category?.replace(/_/g, " ") || "Project"}
                   </h3>
                 )}
                 {photo.location ? (

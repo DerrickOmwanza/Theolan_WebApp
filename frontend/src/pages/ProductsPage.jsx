@@ -264,17 +264,24 @@ export default function ProductsPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
               {products.map((product) => {
                 const productImage = product.image || PLACEHOLDER_IMAGE;
                 
                 return (
                   <div
                     key={product.id}
-                    className="card group hover:border-cobalt/50 transition-all block"
+                    /* Horizontal on phones — thumbnail left, details right — so a
+                       product occupies one compact row instead of a tall block.
+                       Two-up was tried and rejected: unlike gallery tiles these
+                       cards carry a title, category, description, price and a
+                       button, and at ~165px wide the title broke across four
+                       lines and the price fragmented. Reverts to the stacked
+                       card from sm up. */
+                    className="card group hover:border-cobalt/50 transition-all flex gap-4 sm:block"
                   >
                     {/* Product Image */}
-                    <div className="relative h-48 mb-4 overflow-hidden rounded-lg bg-charcoal-700">
+                    <div className="relative w-24 h-24 flex-shrink-0 overflow-hidden rounded-lg bg-charcoal-700 sm:w-full sm:h-48 sm:mb-4">
                       <img
                         src={productImage}
                         alt={product.name}
@@ -283,18 +290,24 @@ export default function ProductsPage() {
                       />
                     </div>
 
+                    {/* sm:contents makes this wrapper disappear from the layout
+                        at sm and above, so the desktop card keeps its original
+                        stacked flow while mobile gets a flex column beside the
+                        thumbnail. */}
+                    <div className="flex-1 min-w-0 flex flex-col sm:contents">
+
                     {/* Product Info */}
-                    <div className="flex items-start justify-between mb-3">
-                      <div>
-                        <h3 className="text-lg font-heading font-semibold text-warmwhite group-hover:text-cobalt-300 transition-colors">
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <div className="min-w-0">
+                        <h3 className="text-base sm:text-lg font-heading font-semibold text-warmwhite group-hover:text-cobalt-300 transition-colors">
                           {product.name}
                         </h3>
                         <p className="text-sm text-silver-500 capitalize">
-                          {product.category?.replace("_", " ")}
+                          {product.category?.replace(/_/g, " ")}
                         </p>
                       </div>
                       {product.finish && (
-                        <span className="badge bg-charcoal-600 text-silver-300 capitalize text-xs">
+                        <span className="badge bg-charcoal-600 text-silver-300 capitalize text-xs flex-shrink-0">
                           {product.finish}
                         </span>
                       )}
@@ -315,22 +328,28 @@ export default function ProductsPage() {
                     )}
 
                     {/* Price & CTA */}
-                    <div className="flex items-end justify-between mt-auto pt-2 border-t border-charcoal-600">
+                    <div className="flex flex-wrap items-end justify-between gap-2 mt-auto pt-2 border-t border-charcoal-600">
                       <div>
                         <p className="text-xs text-silver-500">From</p>
-                        <p className="text-lg font-semibold text-gold-400">
+                        <p className="text-base sm:text-lg font-semibold text-gold-400 whitespace-nowrap">
                           KES {Number(product.base_price_per_sqm_kes).toLocaleString()}
                           <span className="text-xs text-silver-500 font-normal">
                             /sqm
                           </span>
                         </p>
                       </div>
+                      {/* Always visible on phones. This was opacity-0 until hover
+                          — and a phone has no hover, so the main call to action
+                          on the catalogue was effectively invisible to most
+                          customers. Hover-reveal is kept for desktop. */}
                       <button
                         onClick={() => handleGetQuote(product)}
-                        className="btn-primary text-xs px-3 py-1.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="btn-primary text-xs px-3 py-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity flex-shrink-0"
                       >
                         Get Quote
                       </button>
+                    </div>
+
                     </div>
                   </div>
                 );
@@ -401,7 +420,7 @@ export default function ProductsPage() {
               <div className="mb-4">
                 <div className="flex flex-wrap gap-2 mb-2">
                   <span className="badge bg-charcoal-600 text-silver-300 capitalize text-xs">
-                    {selectedProduct.category?.replace("_", " ")}
+                    {selectedProduct.category?.replace(/_/g, " ")}
                   </span>
                   {selectedProduct.finish && (
                     <span className="badge bg-charcoal-600 text-silver-300 capitalize text-xs">

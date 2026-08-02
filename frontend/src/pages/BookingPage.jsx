@@ -367,7 +367,7 @@ export default function BookingPage() {
                     Service
                   </p>
                   <p className="text-warmwhite font-medium capitalize">
-                    {form.service_type?.replace("_", " ")}
+                    {form.service_type?.replace(/_/g, " ")}
                   </p>
                 </div>
                 <div>
