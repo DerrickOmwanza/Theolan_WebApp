@@ -263,6 +263,15 @@ export default function BookingsPage() {
                     >
                       {statusLabels[booking.status] || booking.status}
                     </span>
+                    {/* A visit whose time has passed but which nobody has closed
+                        out still reads "Scheduled". Saying so plainly is better
+                        than implying it is still upcoming. */}
+                    {booking.status === "scheduled" &&
+                      new Date(booking.scheduled_at) < new Date() && (
+                        <span className="text-xs text-silver-500">
+                          Visit date passed
+                        </span>
+                      )}
                   </div>
                   {/* /_/g — the raw value was shown as-is, so customers read
                       "Gypsum_ceilings" and "Aluminium_fabrications". */}

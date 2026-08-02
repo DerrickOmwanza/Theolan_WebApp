@@ -64,6 +64,28 @@ const availableSlotsQuerySchema = Joi.object({
   end_date: Joi.date().iso().optional()
 });
 
+/**
+ * Admins can also close a visit out.
+ *
+ * 🔴 'completed' and 'no_show' existed in the database CHECK constraint, in the
+ * filter tabs and in the analytics counts — but NOTHING could ever set them,
+ * because this was the only update path and it permitted only scheduled and
+ * cancelled. Every past visit therefore stayed "Scheduled" forever, those two
+ * filter tabs were permanently empty, and analytics always reported zero
+ * completed bookings. Audit log #56.
+ */
+const adminUpdateBookingSchema = Joi.object({
+  status: Joi.string()
+    .valid('scheduled', 'cancelled', 'completed', 'no_show')
+    .required(),
+  reason: Joi.string().trim().max(500).allow('', null).optional(),
+  scheduled_at: Joi.date()
+    .iso()
+    .greater('now')
+    .optional()
+    .messages({ 'date.greater': 'New date/time must be in the future' })
+}).or('status', 'scheduled_at');
+
 // null clears the assignment; a UUID assigns that technician.
 const assignTechnicianSchema = Joi.object({
   technician_id: Joi.string().uuid().allow(null).required().messages({
@@ -136,8 +158,13 @@ const BookingController = {
    * @access Private
    */
   updateBooking: asyncHandler(async (req, res) => {
-    const updates = validate(updateBookingSchema, req.body);
     const isAdminAction = req.user?.role === 'admin';
+    // Admins may additionally close a visit out as completed or no_show.
+    // Clients remain limited to rescheduling or cancelling their own booking.
+    const updates = validate(
+      isAdminAction ? adminUpdateBookingSchema : updateBookingSchema,
+      req.body
+    );
     const result = await BookingService.updateBooking(req.params.id, req.user.id, updates, isAdminAction);
     res.status(200).json(result);
   }),

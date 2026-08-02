@@ -337,6 +337,25 @@ const BookingService = {
 
     const updates = { status };
 
+    // Closing a visit out — the appointment happened (or the client wasn't
+    // there). Deliberately does NOT restore the time slot: that slot was used.
+    // Nor does it notify the client; telling someone their finished visit is
+    // finished is noise. Admin-only, enforced by the controller's schema.
+    if (status === 'completed' || status === 'no_show') {
+      await BookingModel.update(bookingId, updates);
+
+      logger.info('Booking closed out', {
+        bookingId,
+        referenceNumber: booking.reference_number,
+        status
+      });
+
+      return {
+        success: true,
+        data: { id: bookingId, status, reference_number: booking.reference_number }
+      };
+    }
+
     // If cancelling, restore the time slot
     if (status === 'cancelled') {
       const scheduledDate = new Date(booking.scheduled_at);

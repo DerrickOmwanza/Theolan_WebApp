@@ -92,6 +92,28 @@ export default function AdminBookingsPage() {
     assignMutation.mutate({ bookingId: booking.id, technicianId });
   };
 
+  // Close a past visit out. Until now nothing could set these, so every past
+  // booking stayed "Scheduled" forever and the Completed / No Show tabs were
+  // permanently empty. Audit #56.
+  const closeOutMutation = useMutation({
+    mutationFn: ({ id, status }) => bookingApi.update(id, { status }),
+    onSuccess: (_res, vars) => {
+      toast.success(
+        vars.status === "completed"
+          ? "Marked as completed"
+          : "Marked as no-show",
+      );
+      queryClient.invalidateQueries({ queryKey: ["admin-bookings"] });
+    },
+    onError: (err) => {
+      toast.error(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          "Failed to update the booking",
+      );
+    },
+  });
+
   const cancelMutation = useMutation({
     // `reason` is passed straight into the cancellation SMS by the backend.
     mutationFn: ({ id, reason }) =>
@@ -203,6 +225,9 @@ export default function AdminBookingsPage() {
         <div className="space-y-4">
           {bookings.map((booking) => {
             const canCancel = booking.status === "scheduled";
+            // Slots are wall-clock values stored as UTC, so compare like for
+            // like rather than against the browser's local time.
+            const isPast = new Date(booking.scheduled_at) < new Date();
 
             return (
               <div key={booking.id} className="card">
@@ -269,7 +294,37 @@ export default function AdminBookingsPage() {
                       </div>
                     )}
                   </div>
-                  <div className="flex-shrink-0">
+                  <div className="flex flex-wrap items-start gap-2 sm:flex-shrink-0">
+                    {/* Once the visit time has passed, closing it out is the
+                        useful action — not cancelling it. */}
+                    {booking.status === "scheduled" && isPast && (
+                      <>
+                        <button
+                          onClick={() =>
+                            closeOutMutation.mutate({
+                              id: booking.id,
+                              status: "completed",
+                            })
+                          }
+                          disabled={closeOutMutation.isPending}
+                          className="btn-secondary text-xs py-1 px-3"
+                        >
+                          Mark Completed
+                        </button>
+                        <button
+                          onClick={() =>
+                            closeOutMutation.mutate({
+                              id: booking.id,
+                              status: "no_show",
+                            })
+                          }
+                          disabled={closeOutMutation.isPending}
+                          className="btn-ghost text-xs py-1 px-3 text-amber-400 hover:text-amber-300"
+                        >
+                          No Show
+                        </button>
+                      </>
+                    )}
                     {canCancel && (
                       <button
                         onClick={() => handleCancel(booking)}
