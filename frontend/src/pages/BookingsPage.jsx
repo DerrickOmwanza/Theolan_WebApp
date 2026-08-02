@@ -414,7 +414,7 @@ export default function BookingsPage() {
 
       {/* Confirmation Dialog */}
       {showConfirmDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
           <div className="fixed inset-0 bg-black/60" onClick={() => setShowConfirmDialog(null)} />
           {/* `relative` is REQUIRED: the backdrop above is positioned (fixed)
               while this box was static, so the backdrop painted on top of it and

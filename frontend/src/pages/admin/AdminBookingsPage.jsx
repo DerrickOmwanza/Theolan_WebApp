@@ -344,7 +344,7 @@ export default function AdminBookingsPage() {
 
       {/* Confirmation Dialog */}
       {showConfirmDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
           <div className="fixed inset-0 bg-black/60" onClick={() => setShowConfirmDialog(null)} />
           {/* `relative` is REQUIRED — without it the fixed backdrop paints over
               this static box and blocks all clicks. */}
