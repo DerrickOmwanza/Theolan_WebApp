@@ -396,15 +396,23 @@ export default function AdminOrdersPage() {
                   <p className="text-sm text-silver-300 mb-1 truncate">
                     {order.product_summary}
                   </p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-silver-500">
+                  {/* Two labelled columns on a phone, one inline row from sm up.
+                      Unlabelled figures separated only by spaces wrapped
+                      mid-thought on a narrow card — "KES 50  Paid: KES 5" broke
+                      in the wrong place and the bare total read as a mystery
+                      number. */}
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-silver-500 sm:flex sm:flex-wrap sm:items-center">
                     <span>
+                      <span className="sm:hidden text-silver-600">Total: </span>
                       {formatKes(order.total_price_kes)}
                       {order.status === "quoted" && (
                         <span className="ml-1 text-gold-400">(estimate)</span>
                       )}
                     </span>
                     <span>Paid: {formatKes(order.paid_amount_kes)}</span>
-                    <span>Created: {formatDate(order.created_at)}</span>
+                    <span className="col-span-2 sm:col-auto">
+                      Created: {formatDate(order.created_at)}
+                    </span>
                   </div>
 
                   {/* Official quote — only while still a quote. Once confirmed,
@@ -723,8 +731,13 @@ export default function AdminOrdersPage() {
                   )}
                 </div>
 
-                {/* Status actions */}
-                <div className="flex-shrink-0">
+                {/* Status actions.
+                    w-full on mobile: .input-field is `w-full`, and inside a
+                    `flex-shrink-0` wrapper in a flex COLUMN that resolved
+                    against a content-sized parent, so the select spilled past
+                    the right edge of the card. Only pin it to content width
+                    from lg up, where the row is horizontal. */}
+                <div className="w-full lg:w-auto lg:flex-shrink-0">
                   <select
                     value={order.status}
                     onChange={(e) =>

@@ -238,7 +238,9 @@ export default function AdminBookingsPage() {
                             handleAssignTechnician(booking, e.target.value)
                           }
                           disabled={assignMutation.isPending}
-                          className="input-field py-1 px-2 text-sm"
+                          // .input-field is w-full; full width suits a phone,
+                          // but pin it to a sensible size from sm up.
+                          className="input-field py-1 px-2 text-sm w-full sm:w-auto sm:min-w-[11rem]"
                         >
                           <option value="">Unassigned</option>
                           {technicians.map((t) => (
