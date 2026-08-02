@@ -11,10 +11,10 @@ import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import Pagination from "../components/Pagination.jsx";
 import DateTimePicker from "../components/DateTimePicker.jsx";
 import toast from "react-hot-toast";
+import usePageSize from "../hooks/usePageSize.js";
 
 // Previously unpaginated — a customer with more than 20 bookings could not see
 // the older ones, since the backend caps at 20 by default.
-const ITEMS_PER_PAGE = 20;
 
 // Filter tabs, matching the Orders page. Without these, cancelled bookings
 // stacked up in the list and buried the customer's actual upcoming visits.
@@ -45,6 +45,9 @@ export default function BookingsPage() {
   const [cancelError, setCancelError] = useState(null);
 
   const [page, setPage] = useState(1);
+  // 10 per page on phones, 20 from sm up — each record is a full-width
+  // card on mobile, so 20 was a very long scroll.
+  const ITEMS_PER_PAGE = usePageSize(10, 20);
   const [activeFilter, setActiveFilter] = useState("all");
 
   const { data, isLoading, error } = useQuery({
@@ -63,6 +66,12 @@ export default function BookingsPage() {
   useEffect(() => {
     setPage(1);
   }, [activeFilter]);
+
+  // Page size changes on rotation; without this you can be left
+  // past the new final page.
+  useEffect(() => {
+    setPage(1);
+  }, [ITEMS_PER_PAGE]);
 
   // Available slots — only fetched once the reschedule dialog is opened.
   const { data: slotsData, isLoading: slotsLoading } = useQuery({
@@ -186,7 +195,7 @@ export default function BookingsPage() {
       <p className="text-silver-400 mb-6">Your site visit appointments</p>
 
       {/* Status filter tabs */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="filter-tabs">
         {BOOKING_FILTERS.map((filter) => (
           <button
             key={filter.value}

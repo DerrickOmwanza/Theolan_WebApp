@@ -9,10 +9,10 @@ import { orderApi, paymentApi, technicianApi } from "../../services/api.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import { useAuth } from "../../contexts/AuthContext.jsx";
+import usePageSize from "../../hooks/usePageSize.js";
 
 // Without pagination this page silently showed only the backend's default
 // 20 most recent orders — the 21st order was invisible to the admin.
-const ITEMS_PER_PAGE = 20;
 
 const ORDER_STATUSES = [
   "quoted",
@@ -55,6 +55,9 @@ function formatDate(dateStr) {
 export default function AdminOrdersPage() {
   const { user } = useAuth();
   const [activeStatus, setActiveStatus] = useState("all");
+  // 10 per page on phones, 20 from sm up — each record is a full-width
+  // card on mobile, so 20 was a very long scroll.
+  const ITEMS_PER_PAGE = usePageSize(10, 20);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const [page, setPage] = useState(1);
   // Official-quote editing: which order is being priced, and the entered value
@@ -89,6 +92,12 @@ export default function AdminOrdersPage() {
   useEffect(() => {
     setPage(1);
   }, [activeStatus]);
+
+  // Page size changes on rotation; without this you can be left
+  // past the new final page.
+  useEffect(() => {
+    setPage(1);
+  }, [ITEMS_PER_PAGE]);
 
   const updateStatusMutation = useMutation({
     // milestone_description is optional and feeds the timeline the CUSTOMER sees
@@ -334,7 +343,7 @@ export default function AdminOrdersPage() {
       </div>
 
       {/* Status filter tabs */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="filter-tabs">
         <button
           onClick={() => setActiveStatus("all")}
           className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${

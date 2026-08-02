@@ -544,7 +544,7 @@ export default function AdminGalleryPage() {
       )}
 
       {/* Category filter */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="filter-tabs">
         {categories.map((cat) => (
           <button
             key={cat}

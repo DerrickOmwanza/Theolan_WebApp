@@ -86,7 +86,7 @@ export default function AdminCalendarPage() {
       </div>
 
       {/* Status filter */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="filter-tabs">
         <button
           onClick={() => setActiveStatus("all")}
           className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${

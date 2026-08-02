@@ -5,10 +5,10 @@ import { orderApi } from "../services/api.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import Pagination from "../components/Pagination.jsx";
+import usePageSize from "../hooks/usePageSize.js";
 
 // Previously unpaginated, so a customer with more than 20 orders simply could
 // not see the older ones — the backend caps at 20 by default.
-const ITEMS_PER_PAGE = 20;
 
 const ORDER_STATUSES = [
   "quoted",
@@ -66,6 +66,9 @@ function formatDate(dateStr) {
 export default function OrdersPage() {
   const { user } = useAuth();
   const [activeFilter, setActiveFilter] = useState("all");
+  // 10 per page on phones, 20 from sm up — each record is a full-width
+  // card on mobile, so 20 was a very long scroll.
+  const ITEMS_PER_PAGE = usePageSize(10, 20);
   const [page, setPage] = useState(1);
 
   const { data, isLoading, error } = useQuery({
@@ -83,6 +86,12 @@ export default function OrdersPage() {
   useEffect(() => {
     setPage(1);
   }, [activeFilter]);
+
+  // Page size changes on rotation; without this you can be left
+  // past the new final page.
+  useEffect(() => {
+    setPage(1);
+  }, [ITEMS_PER_PAGE]);
 
   if (isLoading) {
     return (
@@ -133,7 +142,7 @@ export default function OrdersPage() {
       </div>
 
       {/* Status filter tabs */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="filter-tabs">
         <button
           onClick={() => setActiveFilter("all")}
           className={`px-3 py-1.5 rounded-full text-sm font-medium transition-colors ${

@@ -150,6 +150,18 @@
     @apply bg-charcoal-700 rounded-lg border border-charcoal-600 shadow-card p-4 sm:p-6;
   }
 
+  /* Filter tab strip.
+     On a phone these wrapped onto three rows, pushing all content below the
+     fold before anything useful appeared. Now a single horizontally scrollable
+     row on mobile, wrapping normally from sm up. The child rule stops the
+     buttons squashing inside the scroll container. */
+  .filter-tabs {
+    @apply flex gap-2 mb-6 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0;
+  }
+  .filter-tabs > * {
+    @apply flex-shrink-0 whitespace-nowrap;
+  }
+
   /* Status badge */
   .badge {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;

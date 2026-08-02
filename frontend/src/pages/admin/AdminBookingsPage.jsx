@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { bookingApi, technicianApi } from "../../services/api.js";
 import { useAuth } from "../../contexts/AuthContext.jsx";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import toast from "react-hot-toast";
+import usePageSize from "../../hooks/usePageSize.js";
 
 // timeZone: "UTC" is deliberate — booking slots are stored as plain wall-clock
 // business hours, not timezone-aware instants. Converting to the viewer's local
@@ -38,8 +39,14 @@ export default function AdminBookingsPage() {
   const [page, setPage] = useState(1);
   const [showConfirmDialog, setShowConfirmDialog] = useState(null);
   const [cancelReason, setCancelReason] = useState("");
-  const limit = 20;
+  // 10 per page on phones, 20 from sm up — see usePageSize.
+  const limit = usePageSize(10, 20);
   const queryClient = useQueryClient();
+
+  // Page size changes on rotation; avoid being stranded past the last page.
+  useEffect(() => {
+    setPage(1);
+  }, [limit]);
 
   const { data, isLoading } = useQuery({
     queryKey: ["admin-bookings", activeStatus, page],
@@ -151,7 +158,7 @@ export default function AdminBookingsPage() {
       </div>
 
       {/* Status filter */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="filter-tabs">
         <button
           onClick={() => {
             setActiveStatus("all");
