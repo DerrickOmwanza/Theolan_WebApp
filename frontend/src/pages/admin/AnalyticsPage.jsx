@@ -126,7 +126,7 @@ export default function AnalyticsPage() {
       {/* Revenue Metrics */}
       <section>
         <h3 className="text-xl font-semibold text-warmwhite mb-4">Revenue</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <ChartPlaceholder
             title="Total Revenue"
             value={`KES ${(revenue.total_revenue_kes || 0).toLocaleString()}`}
@@ -170,7 +170,7 @@ export default function AnalyticsPage() {
       {/* Booking Metrics */}
       <section>
         <h3 className="text-xl font-semibold text-warmwhite mb-4">Bookings</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <ChartPlaceholder
             title="Total Bookings"
             value={bookings.total_bookings || 0}
@@ -211,7 +211,7 @@ export default function AnalyticsPage() {
       {/* Order Metrics */}
       <section>
         <h3 className="text-xl font-semibold text-warmwhite mb-4">Orders</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <ChartPlaceholder
             title="In Fabrication"
             value={orders.order_funnel?.fabrication || 0}
