@@ -578,7 +578,10 @@ export default function AdminGalleryPage() {
           {items.map((item) => (
             <div key={item.id} className="card overflow-hidden group relative">
               {/* Status badge */}
-              <div className="absolute top-2 right-2 z-10 flex gap-1">
+              {/* Badge moved to the LEFT. It shared top-right with the action
+                  buttons, which sit at z-20 and covered it — on a narrow tile
+                  the badge read "Publis…" with a button on top of it. */}
+              <div className="absolute top-2 left-2 z-10 flex gap-1">
                 <span
                   className={`px-2 py-0.5 text-xs rounded-full ${
                     item.published
@@ -642,23 +645,29 @@ export default function AdminGalleryPage() {
                 </div>
               </div>
 
-              {/* Details overlay */}
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-charcoal-900 to-transparent p-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                <h4 className="text-warmwhite font-semibold mb-1">
+              {/* Details overlay.
+                  Was opacity-0 until hover — and a phone has no hover, so the
+                  project name, category and finish were NEVER visible on mobile.
+                  The admin had to open Edit to tell one photo from another.
+                  Always shown below sm; hover-reveal from sm up. */}
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-charcoal-900 via-charcoal-900/80 to-transparent p-2 sm:p-4 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                <h4 className="text-warmwhite font-semibold text-xs sm:text-base leading-tight truncate">
                   {item.project_name}
                 </h4>
-                <p className="text-silver-300 text-sm">
-                  {item.category?.replace("_", " ")}
+                <p className="text-silver-300 text-[11px] sm:text-sm capitalize truncate">
+                  {item.category?.replace(/_/g, " ")}
+                  {item.finish && (
+                    <span className="text-silver-400"> · {item.finish}</span>
+                  )}
                 </p>
-                {item.finish && (
-                  <span className="text-xs text-silver-400 capitalize">
-                    {item.finish}
-                  </span>
-                )}
               </div>
 
-              {/* Actions */}
-              <div className="absolute top-2 right-2 z-20 flex flex-col gap-2">
+              {/* Actions.
+                  Horizontal on phones: three stacked 36px buttons overflowed a
+                  tile whose image is only ~96px tall, so the last one (delete)
+                  hung past the bottom edge. Vertical again from sm up, where
+                  tiles are tall enough. */}
+              <div className="absolute top-2 right-2 z-20 flex flex-row sm:flex-col gap-1.5 sm:gap-2">
                 <button
                   onClick={() => handleTogglePublish(item)}
                   className="p-2 bg-charcoal-700 text-silver-400 rounded-full hover:text-warmwhite transition-colors"
