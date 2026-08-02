@@ -127,7 +127,11 @@ export default function AdminBookingsPage() {
   }
 
   const bookings = data?.data?.data || [];
-  const total = data?.data?.total || 0;
+  // The API returns the count at `pagination.total`, NOT `total`. Reading the
+  // wrong level made this 0, which made totalPages 0, which meant the pagination
+  // controls never rendered — so every booking past the first page was
+  // unreachable, and the header claimed "0 bookings" while listing several.
+  const total = data?.data?.pagination?.total || 0;
   const totalPages = Math.ceil(total / limit);
 
   const handleCancel = (booking) => {
@@ -212,24 +216,28 @@ export default function AdminBookingsPage() {
                         {statusLabels[booking.status] || booking.status}
                       </span>
                     </div>
-                    <p className="text-sm text-silver-300 mb-1 capitalize">
-                      {booking.service_type?.replace("_", " ")}
+                    {/* Service, location, date and time on as few lines as
+                        possible — four separate rows per booking made a page of
+                        ten an enormous scroll on a phone. The separators are
+                        hidden when the text wraps to its own line anyway. */}
+                    <p className="text-sm text-silver-300 capitalize">
+                      {booking.service_type?.replace(/_/g, " ")}
+                      <span className="text-silver-600"> · </span>
+                      <span className="text-silver-500">{booking.location}</span>
                     </p>
-                    <p className="text-sm text-silver-500 mb-1 truncate">
-                      {booking.location}
+                    <p className="text-sm text-silver-500 mt-0.5">
+                      {formatDate(booking.scheduled_at)}
+                      <span className="text-silver-600"> · </span>
+                      {formatTime(booking.scheduled_at)}
                     </p>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-silver-500">
-                      <span>{formatDate(booking.scheduled_at)}</span>
-                      <span>{formatTime(booking.scheduled_at)}</span>
-                    </div>
 
                     {/* Technician assignment. The technicians table and its
                         colour codes have existed since migration 2, but nothing
                         ever set assigned_technician_id — so no customer could
                         be told who was attending. */}
                     {booking.status !== "cancelled" && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <label className="text-xs text-silver-500">
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <label className="text-xs text-silver-500 sm:w-auto">
                           Technician
                         </label>
                         <select
