@@ -292,7 +292,10 @@ export default function ClientLayout() {
 
         {/* Page content — min-h-0 lets this flex child scroll instead of
             growing the shell and pushing the sidebar's footer off-screen. */}
-        <main className="flex-1 min-h-0 overflow-y-auto p-4 lg:p-8">
+        {/* pb-24 on mobile: the floating WhatsApp button sits bottom-right and
+            covered the last card's content — on Order Detail it obscured the
+            installer's name and phone number. */}
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 pb-24 lg:p-8 lg:pb-8">
           <Outlet />
         </main>
         <WhatsAppButton />

@@ -104,7 +104,10 @@ function StatusStepper({ currentStatus, isCancelled }) {
         return (
           <div key={step} className="flex-1 flex items-center">
             {/* Step circle + label */}
-            <div className="flex flex-col items-center flex-shrink-0">
+            {/* max-w on mobile so a long label like "Ready for Install" wraps
+                inside its own column instead of forcing the stepper wider than
+                the screen — the last step was clipped to "In…". */}
+            <div className="flex flex-col items-center flex-shrink-0 max-w-[3.75rem] sm:max-w-none">
               <div
                 className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium transition-colors ${
                   isCompleted
@@ -133,7 +136,7 @@ function StatusStepper({ currentStatus, isCancelled }) {
                 )}
               </div>
               <span
-                className={`mt-1.5 text-xs whitespace-nowrap ${
+                className={`mt-1.5 text-[10px] sm:text-xs leading-tight text-center whitespace-normal sm:whitespace-nowrap ${
                   isCompleted
                     ? "text-green-400"
                     : isCurrent
@@ -856,10 +859,12 @@ export default function OrderDetailPage() {
                   ever set assigned_technician_id and the API returned a
                   hardcoded null, so this could never appear. Audit log #50. */}
               {order.assigned_technician && (
-                <div className="flex justify-between">
-                  <span className="text-silver-400">Installer</span>
-                  <span className="text-right">
-                    <span className="text-silver-300 block">
+                <div className="flex justify-between gap-3">
+                  <span className="text-silver-400 flex-shrink-0">Installer</span>
+                  {/* min-w-0 lets the value shrink and wrap; without it the name
+                      and phone number were clipped at the card's edge. */}
+                  <span className="text-right min-w-0">
+                    <span className="text-silver-300 block break-words">
                       {order.assigned_technician.name}
                     </span>
                     {order.assigned_technician.phone && (
