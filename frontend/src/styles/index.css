@@ -143,8 +143,11 @@
   }
 
   /* Card */
+  /* p-4 on phones, p-6 from sm up. At p-6 everywhere, a stat card showing one
+     number was ~200px tall on a phone, so a dashboard of twelve became an
+     enormous scroll. Applies to every .card in the app. */
   .card {
-    @apply bg-charcoal-700 rounded-lg border border-charcoal-600 shadow-card p-6;
+    @apply bg-charcoal-700 rounded-lg border border-charcoal-600 shadow-card p-4 sm:p-6;
   }
 
   /* Status badge */

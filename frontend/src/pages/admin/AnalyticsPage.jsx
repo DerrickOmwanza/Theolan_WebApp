@@ -16,12 +16,21 @@ function ChartPlaceholder({ title, value, subtitle, color = "cobalt" }) {
   };
 
   return (
-    <div className="card">
-      <h3 className="text-sm font-medium text-silver-500 mb-2">{title}</h3>
-      <div className={`text-3xl font-bold ${colorClasses[color]} mb-1`}>
-        {value}
+    /* min-h keeps every tile in a row the same height even when a label wraps
+       to two lines ("Repeat Customers" did, its neighbour didn't). Text scales
+       down on phones — text-3xl made "KES 0" dominate a narrow card. */
+    <div className="card flex flex-col justify-between min-h-[7rem] sm:min-h-[8rem]">
+      <h3 className="text-xs sm:text-sm font-medium text-silver-500 leading-snug">
+        {title}
+      </h3>
+      <div>
+        <div className={`text-2xl sm:text-3xl font-bold ${colorClasses[color]}`}>
+          {value}
+        </div>
+        {subtitle && (
+          <p className="text-xs sm:text-sm text-silver-600 mt-0.5">{subtitle}</p>
+        )}
       </div>
-      {subtitle && <p className="text-sm text-silver-600">{subtitle}</p>}
     </div>
   );
 }
