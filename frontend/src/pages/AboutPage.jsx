@@ -54,22 +54,22 @@ const TEAM = [
   {
     name: "Fredrick Omondi",
     role: "Director and Founder",
-    avatar: "/images/team/fredrick.jpg", // Placeholder - will use generic avatar
+    avatar: "/images/team/fredrick.jpeg",
   },
   {
     name: "Sophy Adhiambo",
     role: "Finance",
-    avatar: "/images/team/sophy.jpg", // Placeholder - will use generic avatar
+    avatar: "/images/team/sophy.jpeg",
   },
   {
     name: "Everlin Ganda",
     role: "Marketer",
-    avatar: "/images/team/everlin.jpg", // Placeholder - will use generic avatar
+    avatar: "/images/team/everlin.jpeg",
   },
   {
     name: "Kennedy Olang",
     role: "Team Leader",
-    avatar: "/images/team/kennedy.jpg", // Placeholder - will use generic avatar
+    avatar: "/images/team/kennedy.jpeg",
   },
 ];
 
@@ -218,9 +218,28 @@ export default function AboutPage() {
               key={member.name}
               className="text-center card hover:border-cobalt/50 transition-colors"
             >
+              {/* The avatar paths were declared in TEAM but never used — every
+                  member rendered the generic silhouette. The photo is shown when
+                  present, and onError falls back to that silhouette, so a
+                  missing or misnamed file degrades quietly instead of showing a
+                  broken image. */}
               <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-charcoal-700 flex items-center justify-center overflow-hidden">
+                <img
+                  src={member.avatar}
+                  alt={`${member.name}, ${member.role}`}
+                  loading="lazy"
+                  // object-[center_30%] biases the circular crop upward. The
+                  // photos are a mix of portrait and landscape, and on a
+                  // portrait a centred crop lands on the chest rather than the
+                  // face. Adjust per person here if someone sits oddly.
+                  className="w-full h-full object-cover object-[center_30%]"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                    e.currentTarget.nextElementSibling?.classList.remove("hidden");
+                  }}
+                />
                 <svg
-                  className="w-12 h-12 text-silver-500"
+                  className="hidden w-12 h-12 text-silver-500"
                   fill="currentColor"
                   viewBox="0 0 24 24"
                 >
