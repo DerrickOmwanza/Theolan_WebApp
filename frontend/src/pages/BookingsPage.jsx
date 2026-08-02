@@ -26,6 +26,15 @@ const BOOKING_FILTERS = [
   { value: "cancelled", label: "Cancelled" },
 ];
 
+// Raw database values were rendered directly, so customers saw "scheduled" and
+// "no_show" rather than proper labels. The admin pages already had this map.
+const statusLabels = {
+  scheduled: "Scheduled",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  no_show: "No Show",
+};
+
 const statusColors = {
   scheduled: "badge-scheduled",
   completed: "badge-completed",
@@ -252,11 +261,13 @@ export default function BookingsPage() {
                     <span
                       className={`badge ${statusColors[booking.status] || ""}`}
                     >
-                      {booking.status}
+                      {statusLabels[booking.status] || booking.status}
                     </span>
                   </div>
+                  {/* /_/g — the raw value was shown as-is, so customers read
+                      "Gypsum_ceilings" and "Aluminium_fabrications". */}
                   <p className="text-sm text-silver-400 capitalize">
-                    {booking.service_type}
+                    {booking.service_type?.replace(/_/g, " ")}
                   </p>
                   <p className="text-sm text-silver-500">
                     {/* timeZone: "UTC" is deliberate. Slots are stored as plain
@@ -275,7 +286,10 @@ export default function BookingsPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-3 flex-shrink-0">
+                {/* flex-wrap on mobile: the technician details, Reschedule and
+                    Cancel Booking sat in one non-wrapping row that ran past the
+                    card edge — "Cancel Booking" was clipped in half. */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap sm:flex-shrink-0">
                   {/* Who is attending, and how to reach them on the day. The
                       client endpoint returns `assigned_technician` (the admin
                       one returns `technician` — different keys, same data).
