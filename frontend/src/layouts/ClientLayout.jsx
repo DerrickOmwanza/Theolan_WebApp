@@ -238,8 +238,12 @@ export default function ClientLayout() {
         </div>
       )}
 
-      {/* Main content */}
-      <div className="flex-1 flex flex-col">
+      {/* Main content.
+          🔴 min-w-0 IS LOAD-BEARING — see the identical note in AdminLayout.
+          Without it this flex item cannot shrink below its widest child, so a
+          single wide element pushes the entire column past the viewport and the
+          overflow-hidden shell clips it. Audit #55. */}
+      <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
         <header className="h-16 bg-charcoal-900/50 border-b border-charcoal-600 flex items-center justify-between px-4 lg:px-8">
           <div className="flex items-center gap-4">

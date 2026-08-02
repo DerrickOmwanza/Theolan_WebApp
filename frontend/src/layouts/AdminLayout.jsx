@@ -269,8 +269,15 @@ export default function AdminLayout() {
         </div>
       )}
 
-      {/* Main content */}
-      <div className="flex-1 flex flex-col">
+      {/* Main content.
+          🔴 min-w-0 IS LOAD-BEARING. This is a flex item in a row container, and
+          a flex item's `min-width` defaults to `auto` — meaning it refuses to
+          shrink below the widest thing inside it. One <select> or long string
+          therefore pushed this whole column wider than the screen, and because
+          the shell is overflow-hidden the excess was clipped rather than
+          scrollable: cards appeared cut off at the right edge on every page.
+          The horizontal counterpart of the min-h-0 below. Audit #55. */}
+      <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
         <header className="h-16 bg-charcoal-900/50 border-b border-charcoal-600 flex items-center justify-between px-4 lg:px-8">
           <div className="flex items-center gap-4">
