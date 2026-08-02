@@ -339,7 +339,74 @@ export default function AdminProductsPage() {
         </div>
       )}
 
-      <div className="overflow-x-auto">
+      {/* MOBILE: cards. A seven-column table on a phone meant scrolling
+          sideways to reach Price, Status and the buttons, while long product
+          names wrapped to three lines and made every row tall. Same data, laid
+          out for the screen. The table below takes over from sm up. */}
+      <div className="sm:hidden space-y-3">
+        {products.map((product) => (
+          <div key={product.id} className="card flex gap-3">
+            {product.image_url ? (
+              <img
+                src={product.image_url}
+                alt={product.name}
+                className="w-16 h-16 rounded object-cover flex-shrink-0"
+              />
+            ) : (
+              <div className="w-16 h-16 rounded bg-charcoal-600 flex items-center justify-center flex-shrink-0">
+                <span className="text-[10px] text-silver-500">No Image</span>
+              </div>
+            )}
+
+            <div className="flex-1 min-w-0">
+              <p className="text-warmwhite font-medium leading-tight">
+                {product.name}
+              </p>
+              <p className="text-xs text-silver-500 mt-0.5">
+                <span className="capitalize">
+                  {product.category?.replace(/_/g, " ")}
+                </span>
+                <span className="text-silver-600"> · </span>
+                <span className="capitalize">{product.finish}</span>
+              </p>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
+                <span className="text-warmwhite text-sm font-medium">
+                  {product.base_price_per_sqm_kes
+                    ? `KES ${parseFloat(product.base_price_per_sqm_kes).toLocaleString()}/m²`
+                    : "—"}
+                </span>
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
+                    product.published
+                      ? "bg-green-900/30 text-green-300"
+                      : "bg-red-900/30 text-red-300"
+                  }`}
+                >
+                  {product.published ? "Published" : "Unpublished"}
+                </span>
+              </div>
+
+              <div className="flex gap-2 mt-2">
+                <button
+                  onClick={() => handleEdit(product)}
+                  className="btn-secondary text-xs py-1 px-3"
+                >
+                  Edit
+                </button>
+                <button
+                  onClick={() => handleDelete(product.id, product.name)}
+                  className="btn-danger text-xs py-1 px-3"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* DESKTOP: the table, unchanged */}
+      <div className="hidden sm:block overflow-x-auto">
         <table className="w-full">
           <thead>
             <tr className="border-b border-charcoal-600">
