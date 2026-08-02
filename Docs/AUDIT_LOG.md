@@ -789,6 +789,16 @@ Found while testing #47. Every one of these lost or misreported money **without 
 - **Left alone deliberately:** `AdminGalleryPage` keeps `type="url"` because gallery images really are Cloudinary uploads, and `SettingsPage` keeps it for the M-Pesa callback URL, which must be absolute. The backend now accepts both forms everywhere regardless.
 - **Lesson:** the misleading label ("Or paste Cloudinary URL") hid the real model — products use bundled images, gallery uses Cloudinary. Naming a field after one implementation makes the other look like an error.
 
+### 54. Dashboards on mobile — no way to log out 🔴 FIXED
+
+- **Reported:** on a phone, the customer dashboard's profile details and **Log Out button were not visible at all**. Once signed in there was no way to sign out.
+- **Root cause:** both dashboards render a separate mobile drawer (`lg:hidden`), and **that drawer contained only the logo, "Back to Site" and the nav links** — the user block and Log Out live in the *desktop* sidebar, which is `hidden lg:flex`. So below 1024px those controls did not exist in the DOM. **The admin dashboard had exactly the same defect.**
+- **Second defect in the same drawer:** no `overflow-y-auto`. With eleven admin links plus the header, the lower entries were unreachable on a short screen — no scroll, no way to reach them.
+- **Third, customer-side only:** `ClientLayout` used `flex min-h-screen` with a sidebar that grew with the page, so on a long orders list the user block and Log Out were pushed far below the fold even on desktop. `AdminLayout` had already been corrected (by the project owner) to `h-screen overflow-hidden` with a scrollable `<main>`; the same treatment is now applied to `ClientLayout`.
+- **Fix, both layouts:** the mobile drawer is now `flex flex-col` with a fixed header, a **scrollable** nav (`flex-1 overflow-y-auto`) and a **pinned footer** carrying the user details and Log Out. Logging out also closes the drawer.
+- **Note on breakpoints:** the drawer applies below `lg` (1024px), so portrait tablets get it too — appropriate, since a 768px-wide sidebar plus content is cramped. Landscape tablets at 1024px get the full desktop layout.
+- **Why this mattered:** most customers will use phones. A dashboard you can sign into but not out of is a trust problem on a shared device, not just an inconvenience.
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed

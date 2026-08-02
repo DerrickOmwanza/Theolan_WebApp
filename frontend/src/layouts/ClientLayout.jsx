@@ -38,9 +38,13 @@ export default function ClientLayout() {
     }`;
 
   return (
-    <div className="flex min-h-screen bg-charcoal-800">
+    /* h-screen + overflow-hidden pins the shell to the viewport so the sidebar
+       cannot stretch with the page content — the same fix already applied to
+       AdminLayout. Without it, a long orders list pushed the user block and
+       Log Out far below the fold. */
+    <div className="flex h-screen overflow-hidden bg-charcoal-800">
       {/* Sidebar — desktop */}
-      <aside className="hidden lg:flex lg:flex-col w-64 bg-charcoal-900 border-r border-charcoal-600">
+      <aside className="hidden lg:flex lg:flex-col w-64 h-full bg-charcoal-900 border-r border-charcoal-600 overflow-y-auto">
         <div className="p-6">
           <Link to="/" className="flex items-center gap-3">
             <img
@@ -79,7 +83,7 @@ export default function ClientLayout() {
             Back to Site
           </Link>
         </div>
-        <nav className="flex-1 px-3 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-3 space-y-1">
           {sidebarLinks.map((link) => (
             <NavLink key={link.to} to={link.to} className={linkClass}>
               <svg
@@ -127,8 +131,11 @@ export default function ClientLayout() {
             className="fixed inset-0 bg-black/50"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="fixed left-0 top-0 bottom-0 w-64 bg-charcoal-900 z-50">
-            <div className="p-6 flex justify-between items-center">
+          {/* flex-col with a scrollable nav and a pinned footer. Previously this
+              drawer had NO user block and NO Log Out at all, so a customer on a
+              phone could sign in and then had no way to sign out. Audit #54. */}
+          <aside className="fixed left-0 top-0 bottom-0 w-64 bg-charcoal-900 z-50 flex flex-col">
+            <div className="p-6 flex justify-between items-center flex-shrink-0">
               <Link
                 to="/"
                 className="flex items-center gap-3"
@@ -167,7 +174,7 @@ export default function ClientLayout() {
                 </svg>
               </button>
             </div>
-            <div className="px-3 pb-3">
+            <div className="px-3 pb-3 flex-shrink-0">
               <Link
                 to="/"
                 onClick={() => setSidebarOpen(false)}
@@ -189,7 +196,7 @@ export default function ClientLayout() {
                 Back to Site
               </Link>
             </div>
-            <nav className="px-3 space-y-1">
+            <nav className="flex-1 overflow-y-auto px-3 space-y-1">
               {sidebarLinks.map((link) => (
                 <NavLink
                   key={link.to}
@@ -201,6 +208,32 @@ export default function ClientLayout() {
                 </NavLink>
               ))}
             </nav>
+
+            {/* Pinned to the bottom of the drawer and always reachable. */}
+            <div className="p-4 border-t border-charcoal-600 flex-shrink-0">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-8 h-8 rounded-full bg-cobalt/20 flex items-center justify-center text-cobalt-300 text-sm font-medium">
+                  {user?.name?.charAt(0) || "U"}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-warmwhite truncate">
+                    {user?.name}
+                  </p>
+                  <p className="text-xs text-silver-500 truncate">
+                    {user?.phone}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setSidebarOpen(false);
+                  logout();
+                }}
+                className="w-full text-left px-4 py-2 text-sm text-silver-400 hover:text-red-400 hover:bg-charcoal-600 rounded-md transition-colors"
+              >
+                Log Out
+              </button>
+            </div>
           </aside>
         </div>
       )}
@@ -253,8 +286,9 @@ export default function ClientLayout() {
           </Link>
         </header>
 
-        {/* Page content */}
-        <main className="flex-1 p-4 lg:p-8">
+        {/* Page content — min-h-0 lets this flex child scroll instead of
+            growing the shell and pushing the sidebar's footer off-screen. */}
+        <main className="flex-1 min-h-0 overflow-y-auto p-4 lg:p-8">
           <Outlet />
         </main>
         <WhatsAppButton />

@@ -161,8 +161,12 @@ export default function AdminLayout() {
             className="fixed inset-0 bg-black/50"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="fixed left-0 top-0 bottom-0 w-64 bg-charcoal-900 z-50">
-            <div className="p-6 flex justify-between items-center">
+          {/* flex-col with a scrollable nav and a pinned footer. This drawer had
+              NO user block and NO Log Out, and no scrolling — so with eleven
+              links the lower ones were unreachable on a short screen and an
+              admin on a phone could not sign out. Audit #54. */}
+          <aside className="fixed left-0 top-0 bottom-0 w-64 bg-charcoal-900 z-50 flex flex-col">
+            <div className="p-6 flex justify-between items-center flex-shrink-0">
               <Link
                 to="/"
                 className="flex items-center gap-3"
@@ -201,7 +205,7 @@ export default function AdminLayout() {
                 </svg>
               </button>
             </div>
-            <div className="px-3 pb-3">
+            <div className="px-3 pb-3 flex-shrink-0">
               <Link
                 to="/"
                 onClick={() => setSidebarOpen(false)}
@@ -223,7 +227,7 @@ export default function AdminLayout() {
                 Back to Site
               </Link>
             </div>
-            <nav className="px-3 space-y-1">
+            <nav className="flex-1 overflow-y-auto px-3 space-y-1">
               {adminSidebarLinks.map((link) => (
                 <NavLink
                   key={link.to}
@@ -235,6 +239,32 @@ export default function AdminLayout() {
                 </NavLink>
               ))}
             </nav>
+
+            {/* Pinned to the bottom of the drawer and always reachable. */}
+            <div className="p-4 border-t border-charcoal-600 flex-shrink-0">
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-8 h-8 rounded-full bg-cobalt/20 flex items-center justify-center text-cobalt-300 text-sm font-medium">
+                  {user?.name?.charAt(0) || "A"}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-warmwhite truncate">
+                    {user?.name}
+                  </p>
+                  <p className="text-xs text-silver-500 truncate">
+                    {user?.phone}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setSidebarOpen(false);
+                  logout();
+                }}
+                className="w-full text-left px-4 py-2 text-sm text-silver-400 hover:text-red-400 hover:bg-charcoal-600 rounded-md transition-colors"
+              >
+                Log Out
+              </button>
+            </div>
           </aside>
         </div>
       )}
