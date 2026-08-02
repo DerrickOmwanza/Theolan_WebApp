@@ -799,6 +799,35 @@ Found while testing #47. Every one of these lost or misreported money **without 
 - **Note on breakpoints:** the drawer applies below `lg` (1024px), so portrait tablets get it too — appropriate, since a 768px-wide sidebar plus content is cramped. Landscape tablets at 1024px get the full desktop layout.
 - **Why this mattered:** most customers will use phones. A dashboard you can sign into but not out of is a trust problem on a shared device, not just an inconvenience.
 
+### 55. Mobile and tablet pass across both dashboards 🔴 FIXED
+
+Most customers use phones; both dashboards were built desktop-first and had never been reviewed at that width. Verified page by page on a real handset.
+
+**🔴 The root cause of most of it — one missing class.** The main content column in both layouts was `<div className="flex-1 flex flex-col">`. A flex item's `min-width` defaults to **`auto`**, so it cannot shrink below its widest child. One `<select>` was enough to push the whole column past the viewport, and because the shell is `overflow-hidden` the excess was **clipped, not scrollable** — cards were cut off at the right edge on every page. Adding **`min-w-0`** fixed all of them at once. The horizontal twin of the `min-h-0` needed for vertical scrolling. *I spent three rounds fixing individual components before spotting it; the giveaway was that the whole card was clipped, not just the control inside it.*
+
+**Could not log out on a phone (#54, both dashboards).** The mobile drawer contained only the logo, "Back to Site" and nav links — the user block and Log Out live in the desktop sidebar, which is `hidden lg:flex`, so below 1024px they did not exist in the DOM. The drawer also had no `overflow-y-auto`, so with eleven admin links the lower ones were unreachable. Both drawers are now a column with a scrollable nav and a pinned footer.
+
+**Pages were enormously long rather than overflowing.** Grids collapsed to a single full-width column on phones, so twelve analytics cards became twelve full-screen rows. Now paired two-up on phones: analytics stat cards, gallery tiles (admin and public), product cards. Card padding is `p-4` on phones and `p-6` from `sm` — a shared change benefiting all 28 files using `.card`.
+
+**Filter tabs wrapped onto three rows** before any content was visible. Now a single horizontally scrollable strip on mobile via a shared `.filter-tabs` class, wrapping normally from `sm` up. Six pages.
+
+**Ten items per page on phones, twenty from `sm`** (`usePageSize`), since each record is a full-width card on mobile. Resets to page 1 if the size flips on rotation.
+
+**Products was a seven-column table** requiring sideways scrolling to reach Price, Status and the buttons, with names wrapping to three lines. Now cards below `sm`, table unchanged from `sm` up.
+
+**Gallery tiles:** the "Published" badge shared the top-right corner with the action buttons (`z-20`) and was covered — it read "Publis…". Badge moved to top-left. Three stacked action buttons overflowed a tile whose image is ~96px tall, so delete hung past the edge — now horizontal on phones. **And the details overlay was `opacity-0 group-hover:opacity-100` — a phone has no hover, so project name, category and finish were NEVER visible on mobile.** Always shown below `sm`.
+
+**Order Detail:** the progress stepper's labels were `whitespace-nowrap` in non-shrinking columns, so the fifth step was clipped to "In…"; labels now wrap within a capped column width. Installer name and phone were cut off because a `flex justify-between` row needs `min-w-0` to let its value shrink. The floating WhatsApp button covered the last card — the page now has bottom padding on mobile.
+
+**Two functional bugs surfaced during the visual review:**
+
+- **Admin Bookings read `data.data.total`** while the API returns `pagination.total`. The count showed 0, `totalPages` computed as 0, so `totalPages > 1` was never true and **the pagination controls never rendered** — every booking past the first page was unreachable. Same family as #26.
+- **Login redirected to the previous role's page.** `location.state.from` was used unconditionally, but client routes are `allowedRoles ["client"]` and admin routes `["admin"]` with no overlap — so switching accounts **always** landed on 403. The session was valid; only the destination was wrong, which is why "Back to Home" then worked. Now `from` is honoured only when the role that just logged in can reach it. All eight role/origin combinations verified.
+
+**Verified on device:** both dashboards, every admin page, the customer orders list and order detail, and the full M-Pesa payment flow including the failure state and retry.
+
+**Deliberately left:** `AdminAccountsPage` tables scroll horizontally within their cards (accepted — admin-only, used rarely, though the name column scrolls out of view so you act on an unidentified row). Gallery images use `object-contain`, so portrait photos letterbox; switching to `object-cover` would fill the tile at the cost of cropping.
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed

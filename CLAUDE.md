@@ -95,7 +95,18 @@ cd backend  && npm run migrate:latest
     silently excludes two thirds of customers; that bug has now occurred twice,
     in bookings and in payments. Audit #46, #50.
 
-13. **Two different time models coexist, on purpose.** Booking slots are
+13. **`min-w-0` on the main content column is load-bearing.** A flex item's
+    `min-width` defaults to `auto`, so it refuses to shrink below its widest
+    child — one `<select>` pushed the whole dashboard past the viewport and the
+    `overflow-hidden` shell clipped it, cutting cards off on every page. Same
+    for `min-h-0` on `<main>` for vertical scrolling. Audit #55.
+
+14. **Anything hover-only is invisible on a phone.** The gallery's project name
+    and category sat behind `group-hover`, so on mobile they never appeared at
+    all. Check every `opacity-0 group-hover:` before assuming it is decorative.
+    Audit #55.
+
+15. **Two different time models coexist, on purpose.** Booking slots are
     **wall-clock** business hours (display with `timeZone: "UTC"`); installation
     dates are **timezone-aware instants** from a `datetime-local` picker, because
     installations are not tied to the slot grid. Do not unify them. Audit #44, #50.
