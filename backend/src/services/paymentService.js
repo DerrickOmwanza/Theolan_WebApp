@@ -149,6 +149,19 @@ const depositRequiredFor = (order, totalPrice) =>
 // Run from a normal admin request path rather than a cron job — Render's free
 // tier spins the service down and scheduled work may never fire, the same
 // reasoning as the booking slot horizon and the auth-row pruning.
+/**
+ * M-Pesa result codes that mean the payment is FINALLY dead, so polling can
+ * stop. Anything else — including "transaction is being processed" and DS
+ * timeouts — means Safaricom has no verdict yet and the customer may still be
+ * entering their PIN.
+ *
+ *   1032  Request cancelled by user
+ *      1  Insufficient balance
+ *   2001  Wrong PIN / invalid initiator
+ *   1019  Transaction expired
+ */
+const TERMINAL_FAILURE_CODES = [1032, 1, 2001, 1019];
+
 const RECONCILE_INTERVAL_MS = 10 * 60 * 1000; // at most every 10 minutes
 let lastReconcileAt = 0;
 
@@ -299,16 +312,32 @@ const PaymentService = {
           });
 
           current = await PaymentModel.findById(payment.id);
-        } else if (query?.resultCode && query.resultCode !== '0') {
-          // A definite failure — cancelled, wrong PIN, insufficient funds
+        } else if (TERMINAL_FAILURE_CODES.includes(Number(query?.resultCode))) {
+          // Only a KNOWN, FINAL failure ends the payment here.
+          //
+          // 🔴 This previously failed on ANY non-zero code. While the customer
+          // is still reading the prompt on their handset, Safaricom's query
+          // returns a non-terminal code ("the transaction is being processed",
+          // or a DS timeout) — so the FIRST poll, three seconds after the push,
+          // marked the payment failed. The customer had about five seconds to
+          // enter a PIN before the app gave up on them.
+          //
+          // Anything not in this list means "no verdict yet": leave it pending
+          // and let the 90-second countdown run. Same principle as the
+          // reconciliation path — never guess about money.
           await PaymentModel.update(payment.id, {
             status: 'failed',
             mpesa_result_code: String(query.resultCode),
             mpesa_result_description: query.resultDesc || 'Failed per status query'
           });
           current = await PaymentModel.findById(payment.id);
+        } else if (query?.resultCode !== undefined && query?.resultCode !== null) {
+          logger.info('STK still in flight — no verdict yet, continuing to poll', {
+            checkoutRequestId,
+            resultCode: query.resultCode,
+            resultDesc: query.resultDesc
+          });
         }
-        // No resultCode yet means still genuinely in flight — leave it pending.
       } catch (err) {
         // Never fail the status check because the query failed; the caller just
         // keeps polling and the callback may still arrive.
