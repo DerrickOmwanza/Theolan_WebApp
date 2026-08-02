@@ -35,8 +35,23 @@ export default function LoginPage() {
 
       const defaultRedirect =
         userRole === "admin" ? "/admin/analytics" : "/orders";
-      const redirectTo = location.state?.from?.pathname || defaultRedirect;
-      navigate(redirectTo, { replace: true });
+
+      // `from` is wherever ProtectedRoute bounced this browser to login from.
+      // It must only be honoured if the role that just logged in can actually
+      // reach it — client routes are allowedRoles ["client"] and admin routes
+      // ["admin"], with no overlap.
+      //
+      // 🔴 Previously `from` was used unconditionally, so switching accounts
+      // ALWAYS landed on 403: log out of admin (from = /admin/...), log in as a
+      // customer, and login redirected straight back to the admin page the
+      // customer cannot open. The session was perfectly valid — only the
+      // destination was wrong, which is why "Back to Home" then worked fine.
+      const from = location.state?.from?.pathname;
+      const fromIsAdminArea = from?.startsWith("/admin");
+      const fromSuitsRole =
+        from && (userRole === "admin" ? fromIsAdminArea : !fromIsAdminArea);
+
+      navigate(fromSuitsRole ? from : defaultRedirect, { replace: true });
     } catch (err) {
       let msg = "Login failed. Please try again.";
       const errorMessage = err?.response?.data?.message || err?.message || "";
