@@ -271,17 +271,18 @@ export default function ProductsPage() {
                 return (
                   <div
                     key={product.id}
-                    /* Horizontal on phones — thumbnail left, details right — so a
-                       product occupies one compact row instead of a tall block.
-                       Two-up was tried and rejected: unlike gallery tiles these
-                       cards carry a title, category, description, price and a
-                       button, and at ~165px wide the title broke across four
-                       lines and the price fragmented. Reverts to the stacked
-                       card from sm up. */
-                    className="card group hover:border-cobalt/50 transition-all flex gap-4 sm:block"
+                    /* IMAGE-LED. A catalogue sells on the photograph, so the
+                       image gets the space and the text stays minimal.
+                       Two earlier attempts were wrong for this page: two-up
+                       squeezed the text into fragments, and a horizontal
+                       thumbnail layout shrank the image to 96px in service of a
+                       description that already has a "Read More". */
+                    className="card group hover:border-cobalt/50 transition-all block"
                   >
                     {/* Product Image */}
-                    <div className="relative w-24 h-24 flex-shrink-0 overflow-hidden rounded-lg bg-charcoal-700 sm:w-full sm:h-48 sm:mb-4">
+                    {/* Taller on phones than on desktop: at one card per row the
+                        image is the product, so give it the room. */}
+                    <div className="relative h-64 sm:h-48 mb-4 overflow-hidden rounded-lg bg-charcoal-700">
                       <img
                         src={productImage}
                         alt={product.name}
@@ -289,12 +290,6 @@ export default function ProductsPage() {
                         loading="lazy"
                       />
                     </div>
-
-                    {/* sm:contents makes this wrapper disappear from the layout
-                        at sm and above, so the desktop card keeps its original
-                        stacked flow while mobile gets a flex column beside the
-                        thumbnail. */}
-                    <div className="flex-1 min-w-0 flex flex-col sm:contents">
 
                     {/* Product Info */}
                     <div className="flex items-start justify-between gap-2 mb-3">
@@ -313,9 +308,14 @@ export default function ProductsPage() {
                       )}
                     </div>
 
+                    {/* On phones the description is hidden and only "Read More"
+                        remains: a truncated two-line blurb costs vertical space
+                        the photograph should be using, and the full text is one
+                        tap away in the modal. Shown from sm up, where there is
+                        room for both. */}
                     {product.description && (
                       <>
-                        <p className="text-sm text-silver-400 mb-2 line-clamp-2">
+                        <p className="hidden sm:block text-sm text-silver-400 mb-2 line-clamp-2">
                           {product.description}
                         </p>
                         <button
@@ -348,8 +348,6 @@ export default function ProductsPage() {
                       >
                         Get Quote
                       </button>
-                    </div>
-
                     </div>
                   </div>
                 );
