@@ -315,7 +315,14 @@ export default function ProductsPage() {
                         room for both. */}
                     {product.description && (
                       <>
-                        <p className="hidden sm:block text-sm text-silver-400 mb-2 line-clamp-2">
+                        {/* `hidden sm:line-clamp-2`, NOT `hidden sm:block …
+                            line-clamp-2`. line-clamp works by setting
+                            `display: -webkit-box`, so adding `sm:block`
+                            overrode it and every description rendered in full
+                            on desktop, making the cards enormous. Applying the
+                            clamp as the sm-and-up display utility keeps both
+                            behaviours. */}
+                        <p className="hidden sm:line-clamp-2 text-sm text-silver-400 mb-2">
                           {product.description}
                         </p>
                         <button
