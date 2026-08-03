@@ -408,8 +408,11 @@ export default function BookingPage() {
                   <p className="text-xs text-silver-500 uppercase tracking-wider">
                     Contact Method
                   </p>
-                  <p className="text-warmwhite font-medium capitalize">
-                    {form.contact_method}
+                  {/* `capitalize` on the raw value rendered "Sms". Use the same
+                      label the customer picked from. */}
+                  <p className="text-warmwhite font-medium">
+                    {CONTACT_METHODS.find((c) => c.value === form.contact_method)
+                      ?.label || form.contact_method}
                   </p>
                 </div>
                 <div className="sm:col-span-2">
