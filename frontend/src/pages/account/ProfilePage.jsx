@@ -255,6 +255,11 @@ export default function ProfilePage() {
     defaultValues: {
       name: user?.name || "",
       email: user?.email || "",
+      // Consent withdrawal (Data Protection Act 2019). The backend has accepted
+      // this since the beginning and the profile API returns it, but no UI ever
+      // exposed it — so a customer who agreed to SMS at signup had no way to
+      // change their mind. Audit #60.
+      notification_preference: user?.notification_preference || "sms",
     },
   });
 
@@ -307,6 +312,27 @@ export default function ProfilePage() {
             {errors.email && (
               <p className="input-error">{errors.email.message}</p>
             )}
+          </div>
+
+          {/* How we contact you — the customer's right to change or withdraw
+              consent for a communication channel (DPA 2019). */}
+          <div>
+            <label htmlFor="notification_preference" className="input-label">
+              How should we contact you?
+            </label>
+            <select
+              id="notification_preference"
+              className="input-field"
+              {...register("notification_preference")}
+            >
+              <option value="sms">SMS</option>
+              <option value="email">Email</option>
+            </select>
+            <p className="mt-1 text-xs text-silver-500">
+              Used for booking confirmations, payment receipts and installation
+              updates. If a message cannot be delivered by SMS we will email you
+              instead, so you are never left without confirmation.
+            </p>
           </div>
 
           {isDirty && (

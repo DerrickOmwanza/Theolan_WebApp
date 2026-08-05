@@ -365,7 +365,7 @@ const OrderService = {
         subject: `Installation details — ${order.reference_number}`,
         heading: when ? 'Your installation is scheduled' : 'Your installer has been assigned',
         text:
-          `The Olan Glass and Aluminium: ${summary} ` +
+          `The Olan Alum-int Ltd: ${summary} ` +
           `Order ${order.reference_number}. Call 0712916504 with any questions.`
       }).catch((err) => {
         logger.error('Installation notification failed (non-blocking)', {

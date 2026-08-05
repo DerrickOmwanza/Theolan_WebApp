@@ -153,7 +153,95 @@ provide DNS access.
 
 ---
 
-## 8. When something breaks, check in this order
+## 8. Data protection — handling a customer request (Kenya DPA 2019)
+
+The Privacy Policy tells customers they may **access**, **correct** or **request
+deletion of** their data, and gives `theolanalumint25@gmail.com` as the contact.
+The law does not require this to be automated — but it does require that the
+request is actually honoured. **A stated right that nobody fulfils is the
+breach.** These are the steps.
+
+**Respond within 30 days.** Verify the person is who they claim before acting:
+ask them to send the request from the email on the account, or confirm the phone
+number and a recent booking reference. Never action a request from an
+unverified sender.
+
+### "What data do you hold about me?" (access)
+
+Everything is in Postgres. Run these in Neon's SQL editor, replacing the phone
+number, and send the results as a PDF or spreadsheet:
+
+```sql
+SELECT id, name, phone, email, role, notification_preference, created_at, last_login_at
+FROM users WHERE phone = '+254...';
+
+SELECT reference_number, service_type, location, scheduled_at, status, notes
+FROM bookings WHERE client_id = '<user id from above>';
+
+SELECT reference_number, product_summary, dimensions_notes, total_price_kes,
+       paid_amount_kes, status, created_at
+FROM orders WHERE client_id = '<user id>';
+
+SELECT p.amount_kes, p.method, p.status, p.paid_at
+FROM payments p JOIN orders o ON p.order_id = o.id
+WHERE o.client_id = '<user id>';
+```
+
+### "Correct my details"
+
+Name, email and contact preference: the customer can do this themselves under
+**Profile**. Phone number changes require an SMS to the new number, which does
+not work for Safaricom customers (see §3) — for them, change it directly:
+
+```sql
+UPDATE users SET phone = '+254...', updated_at = NOW() WHERE id = '<user id>';
+```
+
+### "Delete my account" (erasure)
+
+**There is no self-service deletion.** It must be done by hand, and it is not
+simply `DELETE FROM users` — bookings, orders and payments reference the user,
+so a hard delete either fails on the foreign keys or destroys financial records
+the business is required to keep.
+
+**Anonymise instead.** This satisfies erasure — the person is no longer
+identifiable — while preserving the accounting trail:
+
+```sql
+UPDATE users
+SET name  = 'Deleted user',
+    email = NULL,
+    phone = '+254000000' || LPAD((RANDOM()*999)::int::text, 3, '0'),
+    password_hash = 'DELETED',
+    is_active = false,
+    updated_at = NOW()
+WHERE id = '<user id>';
+```
+
+The phone column is `NOT NULL UNIQUE` with a format CHECK, which is why it is
+replaced with a placeholder rather than emptied. Confirm completion in writing.
+
+**Tax records:** Kenyan law requires financial records be kept for **7 years**.
+Anonymising the customer while retaining the order and payment rows satisfies
+both obligations. Do not delete `orders` or `payments`.
+
+### Withdrawing consent
+
+**Profile → How should we contact you?** lets the customer switch between SMS
+and email at any time. There is currently no way to opt out of transactional
+messages entirely — these are contractual necessity (confirming a booking the
+customer made), not marketing, so consent is not the legal basis for them. If
+marketing messages are ever added, they need their own separate opt-in.
+
+### What is NOT collected
+
+No cookies are set, and there are no third-party trackers — no Google Analytics,
+no advertising pixels. Login tokens are held in the browser's `localStorage`,
+which is strictly necessary to keep someone signed in. **This is why the site has
+no cookie banner**, and that position holds only while no analytics or
+advertising script is added. Add one, and a consent banner becomes mandatory.
+
+## 9. When something breaks, check in this order
 
 1. **Is it the platform?** Render logs, Render status, Neon status.
 2. **Has something run out?** Africa's Talking balance, Brevo daily quota,

@@ -1,6 +1,12 @@
 import { Link } from "react-router-dom";
+import useDocumentTitle from "../hooks/useDocumentTitle.js";
 
 export default function HomePage() {
+  useDocumentTitle(
+    "Aluminium Fabrication & Glazing in Nairobi",
+    "Aluminium windows, doors, curtain walls, partitions and glazing in Nairobi. Free site visits, instant online quotes, and order tracking.",
+  );
+
   const products = [
     {
       title: "Windows",

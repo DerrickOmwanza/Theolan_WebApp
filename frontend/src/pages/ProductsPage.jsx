@@ -13,6 +13,7 @@ import {
   CATEGORY_FILTER_OPTIONS as CATEGORIES,
   FINISH_FILTER_OPTIONS as FINISHES,
 } from "../data/taxonomy.js";
+import useDocumentTitle from "../hooks/useDocumentTitle.js";
 
 const SORT_OPTIONS = [
   { value: "", label: "Default" },
@@ -24,6 +25,11 @@ const SORT_OPTIONS = [
 const PLACEHOLDER_IMAGE = "/placeholder.svg";
 
 export default function ProductsPage() {
+  useDocumentTitle(
+    "Aluminium Products & Prices",
+    "Browse aluminium windows, doors, curtain walls, partitions, balustrades and shower cubicles with prices per square metre.",
+  );
+
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 

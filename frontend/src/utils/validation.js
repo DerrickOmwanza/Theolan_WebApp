@@ -207,6 +207,11 @@ export const activateAdminSchema = z
 export const profileSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(100),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),
+  // MUST be listed here. zodResolver strips anything the schema does not
+  // declare, so the profile form would have sent this field, zod would have
+  // dropped it, and the save would have "succeeded" while changing nothing —
+  // exactly the silent-discard failure recorded in audit #10 and #40.
+  notification_preference: z.enum(["sms", "email"]).optional(),
 });
 
 // ============================================================

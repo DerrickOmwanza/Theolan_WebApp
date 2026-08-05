@@ -850,6 +850,47 @@ The owner's correction was the right one: **a catalogue sells on the photograph*
 
 **Confirmed working, unchanged:** the four-step booking flow including the calendar and slot picker, and the quote estimator's live calculation (3.00 m² × KES 22,000 × 1.35 = KES 89,100).
 
+### 59. 🔴 A live database password was committed to GitHub — FIXED
+
+- **Found during the security audit.** `backend/.env.backup` contained a **real PostgreSQL connection string with a genuine password**, tracked in git and pushed to `github.com/DerrickOmwanza/Theolan_WebApp`. Also committed: `backend/.env.render` (placeholders) and `frontend/.env.production`.
+- **Root cause — the `.gitignore` pattern style.** It enumerated variants: `.env`, `.env.local`, `.env.*.local`, `*/.env`. None of those match `.env.backup` or `.env.render`. **Naming what to exclude means the next unusual filename slips through.** Now denies `.env*` and re-allows only `.env.example`.
+- **Severity: low, by luck.** The credential belonged to the **old Render database**, deleted when the free tier expired (#30). No JWT secrets, M-Pesa keys, Africa's Talking key or SMTP password were in those files, and `ADMIN_SETUP_TOKEN` was a `YOUR_...` placeholder for a route that no longer exists.
+- **Files untracked** with `git rm --cached`. **The password remains in git history** — removing it needs `filter-repo` and a force-push. Since the database is gone this is academic, but the rule stands: a leaked live credential must be **rotated**, not deleted.
+- **`frontend/.env.production` deliberately kept tracked.** It holds only `VITE_API_BASE_URL`, which Vite compiles into the browser bundle and is public by definition, and **Vercel reads it at build time** — untracking it without first setting the variable in the Vercel dashboard would deploy a frontend with no API URL. Documented in `.gitignore`.
+
+### 60. Security, DPA 2019 and SEO audit ✅
+
+**Security — genuinely solid.** Helmet, CORS with an origin allowlist, global rate limiting plus a stricter auth limiter (20 per 15 min), bcrypt, Joi on every endpoint, Knex parameterising queries. All 14 `db.raw` calls checked: every one is static SQL with no interpolated input. No `dangerouslySetInnerHTML`. Uploads have a MIME allowlist and a 50MB cap. Stack traces are development-only.
+
+*Three items noted, not fixed:* CSP is `undefined` in production (helmet's default applies — verify it does not block Google Fonts); phone numbers and email addresses appear in logs, which anyone with Render dashboard access can read, with no retention policy; and one log line can carry an OTP code (`SMS NOT sent…`, `{ phone, message }`) when Africa's Talking is unconfigured.
+
+**DPA 2019 — where it already complied:** consent checkbox **unchecked by default** (genuine opt-in, the requirement most sites get wrong), Privacy Policy and Terms published and linked, HTTPS enforced, data minimised to what the service needs.
+
+**No cookie banner is required — for now.** The app sets **no cookies** and loads **no third-party trackers**; tokens live in `localStorage`, which is strictly necessary. That position holds only while no analytics or advertising script exists. Adding one makes a banner mandatory. Recorded in the handover notes.
+
+**Fixed: consent could not be withdrawn.** `notification_preference` was accepted by the API and returned by the profile endpoint, but **no UI exposed it** — the dormant-capability pattern again, for the seventh time. Now a control on the Profile page. It also had to be added to `profileSchema`, or zodResolver would have stripped it and the save would have silently done nothing — the #10/#40 failure, avoided by remembering it.
+
+**Fixed: the rights had no procedure.** The Privacy Policy promises access, correction and deletion via email. Legally sufficient — the DPA requires the right be *exercisable*, not automated — but nothing told staff how to fulfil one, and **an unfulfilled request is the actual breach**. `HANDOVER_OPERATIONS.md` §8 now carries verified SQL for each, including an **anonymisation** approach for deletion rather than a hard `DELETE`: bookings, orders and payments reference the user, and Kenyan law requires financial records be kept 7 years. The replacement phone was checked against the table's `^\+254[0-9]{9}$` CHECK constraint so the procedure cannot fail when it is needed.
+
+**SEO — the weakest area, now largely addressed.**
+
+| Item | Before | After |
+|---|---|---|
+| Page titles | one title for all 7 pages | per-page via `useDocumentTitle` |
+| Open Graph / Twitter | none — blank link previews | full set |
+| `robots.txt` | absent | added, private areas disallowed |
+| `sitemap.xml` | absent | 9 public URLs |
+| `LocalBusiness` schema | absent | added — drives local search results |
+| Canonical URL | absent | added |
+| `<h1>` on About | missing | added |
+| Brand name in `<title>` | **"Theolan Aluminium International Ltd"** | **"The Olan Alum-int Ltd"** |
+
+**The brand name was wrong in four different ways** across 18 files — `The Olan Glass and Aluminium` (14×), `The Olan Glass`, `Theolan Aluminium`, `Theolan Aluminium International Ltd` — including the page title Google indexes, the SMS prefix customers receive, email templates, and the heading on both dashboards. Corrected everywhere to **The Olan Alum-int Ltd**; email addresses and internal package names deliberately untouched.
+
+**A limitation that cannot be fixed with tags:** this is a client-rendered SPA. Google executes JavaScript and will read the per-page titles, but **WhatsApp, Facebook and LinkedIn do not** — they read only the static `index.html`. So every shared link shows the same generic preview regardless of the page. Fixing that properly requires SSR or prerendering. Given most Kenyan customers share links over WhatsApp, this is worth knowing before launch.
+
+**And the largest SEO factor is not code at all:** the site runs on `b-app.vercel.app`. Until `olanallumint.co.ke` resolves there is no brand domain and no accumulated authority — every URL in the sitemap, canonical and Open Graph tags points at a domain that does not yet answer.
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed

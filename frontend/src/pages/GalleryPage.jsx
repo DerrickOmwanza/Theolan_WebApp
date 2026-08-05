@@ -14,6 +14,7 @@ import {
   CATEGORY_FILTER_OPTIONS as CATEGORIES,
   FINISH_FILTER_OPTIONS as FINISHES,
 } from "../data/taxonomy.js";
+import useDocumentTitle from "../hooks/useDocumentTitle.js";
 
 // Note: LOCATIONS array reserved for future location-based filtering
 // eslint-disable-next-line no-unused-vars
@@ -76,6 +77,11 @@ const generateLocalGalleryData = () => {
 };
 
 export default function GalleryPage() {
+  useDocumentTitle(
+    "Project Gallery",
+    "Completed aluminium and glazing projects across Nairobi — windows, doors, curtain walls, partitions and balustrades.",
+  );
+
   const [searchParams, setSearchParams] = useSearchParams();
   const category = searchParams.get("category") || "";
   const finish = searchParams.get("finish") || "";

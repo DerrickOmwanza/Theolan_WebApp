@@ -49,15 +49,15 @@ export default function ClientLayout() {
           <Link to="/" className="flex items-center gap-3">
             <img
               src="/images/logo.png"
-              alt="The Olan Glass and Aluminium"
+              alt="The Olan Alum-int Ltd"
               className="h-16 w-auto object-contain"
             />
             <div>
               <p className="text-warmwhite font-bold text-lg leading-tight">
-                The Olan Glass
+                The Olan Alum-int Ltd
               </p>
               <p className="text-xs text-silver-500 uppercase tracking-wider">
-                Aluminium
+                Dream, create, live and inspire
               </p>
             </div>
           </Link>
@@ -143,15 +143,15 @@ export default function ClientLayout() {
               >
                 <img
                   src="/images/logo.png"
-                  alt="The Olan Glass and Aluminium"
+                  alt="The Olan Alum-int Ltd"
                   className="h-16 w-auto object-contain"
                 />
                 <div>
                   <p className="text-warmwhite font-bold text-lg leading-tight">
-                    The Olan Glass
+                    The Olan Alum-int Ltd
                   </p>
                   <p className="text-xs text-silver-500 uppercase tracking-wider">
-                    Aluminium
+                    Dream, create, live and inspire
                   </p>
                 </div>
               </Link>

@@ -7,6 +7,7 @@ import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import DateTimePicker from "../components/DateTimePicker.jsx";
 
 import { SERVICE_TYPES } from "../data/taxonomy.js";
+import useDocumentTitle from "../hooks/useDocumentTitle.js";
 
 const PROPERTY_TYPES = [
   { value: "residential", label: "Residential" },
@@ -27,6 +28,11 @@ const CONTACT_METHODS = [
 const STEPS = ["Service", "Date & Time", "Details", "Review"];
 
 export default function BookingPage() {
+  useDocumentTitle(
+    "Book a Free Site Visit",
+    "Book a free site visit in Nairobi. Our technicians measure your space and prepare a detailed quotation.",
+  );
+
   const { user } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(0);

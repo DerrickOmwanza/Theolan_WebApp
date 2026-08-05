@@ -5,6 +5,7 @@ import LoadingSpinner from '../components/LoadingSpinner.jsx';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext.jsx';
 import toast from 'react-hot-toast';
+import useDocumentTitle from "../hooks/useDocumentTitle.js";
 
 const FINISHES = [
   { value: 'mill', label: 'Mill Finish', multiplier: 1.0 },
@@ -64,6 +65,11 @@ const LOCAL_PRODUCTS = [
 ];
 
 export default function QuotePage() {
+  useDocumentTitle(
+    "Instant Quote Estimator",
+    "Get an instant estimated price for your aluminium project. Enter your dimensions and finish for a costed range.",
+  );
+
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();

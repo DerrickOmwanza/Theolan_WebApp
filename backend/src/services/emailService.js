@@ -35,7 +35,7 @@ const createTransporter = () => {
 
 const templates = {
   quotation: (data) => ({
-    subject: `Quotation #${data.reference_number} - The Olan Glass and Aluminium`,
+    subject: `Quotation #${data.reference_number} - The Olan Alum-int Ltd`,
     html: `
       <h2>Quotation Details</h2>
       <p><strong>Reference:</strong> ${data.reference_number}</p>
@@ -43,7 +43,7 @@ const templates = {
       <p><strong>Total:</strong> KES ${data.total_price_kes?.toLocaleString()}</p>
       <p><strong>Quote Range:</strong> KES ${data.estimate_min_kes?.toLocaleString()} - ${data.estimate_max_kes?.toLocaleString()}</p>
       ${data.pdf_url ? `<p><a href="${data.pdf_url}">Download PDF</a></p>` : ''}
-      <p>Thank you for choosing The Olan Glass and Aluminium.</p>
+      <p>Thank you for choosing The Olan Alum-int Ltd.</p>
     `
   }),
 
@@ -73,7 +73,7 @@ const templates = {
           you can safely ignore this email — nothing will change.
         </p>
         <p style="color: #888; font-size: 12px; margin-top: 32px;">
-          The Olan Glass and Aluminium
+          The Olan Alum-int Ltd
         </p>
       </div>
     `
@@ -86,7 +86,7 @@ const templates = {
         <h2 style="margin-bottom: 8px;">${data.heading}</h2>
         <p style="color: #333; font-size: 15px; line-height: 1.6;">${data.body}</p>
         <p style="color: #888; font-size: 12px; margin-top: 28px;">
-          The Olan Glass and Aluminium · Umoja 2, Embakasi West, Nairobi<br />
+          The Olan Alum-int Ltd · Umoja 2, Embakasi West, Nairobi<br />
           Call 0712916504 for support
         </p>
       </div>

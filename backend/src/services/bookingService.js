@@ -562,7 +562,7 @@ const BookingService = {
           subject: `Your site visit — ${booking.reference_number}`,
           heading: 'We have assigned a technician to your visit',
           text:
-            `The Olan Glass and Aluminium: ${technician.name} will attend your site visit ` +
+            `The Olan Alum-int Ltd: ${technician.name} will attend your site visit ` +
             `on ${when}. Ref: ${booking.reference_number}. ` +
             `Call 0712916504 if you need to reach us.`
         }).catch((err) => {

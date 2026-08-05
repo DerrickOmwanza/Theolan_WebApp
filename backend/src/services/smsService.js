@@ -137,7 +137,7 @@ export const buildBookingConfirmationText = (booking, technicianName) => {
     hour12: true
   });
 
-  let message = `Theolan Aluminium: Site visit confirmed for ${formattedDate} at ${formattedTime}.`;
+  let message = `The Olan Alum-int: Site visit confirmed for ${formattedDate} at ${formattedTime}.`;
   message += ` Ref: ${booking.reference_number}.`;
   if (technicianName) {
     message += ` Technician: ${technicianName}.`;
@@ -162,7 +162,7 @@ export const sendBookingConfirmation = (booking, clientPhone, technicianName) =>
  * @param {string} [reason] - Cancellation reason (optional)
  */
 export const buildBookingCancellationText = (referenceNumber, reason) => {
-  let message = `Theolan Aluminium: Your booking ${referenceNumber} has been cancelled.`;
+  let message = `The Olan Alum-int: Your booking ${referenceNumber} has been cancelled.`;
   if (reason) {
     message += ` Reason: ${reason}.`;
   }
@@ -194,7 +194,7 @@ export const buildBookingRescheduleText = (referenceNumber, newDateTime) => {
     hour12: true
   });
 
-  return `Theolan Aluminium: Your booking ${referenceNumber} has been rescheduled to ${formattedDate} at ${formattedTime}. Reply CONFIRM or call 0712916504.`;
+  return `The Olan Alum-int: Your booking ${referenceNumber} has been rescheduled to ${formattedDate} at ${formattedTime}. Reply CONFIRM or call 0712916504.`;
 };
 
 export const sendBookingReschedule = (referenceNumber, newDateTime, clientPhone) =>

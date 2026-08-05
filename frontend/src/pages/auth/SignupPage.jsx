@@ -67,7 +67,7 @@ export default function SignupPage() {
         Create Account
       </h2>
       <p className="text-sm text-silver-400 mb-8">
-        Join The Olan Glass and Aluminium for booking, quotes, and order
+        Join The Olan Alum-int Ltd for booking, quotes, and order
         tracking
       </p>
 

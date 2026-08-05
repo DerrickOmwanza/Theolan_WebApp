@@ -1,0 +1,15 @@
+# The Olan Alum-int Ltd
+
+User-agent: *
+Allow: /
+
+# Private areas — no value in search results, and indexing them would expose
+# the shape of the admin surface. These are already auth-protected; this simply
+# keeps them out of the index.
+Disallow: /admin
+Disallow: /orders
+Disallow: /bookings
+Disallow: /account
+Disallow: /auth
+
+Sitemap: https://olanallumint.co.ke/sitemap.xml

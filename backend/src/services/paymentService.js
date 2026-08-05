@@ -81,7 +81,7 @@ const applyPaymentToOrder = async ({ orderId, amountKes, reference }) => {
   const client = await UserModel.findById(order.client_id);
   if (client) {
     const msg =
-      `The Olan Glass and Aluminium: Ksh ${amount.toLocaleString()} payment received for Order ` +
+      `The Olan Alum-int Ltd: Ksh ${amount.toLocaleString()} payment received for Order ` +
       `${order.reference_number}. ` +
       (balance > 0
         ? `Balance: Ksh ${balance.toLocaleString()}.`
@@ -629,7 +629,7 @@ const PaymentService = {
     const client = await UserModel.findById(order.client_id);
     if (client) {
       const msg =
-        `The Olan Glass and Aluminium: a payment of Ksh ${amount.toLocaleString()} on Order ` +
+        `The Olan Alum-int Ltd: a payment of Ksh ${amount.toLocaleString()} on Order ` +
         `${order.reference_number} has been reversed. Outstanding: Ksh ` +
         `${Math.max(0, totalPrice - paidAmount).toLocaleString()}. Call 0712916504 with any questions.`;
 

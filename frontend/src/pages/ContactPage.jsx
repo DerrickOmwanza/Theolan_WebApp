@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { contactApi } from '../services/api.js';
+import useDocumentTitle from "../hooks/useDocumentTitle.js";
 
 const CONTACT_INFO = [
   {
@@ -66,6 +67,11 @@ const FAQS = [
 ];
 
 export default function ContactPage() {
+  useDocumentTitle(
+    "Contact Us",
+    "Contact The Olan Alum-int Ltd in Umoja 2, Embakasi West, Nairobi. Phone, email and opening hours.",
+  );
+
   const [form, setForm] = useState({ name: '', email: '', phone: '', subject: '', message: '' });
   const [errors, setErrors] = useState({});
   const [submitted, setSubmitted] = useState(false);

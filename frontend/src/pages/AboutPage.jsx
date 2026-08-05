@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import useDocumentTitle from "../hooks/useDocumentTitle.js";
 
 const STATS = [
   { value: "8+", label: "Years Experience" },
@@ -81,6 +82,11 @@ const CERTIFICATIONS = [
 ];
 
 export default function AboutPage() {
+  useDocumentTitle(
+    "About Us",
+    "Founded in 2018 in Umoja 2, Embakasi West, Nairobi. Aluminium fabrication, glazing and interior works.",
+  );
+
   return (
     <div>
       {/* Hero Banner */}
@@ -96,9 +102,12 @@ export default function AboutPage() {
               className="h-16 w-auto object-contain"
             />
             <div>
-              <p className="text-warmwhite font-bold text-xl leading-tight">
+              {/* h1, not p — this page had NO h1 at all. Search engines use it
+                  as the page's primary heading, and screen readers use it to
+                  announce what the page is. */}
+              <h1 className="text-warmwhite font-bold text-xl leading-tight">
                 The Olan Alum-int Ltd
-              </p>
+              </h1>
               <p className="text-xs text-gold-400 uppercase tracking-wider">
                 Dream, create, live and inspire
               </p>

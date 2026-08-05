@@ -80,7 +80,7 @@ export default function LoginPage() {
         Welcome Back
       </h2>
       <p className="text-sm text-silver-400 mb-8">
-        Log in to your The Olan Glass and Aluminium account
+        Log in to your The Olan Alum-int Ltd account
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
