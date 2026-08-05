@@ -7,13 +7,24 @@ node_modules/
 # ============================================================
 # Environment & Secrets
 # ============================================================
+# Catch-all FIRST, then re-allow the example. The previous list named specific
+# variants (.env, .env.local, .env.*.local) and therefore MISSED .env.backup and
+# .env.render — both were committed, and .env.backup carried a real database
+# password. Enumerating variants is how secrets leak; deny everything and allow
+# back only what is safe. Audit #59.
 .env
-.env.local
-.env.*.local
+.env.*
 */.env
-*/.env.local
-*/.env.*.local
+*/.env.*
 !.env.example
+!*/.env.example
+
+# frontend/.env.production is tracked ON PURPOSE and force-added past the rules
+# above. It contains only VITE_API_BASE_URL, which Vite compiles into the
+# browser bundle and is therefore public by definition — not a secret. It is
+# tracked because Vercel reads it at BUILD time; untracking it without first
+# setting VITE_API_BASE_URL in the Vercel dashboard would deploy a frontend with
+# no API URL. Never put a real secret in any VITE_ variable.
 
 # ============================================================
 # Admin Setup Files (sensitive - never commit)
