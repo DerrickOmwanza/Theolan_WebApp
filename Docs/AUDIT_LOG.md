@@ -828,6 +828,28 @@ Most customers use phones; both dashboards were built desktop-first and had neve
 
 **Deliberately left:** `AdminAccountsPage` tables scroll horizontally within their cards (accepted — admin-only, used rarely, though the name column scrolls out of view so you act on an unidentified row). Gallery images use `object-contain`, so portrait photos letterbox; switching to `object-cover` would fill the tile at the cost of cropping.
 
+### 58. Public-facing pages — mobile pass ✅
+
+Home, Products, Gallery, About, Contact, Book a Visit and Get Quote, checked on a handset and a laptop.
+
+**🔴 The Get Quote button was invisible on phones.** On the product catalogue it was `opacity-0 group-hover:opacity-100` — the primary call to action, hidden from every touch user. It appeared in testing only because Android sometimes fires hover on tap, which is not something to rely on. Now always visible below `sm`, hover-revealed on desktop. **This was the last hover-only element in the app**; the codebase was swept to confirm.
+
+**The catalogue is now image-led.** Two earlier attempts were wrong and are recorded because the reasoning matters:
+1. *Two-up on phones* — copied from the gallery, but gallery tiles are only images while these cards carry a title, category, description, price and button. At ~165px wide the titles broke across four lines and "From KES 13,500/sqm" fragmented.
+2. *Horizontal card with a 96px thumbnail* — compact and readable, but it shrank the photograph to make room for a description that already has a "Read More".
+
+The owner's correction was the right one: **a catalogue sells on the photograph**. One card per row, a 256px-tall image (taller than desktop's), minimal caption, description hidden on mobile behind the existing "Read More".
+
+**🔴 A regression I introduced and did not catch.** Hiding the description with `hidden sm:block … line-clamp-2` broke the clamp on **desktop**: `line-clamp` works by setting `display: -webkit-box`, and `sm:block` overrode it, so every description rendered in full and the cards became enormous. Fixed with `hidden sm:line-clamp-2`, where the clamp itself is the display utility. **No parse check or build can catch this** — only looking at the rendered page. It also broke a rule agreed one exchange earlier: state the desktop impact of every mobile change.
+
+**The floating WhatsApp button covered form controls.** Fixed at `bottom-6 right-6`, it sat on top of the booking form's **Continue** button — the control that advances the booking. `PublicLayout` now has bottom padding on phones, as `ClientLayout` already did. Mid-scroll overlap remains, which is inherent to a floating button.
+
+**Smaller fixes:** `replace("_", " ")` swaps only the FIRST underscore, so `stainless_steel_railings` displayed as "stainless steel_railings" — corrected in **nine places across five files**. The booking review showed "Sms" (raw value through `capitalize`); it now uses the same label the customer selected.
+
+**Team photos added to About.** The `TEAM` array already declared `avatar` paths that the rendering ignored, so every member showed a generic silhouette. Photos now render with an `onError` fallback to that silhouette. **The supplied files were `.jpeg` while the code expected `.jpg`** — all four would have silently fallen back, looking deliberately placeholder-y rather than broken. Paths corrected and the convention documented in `public/images/team/README.md`. The circular crop is biased to 30% from the top, since a centred crop on a portrait photo lands on the chest.
+
+**Confirmed working, unchanged:** the four-step booking flow including the calendar and slot picker, and the quote estimator's live calculation (3.00 m² × KES 22,000 × 1.35 = KES 89,100).
+
 ---
 
 ## ✅ Resolved / confirmed fine — no action needed
