@@ -69,9 +69,22 @@ number, which also looks considerably more professional.
 **Cost: KES 7,500 + 16% VAT = KES 8,700**, a one-off payment covering both
 Safaricom and Airtel. Paid via **M-Pesa Paybill 525900, account `ADMIN`**.
 
-**How to apply — this is not done in the online dashboard.** Africa's Talking
-provide a draft letter template; complete it and email it to
-**info@africastalking.com** together with proof of payment.
+**How to apply — this is not done in the online dashboard.**
+
+1. Open Africa's Talking' guide:
+   `help.africastalking.com/en/articles/407085`
+2. Click the **draft letter** link in that page to download their template
+3. Complete it on company letterhead and sign it
+4. Pay **KES 8,700** via **M-Pesa Paybill 525900, account `ADMIN`**
+5. Email the letter and proof of payment to **info@africastalking.com**
+
+If the download link does not work, email them and ask for the Kenya sender ID
+template — the in-account chat support works too.
+
+**Have ready:** certificate of registration, KRA PIN, and two or three sample
+messages. The samples can be taken from the live system, for example
+*"The Olan Alum-int: Site visit confirmed for Fri, 4 Sep 2026 at 09:30.
+Ref: BKG012. Reply CONFIRM or CANCEL."*
 
 **Choosing the name:** maximum **11 characters**, no spaces (hyphens and
 underscores allowed), and it must reflect the company name — a generic word will

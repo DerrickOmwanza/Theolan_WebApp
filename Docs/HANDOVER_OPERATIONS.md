@@ -65,12 +65,42 @@ Still broken for Safaricom users:
 - **changing their phone number** — that flow must SMS the *new* number to prove
   possession, so email cannot substitute by design
 
-**The real fix:** register a branded sender ID in the Africa's Talking dashboard
-(Product Request). Published cost was **KES 7,500 + VAT ≈ KES 8,700 one-off**,
-approval 2–5 business days, submissions Mon/Thu before noon. Needs a letter on
-company letterhead, sample messages, registration certificate and KRA PIN. The ID
-is max 11 characters and must match the company name — e.g. `THEOLAN`.
-**Confirm current pricing with Africa's Talking before paying.**
+**The real fix: register a branded sender ID.** This is NOT done in the dashboard
+— Kenya's process is a signed letter emailed to `info@africastalking.com`.
+
+1. Open `help.africastalking.com/en/articles/407085` and click the **draft
+   letter** link to download their template
+2. Complete it on company letterhead, signed by a director
+3. Pay **KES 7,500 + 16% VAT = KES 8,700** via M-Pesa **Paybill 525900,
+   account `ADMIN`**
+4. Email the letter plus proof of payment to `info@africastalking.com`
+
+Max **11 characters**, no spaces (hyphens and underscores allowed), must match
+the company name — `OLANALUM` fits. Submissions reach Safaricom **Mon/Thu before
+noon**, approved the next day; other networks take 7–14 working days.
+
+### 🔴 After approval — the step that is easy to miss
+
+**Registering the sender ID is not enough on its own.** Africa's Talking only
+brands a message when the API request names the sender. With no `from`, they fall
+back to the shared `AFRICASTKNG` — the very thing Safaricom refuses.
+
+So once approved, set this in Render → Environment:
+
+```
+AFRICASTALKING_SENDER_ID=OLANALUM
+```
+
+`smsService` adds `from` to every request only when this is set, so it is a
+one-line switch with no code change and no redeploy of the app itself. **Leave it
+blank until approval** — sending an unregistered sender is rejected by the
+networks, which would break SMS for Airtel customers too.
+
+**Verify after setting it:** send a booking confirmation to an Airtel number and
+check the message displays `OLANALUM` rather than `AFRICASTKNG`. Then send one to
+a Safaricom number — that is the real test, and the first time it should ever
+arrive. Africa's Talking' Outbox will also start showing Safaricom numbers, which
+it never has (audit #34).
 
 ---
 

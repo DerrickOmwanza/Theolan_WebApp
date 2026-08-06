@@ -11,6 +11,24 @@ const API_KEY = process.env.AFRICASTALKING_API_KEY;
 const USERNAME = process.env.AFRICASTALKING_USERNAME || 'sandbox';
 const IS_SANDBOX = process.env.AFRICASTALKING_ENV !== 'production';
 
+/**
+ * The registered alphanumeric sender ID, e.g. "OLANALUM".
+ *
+ * 🔴 THIS IS THE SWITCH THAT FIXES SAFARICOM DELIVERY (audit #34).
+ *
+ * Africa's Talking only brands a message when the request names the sender. With
+ * no `from`, they fall back to their shared default `AFRICASTKNG` — which
+ * Safaricom refuses outright, silently, for roughly two thirds of the market.
+ * Registering the sender ID with Africa's Talking is therefore NOT sufficient on
+ * its own: this variable must also be set, or the app keeps using the shared
+ * sender and nothing changes.
+ *
+ * Deliberately optional. While unset the payload omits `from` and behaves
+ * exactly as before, so setting it is a one-line switch on the day approval
+ * lands — no redeploy of code, no risk of breaking SMS in the meantime.
+ */
+const SENDER_ID = process.env.AFRICASTALKING_SENDER_ID;
+
 const BASE_URL = IS_SANDBOX
   ? 'https://api.sandbox.africastalking.com'
   : 'https://api.africastalking.com';
@@ -44,7 +62,11 @@ export const sendSMS = async (phone, message) => {
       new URLSearchParams({
         username: USERNAME,
         to: phone,
-        message: message
+        message: message,
+        // Only included once a sender ID is registered and configured. Sending
+        // an unregistered `from` is rejected by the networks, so it must stay
+        // absent until approval.
+        ...(SENDER_ID ? { from: SENDER_ID } : {})
       }).toString(),
       {
         headers: {
