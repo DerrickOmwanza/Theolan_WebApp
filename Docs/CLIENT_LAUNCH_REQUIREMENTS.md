@@ -66,15 +66,19 @@ your own. Safaricom blocks unregistered shared sender names.
 Talking. Once approved, messages arrive showing your business name instead of a
 number, which also looks considerably more professional.
 
-**Cost:** Africa's Talking **reportedly now offers sender ID registration free of
-charge**, where it previously cost around KES 8,700. Please confirm the current
-position with them when you apply, as this changed recently.
+**Cost: KES 7,500 + 16% VAT = KES 8,700**, a one-off payment covering both
+Safaricom and Airtel. Paid via **M-Pesa Paybill 525900, account `ADMIN`**.
+
+**How to apply — this is not done in the online dashboard.** Africa's Talking
+provide a draft letter template; complete it and email it to
+**info@africastalking.com** together with proof of payment.
+
+**Choosing the name:** maximum **11 characters**, no spaces (hyphens and
+underscores allowed), and it must reflect the company name — a generic word will
+be rejected. `OLANALUM` or `OLAN-ALUM` would both be acceptable.
 
 **Time:** applications go to Safaricom on **Mondays and Thursdays before noon**,
 with approval typically the following day. Other networks take 7–14 working days.
-
-**What they will ask for:** a letter on company letterhead, sample messages,
-certificate of registration and KRA PIN.
 
 **What we have done in the meantime:** the system automatically sends an **email**
 whenever a text message cannot be delivered, so no customer is left without their
@@ -156,7 +160,7 @@ tier is genuinely sufficient and is expected to remain so.
 | Item | One-off | Recurring |
 |---|---|---|
 | M-Pesa Paybill | confirm with Safaricom | transaction fees per payment |
-| SMS sender name | reportedly free — confirm | — |
+| SMS sender name | **KES 8,700** (one-off) | — |
 | Domain name | — | ≈ KES 950 – 1,500 per year |
 | Hosting | — | ≈ KES 1,800 – 3,400 per month |
 | SMS messages | — | ≈ KES 0.80 per message sent |
