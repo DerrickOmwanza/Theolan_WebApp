@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import logger from '../middlewares/logger.js';
+import { maskEmail } from '../utils/redact.js';
 
 // ============================================================
 // Email Service Configuration
@@ -120,7 +121,7 @@ const EmailService = {
   sendOTP: async (to, { code, purpose = 'verification', expiryMinutes = 10 }) => {
     const transporter = createTransporter();
     if (!transporter) {
-      logger.warn('OTP email not sent - transporter not configured', { to, purpose });
+      logger.warn('OTP email not sent - transporter not configured', { to: maskEmail(to), purpose });
       return { success: false, message: 'Email service not configured' };
     }
 
@@ -138,10 +139,10 @@ const EmailService = {
 
     try {
       const result = await transporter.sendMail({ from: FROM_EMAIL, to, subject, html });
-      logger.info('OTP email sent', { to, purpose, messageId: result.messageId });
+      logger.info('OTP email sent', { to: maskEmail(to), purpose, messageId: result.messageId });
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      logger.error('Failed to send OTP email', { error: error.message, to, purpose });
+      logger.error('Failed to send OTP email', { error: error.message, to: maskEmail(to), purpose });
       return { success: false, error: error.message };
     }
   },
@@ -158,7 +159,7 @@ const EmailService = {
   sendBookingNotice: async (to, { subject, heading, body }) => {
     const transporter = createTransporter();
     if (!transporter) {
-      logger.warn('Booking email not sent - transporter not configured', { to });
+      logger.warn('Booking email not sent - transporter not configured', { to: maskEmail(to) });
       return { success: false, message: 'Email service not configured' };
     }
 
@@ -171,10 +172,10 @@ const EmailService = {
         subject: tpl.subject,
         html: tpl.html
       });
-      logger.info('Booking email sent', { to, messageId: result.messageId });
+      logger.info('Booking email sent', { to: maskEmail(to), messageId: result.messageId });
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      logger.error('Failed to send booking email', { error: error.message, to });
+      logger.error('Failed to send booking email', { error: error.message, to: maskEmail(to) });
       return { success: false, error: error.message };
     }
   },
@@ -185,7 +186,7 @@ const EmailService = {
   sendQuotation: async (to, data) => {
     const transporter = createTransporter();
     if (!transporter) {
-      logger.warn('Email not sent - transporter not configured', { to, type: 'quotation' });
+      logger.warn('Email not sent - transporter not configured', { to: maskEmail(to), type: 'quotation' });
       return { success: false, message: 'Email service not configured' };
     }
 
@@ -199,10 +200,10 @@ const EmailService = {
         html
       });
 
-      logger.info('Quotation email sent', { to, messageId: result.messageId });
+      logger.info('Quotation email sent', { to: maskEmail(to), messageId: result.messageId });
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      logger.error('Failed to send quotation email', { error: error.message, to });
+      logger.error('Failed to send quotation email', { error: error.message, to: maskEmail(to) });
       return { success: false, error: error.message };
     }
   },
@@ -213,7 +214,7 @@ const EmailService = {
   sendOrderUpdate: async (to, data) => {
     const transporter = createTransporter();
     if (!transporter) {
-      logger.warn('Email not sent - transporter not configured', { to, type: 'order_update' });
+      logger.warn('Email not sent - transporter not configured', { to: maskEmail(to), type: 'order_update' });
       return { success: false, message: 'Email service not configured' };
     }
 
@@ -227,10 +228,10 @@ const EmailService = {
         html
       });
 
-      logger.info('Order update email sent', { to, orderId: data.id });
+      logger.info('Order update email sent', { to: maskEmail(to), orderId: data.id });
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      logger.error('Failed to send order update email', { error: error.message, to });
+      logger.error('Failed to send order update email', { error: error.message, to: maskEmail(to) });
       return { success: false, error: error.message };
     }
   },
@@ -241,7 +242,7 @@ const EmailService = {
   sendAdminAlert: async (to, data) => {
     const transporter = createTransporter();
     if (!transporter) {
-      logger.warn('Email not sent - transporter not configured', { to, type: 'admin_alert' });
+      logger.warn('Email not sent - transporter not configured', { to: maskEmail(to), type: 'admin_alert' });
       return { success: false, message: 'Email service not configured' };
     }
 
@@ -255,10 +256,10 @@ const EmailService = {
         html
       });
 
-      logger.info('Admin alert email sent', { to });
+      logger.info('Admin alert email sent', { to: maskEmail(to) });
       return { success: true, messageId: result.messageId };
     } catch (error) {
-      logger.error('Failed to send admin alert email', { error: error.message, to });
+      logger.error('Failed to send admin alert email', { error: error.message, to: maskEmail(to) });
       return { success: false, error: error.message };
     }
   }

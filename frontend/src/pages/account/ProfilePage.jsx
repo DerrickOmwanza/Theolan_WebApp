@@ -12,6 +12,7 @@ import {
 } from "../../utils/validation.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import CountryPhoneInput from "../../components/CountryPhoneInput.jsx";
+import PasswordInput from "../../components/PasswordInput.jsx";
 
 // ============================================================
 // Phone change — two steps: request an OTP, then confirm it
@@ -143,11 +144,9 @@ function PhoneChangeSection({ currentPhone }) {
             <label htmlFor="current_password" className="input-label">
               Current Password
             </label>
-            <input
+            <PasswordInput
               id="current_password"
-              type="password"
               autoComplete="current-password"
-              className="input-field"
               placeholder="Confirm it's you"
               {...requestForm.register("current_password")}
             />

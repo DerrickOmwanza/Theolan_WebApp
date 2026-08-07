@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { useAuth } from '../../contexts/AuthContext.jsx';
 import { resetPasswordSchema } from '../../utils/validation.js';
 import LoadingSpinner from '../../components/LoadingSpinner.jsx';
+import PasswordInput from "../../components/PasswordInput.jsx";
 
 export default function ResetPasswordPage() {
   const { resetPassword } = useAuth();
@@ -93,13 +94,13 @@ export default function ResetPasswordPage() {
 
         <div>
           <label htmlFor="new_password" className="input-label">New Password</label>
-          <input id="new_password" type="password" placeholder="Min 8 chars, uppercase, lowercase, digit" className="input-field" {...register('new_password')} />
+          <PasswordInput id="new_password" autoComplete="new-password" placeholder="Min 8 chars, uppercase, lowercase, digit" {...register('new_password')} />
           {errors.new_password && <p className="input-error">{errors.new_password.message}</p>}
         </div>
 
         <div>
           <label htmlFor="confirm_password" className="input-label">Confirm New Password</label>
-          <input id="confirm_password" type="password" placeholder="Re-enter your new password" className="input-field" {...register('confirm_password')} />
+          <PasswordInput id="confirm_password" autoComplete="new-password" placeholder="Re-enter your new password" {...register('confirm_password')} />
           {errors.confirm_password && <p className="input-error">{errors.confirm_password.message}</p>}
         </div>
 

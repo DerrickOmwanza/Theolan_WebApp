@@ -1,5 +1,6 @@
 import { db } from '../config/database.js';
 import logger from '../middlewares/logger.js';
+import { maskPhone } from '../utils/redact.js';
 
 /**
  * User Model
@@ -99,7 +100,7 @@ const UserModel = {
 
     // Check brute-force: too many attempts
     if (otp.attempts >= maxAttempts) {
-      logger.warn('OTP brute-force limit reached', { phone, type, attempts: otp.attempts });
+      logger.warn('OTP brute-force limit reached', { phone: maskPhone(phone), type, attempts: otp.attempts });
       return null;
     }
 

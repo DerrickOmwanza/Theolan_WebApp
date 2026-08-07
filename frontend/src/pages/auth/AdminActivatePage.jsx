@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { adminApi } from "../../services/api.js";
 import { activateAdminSchema } from "../../utils/validation.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
+import PasswordInput from "../../components/PasswordInput.jsx";
 
 /**
  * Public admin activation page — reached via the invite link
@@ -112,12 +113,10 @@ export default function AdminActivatePage() {
           <label htmlFor="password" className="input-label">
             Password
           </label>
-          <input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="new-password"
             placeholder="Min 8 chars, uppercase, lowercase, digit"
-            className="input-field"
             {...register("password")}
           />
           {errors.password && (
@@ -129,12 +128,10 @@ export default function AdminActivatePage() {
           <label htmlFor="confirm_password" className="input-label">
             Confirm Password
           </label>
-          <input
+          <PasswordInput
             id="confirm_password"
-            type="password"
             autoComplete="new-password"
             placeholder="Re-enter your password"
-            className="input-field"
             {...register("confirm_password")}
           />
           {errors.confirm_password && (

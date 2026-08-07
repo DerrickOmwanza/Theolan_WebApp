@@ -53,39 +53,55 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 
 ### NEXT UP
 
+*Last refreshed at #61. This section had gone stale — it still listed technician
+assignment as unbuilt after #50 closed it. If you close an item, edit here too.*
+
 **Nothing is awaiting verification — everything built has been tested live.**
 
-**Needs a product decision, not code:**
+**Nothing in the codebase now blocks launch.** Every remaining item is either
+waiting on the client, or optional polish.
 
-1. ~~Order creation has no UI at all~~ — ✅ **closed by #47.**
-2. ~~WhatsApp is offered on the booking form but not integrated~~ — ✅ **closed by #51**, removed rather than faked.
-3. ~~Email is optional at signup~~ — ✅ **closed by #47**, now required at both layers.
-4. **`scheduled_installation_at` and `assigned_technician_id`** exist on orders and are read back, but nothing sets them — so "when are you installing?" and "who is coming?" still cannot be answered.
+**Waiting on the client — no code involved:**
 
-**Needs the client / money:**
+1. **M-Pesa production credentials** — Paybill/Till, and the Daraja "Go Live"
+   submission. Until then payments run against the sandbox, which debits real
+   money and auto-reverses it (#57).
+2. **Branded Africa's Talking sender ID** (#34) — KES 8,700 one-off. Email now
+   rescues signup, password reset, bookings and payment notices, so nothing is
+   silently lost; but Safaricom customers still get no SMS, and **phone-number
+   changes remain impossible for them**, since that flow must text the new
+   number by design. The code switch is already in place: set
+   `AFRICASTALKING_SENDER_ID` on Render the day approval lands (#60).
+3. **DNS access for `olanallumint.co.ke`** — blocks the custom domain and Brevo
+   domain authentication (#41), which would stop OTP emails showing a
+   `brevosend.com` sender.
+4. **Real technician names and phone numbers** — the seeded ones are
+   placeholders, and they now appear in customer-facing SMS and email (#50).
 
-3. **Branded Africa's Talking sender ID** (#34) — KES 8,700 one-off. Email now covers signup and password reset, but Safaricom customers silently receive no booking confirmations, cancellations or reschedule notices, and cannot change their phone number.
-4. **DNS access for `olanallumint.co.ke`** — blocks both the custom domain and Brevo domain authentication (#41), which would stop OTP emails showing a `brevosend.com` sender.
+**Optional, not defects:**
 
-**Performance (optional, not a defect):**
+- ~~Frontend ships as a single 610 kB bundle.~~ ✅ **Closed by #52** — admin
+  routes lazy-loaded and vendor chunked. Real saving was 7.7% on first load (my
+  15–25% estimate was wrong), plus ~73% less on repeat visits.
+- **The 48-hour cancellation window fires at 45 hours** (#44). A real but small
+  edge, caused by the two coexisting time models. Fixing it means touching the
+  booking time chain, which is the highest-regression area in the app — not
+  worth doing the week of launch.
+- **Calendar defaults to an empty day** when the current date has no bookings;
+  cosmetic.
+- **A full end-to-end run as a fresh customer** — signup → quote → booking →
+  order → deposit → installation. Each leg has been tested; the whole chain in
+  one sitting has not.
 
-- ~~Frontend ships as a single 610 kB bundle.~~ ✅ **Closed by #52** — admin routes lazy-loaded and vendor chunked. Real saving was 7.7% on first load (my 15–25% estimate was wrong), plus ~73% less on repeat visits.
+**Closed since this list was last accurate:**
 
-**Small, self-contained code items:**
-
-5. ~~`smsService` returns `sent: true` for messages it never sent~~ — ✅ closed by #46.
-6. ~~`AdminProductsPage` dead v5 `invalidateQueries` array form, ×3~~ — ✅ closed.
-7. ~~`_totalPages` dead code in `GalleryPage`~~ — ✅ closed.
-8. ~~**CRLF normalisation** (#33)~~ — ✅ closed; the problem turned out not to exist. See #33.
-9. Timezone chain fully timezone-aware, retiring the 45-vs-48-hour residue (#44) — **the only code item still open.**
-
-### PREVIOUS TASK — completed
-
-**Email as a user-selectable OTP channel** (#1, escalated to high priority by #34).
-
-Safaricom numbers do not receive SMS OTPs at all, which means most Kenyan users currently cannot sign up. The user has decided to defer branded sender ID registration and instead **let users choose their channel — email or SMS — across every OTP flow**, so Safaricom users can reach their dashboards in the meantime.
-
-**Do NOT start building until SendGrid is confirmed working.** `emailService.js` silently no-ops when `SMTP_PASS`/`SENDGRID_API_KEY` is unset, and the contact form's notification email has never arrived — strong evidence it is not configured. Building on top of that would replace one dead channel with another. See #1 for the full dependency list, including sender verification and the `FROM_EMAIL` domain question.
+- ~~Order creation has no UI~~ — ✅ #47.
+- ~~WhatsApp offered but not integrated~~ — ✅ #51, removed rather than faked.
+- ~~Email optional at signup~~ — ✅ #47, now required at both layers.
+- ~~`scheduled_installation_at` / `assigned_technician_id` never set~~ — ✅ #50.
+- ~~`smsService` reports `sent: true` for messages it never sent~~ — ✅ #46.
+- ~~No security headers on the frontend~~ — ✅ #61.
+- ~~OTP codes and personal data written to logs~~ — ✅ #61.
 
 ---
 
@@ -958,3 +974,191 @@ Report back, then wait for my decision on the approach before writing any code.
 | 7 — Account/Profile | ✅ Audited — 2 of 3 broken, both fixed |
 | 8 — Admin pages | ✅ Audited — 6/8 pass, both issues fixed. No new fake-success instances found. |
 | **FULL AUDIT** | **✅ COMPLETE — all 8 phases done** |
+
+---
+
+### 61. Security headers, and OTP codes written to the logs 🔴 FIXED
+
+Two items from the audit in #60, both closed here. Neither depended on the
+client, which is why they were done first.
+
+**A — the frontend shipped with no security headers at all.**
+
+`frontend/vercel.json` contained only the SPA rewrite. No `X-Frame-Options`, no
+CSP, nothing. The attack that made this worth ten minutes: any site could load
+the admin dashboard in a hidden iframe and overlay it, so an admin who thought
+they were clicking a button on someone else's page was clicking *ours* — with
+their session attached. Six headers added; `frame-ancestors 'none'` and
+`X-Frame-Options: DENY` are the ones that close it.
+
+Three parts of the CSP are deliberately loose, and `frontend/SECURITY_HEADERS.md`
+explains why so nobody "hardens" them and breaks the app:
+
+- `style-src 'unsafe-inline'` — the technician colour swatches and the team
+  photo crop are inline `style` attributes. Removing it blanks them.
+- `img-src https:` — product images use local `/media` paths and admins paste
+  arbitrary Cloudinary URLs.
+- `connect-src https:` — so moving the backend off Render doesn't white-screen
+  the whole app until someone remembers to edit a header.
+
+Also confirmed the backend never serves HTML (`express.static` count: 0), which
+makes the "helmet CSP might block Google Fonts" worry from #60 moot.
+
+**B — a live OTP code was being printed to the logs.**
+
+`authService.js` logged `{ phone, code, purpose }`, and `smsService.js` logged
+the whole message body — which *is* the OTP for verification texts. Both land in
+Render's logs, which anyone with dashboard access can read, are retained outside
+our control, and are exactly the "appropriate technical measures" the Data
+Protection Act expects us to have. An OTP in a log is a credential in a log.
+Alongside those, 18 further lines wrote full phone numbers or email addresses.
+
+Fixed with `backend/src/utils/redact.js` — `maskPhone` (`+254***678`) and
+`maskEmail` (`j***@gmail.com`) — applied to 26 log calls across `authService`,
+`smsService`, `emailService` and `userModel`. The OTP `code` is not masked, it is
+**removed**: there is no version of a logged credential that is fine.
+
+Masking rather than deleting, because logs still have to be usable. The last
+three digits let you recognise a number you already have in front of you, the
+email domain still distinguishes "one address bouncing" from "a whole domain
+bouncing", and `userId` — already logged beside most of these — remains the
+identifier for actual support work. **Rule: log an ID, not an identity.**
+
+`errorHandler.js` was checked and needed no change: its `logMeta` is method,
+path, status, errorCode and `userId`, and it never logs `req.body`.
+
+**Verification.** Grep proved zero remaining raw `phone` / `to` / `message` in
+log metadata, zero `code` in any log call, and that every file using a mask
+imports it. `node --check` passed on all five files. The before/after payloads
+were then printed side by side and asserted against the OTP and the full
+identifiers — the check is that the *new* payload contains neither.
+
+**Worth knowing:** importing `middlewares/logger.js` hangs in a sandbox with no
+writable log path. That is pre-existing and unrelated — it happens with the file
+untouched — but it means backend modules cannot be smoke-tested by importing
+them there. Test the pure helpers directly instead, as was done here.
+
+---
+
+### 62. Password fields had no way to see what you typed 🔴 FIXED
+
+Raised by the user before the end-to-end customer run: every password field was
+masked with no reveal option, so a customer had no way to confirm what they had
+entered. Worst at signup, where the rule is "min 8 chars, uppercase, lowercase,
+digit" and the field is immediately followed by a *confirm* field — on a phone
+keyboard that is two blind attempts at a string you cannot check, and a typo
+there becomes a locked-out customer and a phone call to the client.
+
+**11 password fields across 6 files**, so this was done as one shared
+`components/PasswordInput.jsx` rather than 11 hand-rolled toggles — login,
+signup, reset, admin activation, profile and security all now use it.
+
+Four details in that component are load-bearing, each with a real failure:
+
+1. **`type="button"` on the toggle.** A `<button>` inside a `<form>` defaults to
+   `type="submit"`. Without this, clicking the eye on the login page *submits the
+   login form* instead of revealing the password.
+2. **`forwardRef`.** `register("password")` returns a `ref`, and React Hook Form
+   needs it on the real `<input>`. A plain function component swallows it and
+   validation silently stops working — the 200-that-does-nothing pattern again.
+3. **`pr-12` on the input.** Reserves space for the icon. Without it the typed
+   text runs underneath the button and the end of a long password is unreadable,
+   which defeats the whole feature.
+4. **`autoComplete` set per use.** `current-password` on login and on the
+   "confirm it's you" fields, `new-password` on signup, reset and activation, so
+   password managers offer the right thing rather than autofilling the old
+   password into a new-password box.
+
+Visibility always starts closed and is never persisted.
+
+**Verification.** Grep confirmed zero `type="password"` left outside the
+component, all 6 import paths resolve on disk, and 11 usages exist. Babel parsed
+all 7 touched files — the import was inserted programmatically, which is exactly
+how ProductsPage was broken once before (#36-era), so parsing was not optional.
+Every Tailwind colour used was checked against `tailwind.config.js`: an
+undefined colour is not a build error, it silently emits nothing, so the build
+would not have caught `silver-500` had it not existed. It does, as do
+`warmwhite`, `cobalt` and `charcoal-700`.
+
+**`npm run build` passed** — 539 modules transformed, 10.33 s, no warnings. Run
+on Windows by the user, because the sandbox has Windows `node_modules` (rollup's
+Linux binary missing) and the npm registry is blocked there, so a Babel parse
+was all that could be done in-session. Route chunking from #52 survived intact:
+admin pages still split out, `index` 182.95 kB and `vendor` 357.69 kB.
+
+**Note for future sessions:** the frontend build cannot be run from the Linux
+sandbox against the mounted Windows `node_modules`. Verify with Babel parse
+there, then ask the user to run the build on Windows. Do not report a frontend
+change as verified on a parse alone.
+
+---
+
+### 63. Login threw customers away from the quote and booking they were mid-way through 🔴 FIXED
+
+Found while writing the end-to-end customer script (#64), by tracing what a
+logged-out customer actually experiences when they click "Request Quote".
+
+Three different conventions existed for telling the login page where to return
+the customer, and **it understood only one of them**:
+
+| Caller | Sent | Result |
+|---|---|---|
+| `ProtectedRoute` | `state={{ from: location }}` — object | ✅ worked |
+| `QuotePage` | `state={{ from: '/quote' }}` — **string** | ❌ `.pathname` of a string is `undefined`, silently dropped |
+| `BookingPage` | `"?redirect=/booking"` — **query param** | ❌ LoginPage never read `searchParams` at all |
+
+So a customer who filled in the entire quote form, hit "Request Quote", and was
+asked to log in was returned to **their dashboard** — with the quote gone. Same
+for booking. These are the two highest-intent paths in the application, and both
+silently discarded the customer at the exact moment they were converting.
+
+Nothing errored. Everything returned success. This is the same shape as the
+seven earlier findings: infrastructure fully built, final wiring absent.
+
+**Fixed** by making `LoginPage` accept all three shapes, and converging
+`QuotePage` and `BookingPage` on the canonical object form so the conventions
+stop drifting.
+
+**Security note:** honouring `?redirect=` makes the destination
+attacker-controllable — `/auth/login?redirect=//evil.com` would bounce a
+*freshly authenticated* customer off-site. The value is therefore accepted only
+if it is an internal path: starts with `/`, and not `//` (protocol-relative).
+Verified against `//evil.com`, `https://evil.com` and `javascript:alert(1)`,
+all rejected; `/quote` and `/booking` allowed. The existing role check still
+runs afterwards, so `/admin/...` is still refused for a client.
+
+**Still open, deliberately not fixed here:**
+
+1. **A first-time customer still loses the destination.** quote → login →
+   *Sign up* → OTP → login drops it at three hops (the signup link carries no
+   state, signup passes only `{ phone }` to the OTP page, and the OTP page
+   navigates to login with none). Threading it through an OTP round-trip is a
+   riskier change than the one above and was not worth doing the day before an
+   end-to-end run.
+2. **The form contents are lost either way.** The fix restores the *route*, not
+   the answers — the customer lands on an empty quote form. Persisting a quote
+   draft is the real solution and is a product decision, not a defect.
+
+**Verification.** Babel parse on all three files; the internal-path guard was
+tested against the hostile inputs listed above. `npm run build` still to be run
+on Windows.
+
+---
+
+### 64. Customer journey test script written ✅
+
+`Docs/CUSTOMER_JOURNEY_TEST.md` — signup through deposit payment, as a customer.
+
+Written so that **the expected result is stated before each action**, because
+that habit is what caught most of the real bugs in this log; several failures
+returned HTTP 200 while doing nothing, and only a stated expectation exposed
+them. It also lists the four things that look broken but are not (Safaricom SMS,
+`brevosend.com` sender, sandbox M-Pesa self-reversal, Render cold start) so time
+is not wasted chasing them, and flags the one step that is **blocked until an
+admin sets the official price** — without which the missing pay button reads as
+a bug.
+
+Targets specific known regressions rather than generic clicking: the +3 hour
+booking-time shift (#44), the 5-second M-Pesa give-up (#57), pagination bouncing
+to page 1 (#26/#44), hover-only gallery text (#55), the `stripUnknown` silent
+discard (#10/#40), and the quote redirect from #63.

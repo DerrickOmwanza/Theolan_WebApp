@@ -259,7 +259,9 @@ export default function QuotePage() {
   const handleRequestQuote = () => {
     if (!user) {
       toast('Please log in so we can attach this quote to your account.');
-      navigate('/auth/login', { state: { from: '/quote' } });
+      // Canonical shape — matches ProtectedRoute's `state={{ from: location }}`.
+      // A bare string here was silently dropped by LoginPage. See audit #63.
+      navigate('/auth/login', { state: { from: { pathname: '/quote' } } });
       return;
     }
     if (estimateKes <= 0) {

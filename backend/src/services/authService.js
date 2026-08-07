@@ -15,6 +15,7 @@ import {
   NotFoundError
 } from '../middlewares/errorHandler.js';
 import logger from '../middlewares/logger.js';
+import { maskPhone } from '../utils/redact.js';
 import { sendSMS } from './smsService.js';
 import EmailService from './emailService.js';
 
@@ -99,7 +100,9 @@ const deliverOTP = async ({ channel, phone, email, code, purpose }) => {
 
   // Dev convenience: surface the code in logs when nothing actually delivered.
   if (process.env.NODE_ENV === 'development' || !smsResult.sent) {
-    logger.debug('OTP not delivered by SMS - check logs', { phone, code, purpose });
+    // NEVER log `code` — it is a live credential. Previously this line printed
+    // the OTP in plain text to Render's logs.
+    logger.debug('OTP not delivered by SMS', { phone: maskPhone(phone), purpose });
   }
 
   return { channel: 'sms', delivered: !!smsResult.sent };
@@ -190,7 +193,7 @@ const AuthService = {
       purpose: 'signup'
     });
 
-    logger.info('User registered', { userId: user.id, phone, channel: delivery.channel });
+    logger.info('User registered', { userId: user.id, phone: maskPhone(phone), channel: delivery.channel });
 
     return {
       message:
@@ -236,7 +239,7 @@ const AuthService = {
       phone_verified_at: new Date()
     });
 
-    logger.info('OTP verified', { userId: user.id, phone });
+    logger.info('OTP verified', { userId: user.id, phone: maskPhone(phone) });
 
     // Per API contract: verify-otp returns user_id and phone_verified only
     // Tokens are issued on login, not on OTP verification
@@ -427,7 +430,7 @@ const AuthService = {
       purpose: 'password_reset'
     });
 
-    logger.info('Password reset requested', { phone, channel: delivery.channel });
+    logger.info('Password reset requested', { phone: maskPhone(phone), channel: delivery.channel });
 
     return genericResponse;
   },

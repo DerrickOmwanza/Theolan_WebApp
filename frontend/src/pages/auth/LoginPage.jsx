@@ -7,6 +7,7 @@ import { useAuth } from "../../contexts/AuthContext.jsx";
 import { loginSchema } from "../../utils/validation.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import CountryPhoneInput from "../../components/CountryPhoneInput.jsx";
+import PasswordInput from "../../components/PasswordInput.jsx";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -46,7 +47,33 @@ export default function LoginPage() {
       // customer, and login redirected straight back to the admin page the
       // customer cannot open. The session was perfectly valid — only the
       // destination was wrong, which is why "Back to Home" then worked fine.
-      const from = location.state?.from?.pathname;
+      // 🔴 Callers send `from` in THREE different shapes, and this line used to
+      // understand only one of them, so the other two silently fell through to
+      // the default redirect:
+      //   - ProtectedRoute:  state={{ from: location }}   → object, worked
+      //   - QuotePage:       state={{ from: '/quote' }}   → string, `.pathname`
+      //                      is undefined, so it was dropped
+      //   - BookingPage:     "?redirect=/booking"         → never read at all
+      // The effect was that a customer who filled in the whole quote form, hit
+      // "Request Quote" and was asked to log in landed on their dashboard
+      // instead of back on the quote — the two highest-intent paths in the app.
+      // Accept all three shapes here so no caller can quietly lose a customer.
+      const rawFrom = location.state?.from;
+      const candidate =
+        (typeof rawFrom === "string" ? rawFrom : rawFrom?.pathname) ||
+        new URLSearchParams(location.search).get("redirect") ||
+        undefined;
+
+      // `?redirect=` comes from the URL, so it is attacker-controllable: a link
+      // like /auth/login?redirect=//evil.com would bounce a freshly
+      // authenticated customer off-site. Only ever honour an internal path —
+      // one leading slash, and never "//" (protocol-relative) or a scheme.
+      const isInternalPath =
+        typeof candidate === "string" &&
+        candidate.startsWith("/") &&
+        !candidate.startsWith("//");
+      const from = isInternalPath ? candidate : undefined;
+
       const fromIsAdminArea = from?.startsWith("/admin");
       const fromSuitsRole =
         from && (userRole === "admin" ? fromIsAdminArea : !fromIsAdminArea);
@@ -115,11 +142,10 @@ export default function LoginPage() {
               Forgot password?
             </Link>
           </div>
-          <input
+          <PasswordInput
             id="password"
-            type="password"
+            autoComplete="current-password"
             placeholder="Enter your password"
-            className="input-field"
             {...register("password")}
           />
           {errors.password && (

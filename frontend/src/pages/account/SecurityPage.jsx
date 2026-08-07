@@ -7,6 +7,7 @@ import { useAuth } from "../../contexts/AuthContext.jsx";
 import { changePasswordSchema } from "../../utils/validation.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import { profileApi } from "../../services/api.js";
+import PasswordInput from "../../components/PasswordInput.jsx";
 
 export default function SecurityPage() {
   const { user, logout } = useAuth();
@@ -86,10 +87,9 @@ export default function SecurityPage() {
             <label htmlFor="current_password" className="input-label">
               Current Password
             </label>
-            <input
+            <PasswordInput
               id="current_password"
-              type="password"
-              className="input-field"
+              autoComplete="current-password"
               {...register("current_password")}
             />
             {errors.current_password && (
@@ -101,11 +101,10 @@ export default function SecurityPage() {
             <label htmlFor="new_password" className="input-label">
               New Password
             </label>
-            <input
+            <PasswordInput
               id="new_password"
-              type="password"
+              autoComplete="new-password"
               placeholder="Min 8 chars, uppercase, lowercase, digit"
-              className="input-field"
               {...register("new_password")}
             />
             {errors.new_password && (
@@ -117,10 +116,9 @@ export default function SecurityPage() {
             <label htmlFor="confirm_password" className="input-label">
               Confirm New Password
             </label>
-            <input
+            <PasswordInput
               id="confirm_password"
-              type="password"
-              className="input-field"
+              autoComplete="new-password"
               {...register("confirm_password")}
             />
             {errors.confirm_password && (

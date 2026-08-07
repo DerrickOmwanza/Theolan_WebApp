@@ -8,6 +8,7 @@ import { signupSchema } from "../../utils/validation.js";
 import LoadingSpinner from "../../components/LoadingSpinner.jsx";
 import CountryPhoneInput from "../../components/CountryPhoneInput.jsx";
 import ChannelSelector from "../../components/ChannelSelector.jsx";
+import PasswordInput from "../../components/PasswordInput.jsx";
 
 export default function SignupPage() {
   const { signup } = useAuth();
@@ -143,11 +144,10 @@ export default function SignupPage() {
           <label htmlFor="password" className="input-label">
             Password
           </label>
-          <input
+          <PasswordInput
             id="password"
-            type="password"
+            autoComplete="new-password"
             placeholder="Min 8 chars, uppercase, lowercase, digit"
-            className="input-field"
             {...register("password")}
           />
           {errors.password && (
@@ -159,11 +159,10 @@ export default function SignupPage() {
           <label htmlFor="confirmPassword" className="input-label">
             Confirm Password
           </label>
-          <input
+          <PasswordInput
             id="confirmPassword"
-            type="password"
+            autoComplete="new-password"
             placeholder="Re-enter your password"
-            className="input-field"
             {...register("confirmPassword")}
           />
           {errors.confirmPassword && (

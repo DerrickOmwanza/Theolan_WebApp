@@ -1,5 +1,6 @@
 import axios from 'axios';
 import logger from '../middlewares/logger.js';
+import { maskPhone } from '../utils/redact.js';
 
 /**
  * SMS Notification Service
@@ -50,11 +51,12 @@ export const sendSMS = async (phone, message) => {
   // sent: false — it previously returned true, so every caller logged a happy
   // path for messages that never existed, and any email fallback never fired.
   if (!API_KEY || API_KEY === 'your_api_key') {
-    logger.warn("SMS NOT sent — Africa's Talking not configured", { phone, message });
+    // `message` carries the OTP for verification texts — never log the body.
+    logger.warn("SMS NOT sent — Africa's Talking not configured", { phone: maskPhone(phone) });
     return { sent: false, reason: 'not_configured' };
   }
 
-  logger.info('Attempting SMS send', { phone, username: USERNAME, baseUrl: BASE_URL });
+  logger.info('Attempting SMS send', { phone: maskPhone(phone), username: USERNAME, baseUrl: BASE_URL });
 
   try {
     const response = await axios.post(
@@ -98,7 +100,7 @@ export const sendSMS = async (phone, message) => {
 
       if (accepted) {
         logger.info('SMS accepted by provider', {
-          phone,
+          phone: maskPhone(phone),
           messageId: recipient.messageId,
           cost: recipient.cost,
           status: recipient.status,
@@ -112,7 +114,7 @@ export const sendSMS = async (phone, message) => {
       }
 
       logger.warn('SMS REJECTED by provider', {
-        phone,
+        phone: maskPhone(phone),
         status: recipient.status,
         statusCode: code,
         hint:
@@ -123,11 +125,11 @@ export const sendSMS = async (phone, message) => {
       return { sent: false, reason: recipient.status, statusCode: code };
     }
 
-    logger.warn('SMS send returned no recipients', { phone, response: result });
+    logger.warn('SMS send returned no recipients', { phone: maskPhone(phone), response: result });
     return { sent: false };
   } catch (error) {
     logger.error('SMS send failed', {
-      phone,
+      phone: maskPhone(phone),
       error: error.response?.data || error.message,
       status: error.response?.status,
       baseUrl: BASE_URL

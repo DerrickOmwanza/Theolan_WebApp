@@ -156,7 +156,9 @@ export default function BookingPage() {
 
   const handleSubmit = () => {
     if (!user) {
-      navigate("/auth/login?redirect=/booking");
+      // Canonical shape — matches ProtectedRoute. The old "?redirect="
+      // query param was never read by LoginPage at all. See audit #63.
+      navigate("/auth/login", { state: { from: { pathname: "/booking" } } });
       return;
     }
     createBookingMutation.mutate({

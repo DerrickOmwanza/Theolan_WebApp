@@ -106,7 +106,16 @@ cd backend  && npm run migrate:latest
     all. Check every `opacity-0 group-hover:` before assuming it is decorative.
     Audit #55.
 
-15. **Two different time models coexist, on purpose.** Booking slots are
+15. **Never log a credential or a raw identifier.** OTP codes and full phone
+    numbers and emails were being written to Render's logs, which are readable
+    by anyone with dashboard access and retained outside our control — an OTP in
+    a log is a credential in a log. Use `maskPhone` / `maskEmail` from
+    `backend/src/utils/redact.js` for phone numbers and email addresses, never
+    log a message body (it contains the OTP), and never log the `code` at all.
+    Log an ID, not an identity — `userId` is the identifier for support work.
+    Audit #61.
+
+16. **Two different time models coexist, on purpose.** Booking slots are
     **wall-clock** business hours (display with `timeZone: "UTC"`); installation
     dates are **timezone-aware instants** from a `datetime-local` picker, because
     installations are not tied to the slot grid. Do not unify them. Audit #44, #50.
