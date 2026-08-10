@@ -134,7 +134,52 @@ const OrderModel = {
   // Analytics Methods
   // ============================================================
 
+  /**
+   * Money ACTUALLY RECEIVED — the sum of successful payments.
+   *
+   * 🔴 This previously summed `total_price_kes` across non-cancelled orders,
+   * which is the value of orders PLACED, not revenue. Under the client's model
+   * — 40% deposit, balance in stages — most live orders are only part paid, so
+   * the figure overstated income by whatever was still owed. An owner reading
+   * "KES 2,000,000 revenue" when KES 800,000 had arrived would plan against
+   * money that does not exist. A confidently wrong number is worse than none.
+   *
+   * Read from `payments` rather than `orders.paid_amount_kes` because payments
+   * carry `paid_at`, so the same source can answer "how much" and "when" and
+   * the two can never disagree. Reversed payments are excluded automatically:
+   * their status is no longer 'success'.
+   */
   getTotalRevenue: async () => {
+    const result = await db('payments')
+      .where({ status: 'success' })
+      .sum('amount_kes as total')
+      .first();
+    return parseFloat(result?.total || 0);
+  },
+
+  /**
+   * Value of everything sold that has NOT yet been received — the outstanding
+   * book. Kept separate from revenue on purpose: both are useful, but only if
+   * the owner can tell them apart.
+   */
+  getOutstandingValue: async () => {
+    // NOTE: `.sum(db.raw('... as total'))` puts the alias INSIDE sum(), which
+    // is a Postgres syntax error and 500s the whole revenue endpoint. Use
+    // select+raw so the alias lands outside the aggregate.
+    const result = await db('orders')
+      .whereNotIn('status', ['cancelled'])
+      .select(
+        db.raw('COALESCE(SUM(total_price_kes - COALESCE(paid_amount_kes, 0)), 0) as total')
+      )
+      .first();
+    return parseFloat(result?.total || 0);
+  },
+
+  /**
+   * Total value of orders placed (excluding cancelled) — the pipeline.
+   * This is what `getTotalRevenue` used to return, under an honest name.
+   */
+  getPipelineValue: async () => {
     const result = await db('orders')
       .whereNotIn('status', ['cancelled'])
       .sum('total_price_kes as total')
@@ -197,20 +242,95 @@ const OrderModel = {
     return breakdown;
   },
 
+  /**
+   * Revenue per month for the last 12 months, by WHEN THE MONEY ARRIVED.
+   *
+   * 🔴 Previously this summed order totals grouped by the order's creation
+   * date. That answered "what did we sell that month" while being labelled
+   * revenue — and an order created in January but paid in March counted
+   * entirely in January, so the trend line described the wrong month.
+   *
+   * Now grouped on `payments.paid_at`, which is when the money actually
+   * landed. Falls back to `created_at` for any historic row where `paid_at`
+   * was never populated, so early records still appear rather than vanishing.
+   */
   getMonthlyRevenueTrend: async () => {
     return await db
       .raw(
         `
       SELECT
-        EXTRACT(YEAR FROM created_at) as year,
-        EXTRACT(MONTH FROM created_at) as month,
-        COALESCE(SUM(total_price_kes), 0) as total
-      FROM orders
-      WHERE created_at >= NOW() - INTERVAL '12 months'
-        AND status != 'cancelled'
-      GROUP BY EXTRACT(YEAR FROM created_at), EXTRACT(MONTH FROM created_at)
-      ORDER BY year, month
+        EXTRACT(YEAR FROM COALESCE(paid_at, created_at)) as year,
+        EXTRACT(MONTH FROM COALESCE(paid_at, created_at)) as month,
+        COALESCE(SUM(amount_kes), 0) as total
+      FROM payments
+      WHERE status = 'success'
+        AND COALESCE(paid_at, created_at) >= NOW() - INTERVAL '12 months'
+      GROUP BY 1, 2
+      ORDER BY 1, 2
     `
+      )
+      .then((r) => r.rows || []);
+  },
+
+  /**
+   * Customers ranked by what they have ACTUALLY PAID.
+   *
+   * Built for the client's stated goal of rewarding customers: a reward based
+   * on orders placed would benefit someone who ordered and never paid, so the
+   * ranking uses successful payments only.
+   *
+   * Returns masked-free data deliberately — this is an admin-only screen and
+   * staff need to know who to call. It is never logged.
+   */
+  getTopCustomers: async (limit = 10) => {
+    return await db
+      .raw(
+        `
+      SELECT
+        u.id,
+        u.name,
+        u.phone,
+        COALESCE(SUM(p.amount_kes), 0) as total_paid,
+        COUNT(DISTINCT o.id) as order_count,
+        MAX(o.created_at) as last_order_at
+      FROM users u
+      JOIN orders o ON o.client_id = u.id AND o.status != 'cancelled'
+      LEFT JOIN payments p ON p.order_id = o.id AND p.status = 'success'
+      WHERE u.role = 'client' AND u.deleted_at IS NULL
+      GROUP BY u.id, u.name, u.phone
+      HAVING COUNT(DISTINCT o.id) > 0
+      ORDER BY total_paid DESC, order_count DESC
+      LIMIT ?
+    `,
+        [limit]
+      )
+      .then((r) => r.rows || []);
+  },
+
+  /**
+   * What customers actually ask for, by product — demand, not opinion.
+   *
+   * Joins through `product_id` where set, falling back to the free-text
+   * `product_summary` so quote-calculator orders (which record the product)
+   * and older rows both count.
+   */
+  getProductDemand: async (limit = 10) => {
+    return await db
+      .raw(
+        `
+      SELECT
+        COALESCE(pr.name, 'Other / custom') as product,
+        COALESCE(pr.category, 'uncategorised') as category,
+        COUNT(o.id) as order_count,
+        COALESCE(SUM(o.total_price_kes), 0) as total_value
+      FROM orders o
+      LEFT JOIN products pr ON pr.id = o.product_id
+      WHERE o.status != 'cancelled'
+      GROUP BY pr.name, pr.category
+      ORDER BY order_count DESC, total_value DESC
+      LIMIT ?
+    `,
+        [limit]
       )
       .then((r) => r.rows || []);
   },

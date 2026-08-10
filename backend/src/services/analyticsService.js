@@ -11,8 +11,14 @@ const AnalyticsService = {
    * Get revenue metrics: total, by product, by technician, payment status.
    */
   getRevenueAnalytics: async () => {
-    // Total revenue (paid orders)
+    // Money actually received. NOT the value of orders placed — see
+    // OrderModel.getTotalRevenue for why that distinction cost a rewrite.
     const totalRevenue = await OrderModel.getTotalRevenue();
+
+    // Reported alongside it, never merged into it: what has been sold but not
+    // yet collected, and the full order book.
+    const outstanding = await OrderModel.getOutstandingValue();
+    const pipeline = await OrderModel.getPipelineValue();
 
     // Revenue by product category
     const revenueByProduct = await OrderModel.getRevenueByCategory();
@@ -30,6 +36,8 @@ const AnalyticsService = {
       success: true,
       data: {
         total_revenue_kes: parseFloat(totalRevenue) || 0,
+        outstanding_kes: parseFloat(outstanding) || 0,
+        pipeline_value_kes: parseFloat(pipeline) || 0,
         revenue_by_product: revenueByProduct.map((r) => ({
           category: r.category,
           total_kes: parseFloat(r.total) || 0
@@ -109,9 +117,32 @@ const AnalyticsService = {
     // Repeat customer rate
     const repeatCustomerStats = await UserModel.getRepeatCustomerStats();
 
+    // Who spends, and what sells. Both ranked by real behaviour rather than
+    // intent: customers by money actually paid, products by orders actually
+    // placed. This is the data behind "which customers do we reward" and
+    // "which products do we stock and promote".
+    const [topCustomers, productDemand] = await Promise.all([
+      OrderModel.getTopCustomers(10),
+      OrderModel.getProductDemand(10)
+    ]);
+
     return {
       success: true,
       data: {
+        top_customers: topCustomers.map((c) => ({
+          id: c.id,
+          name: c.name,
+          phone: c.phone,
+          total_paid_kes: parseFloat(c.total_paid) || 0,
+          order_count: parseInt(c.order_count, 10) || 0,
+          last_order_at: c.last_order_at
+        })),
+        product_demand: productDemand.map((p) => ({
+          product: p.product,
+          category: p.category,
+          order_count: parseInt(p.order_count, 10) || 0,
+          total_value_kes: parseFloat(p.total_value) || 0
+        })),
         order_funnel: {
           quoted: parseInt(funnelStats.quoted) || 0,
           confirmed: parseInt(funnelStats.confirmed) || 0,

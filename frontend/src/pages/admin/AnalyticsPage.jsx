@@ -68,6 +68,42 @@ function BarChart({ data, title }) {
 }
 
 // ============================================================
+// Ranked list — top customers, product demand
+// ============================================================
+
+/**
+ * `emptyHint` matters more than it looks. A blank panel reads as "broken" and
+ * generates a support call; "No orders recorded yet" reads as "working, waiting
+ * for data". The analytics page showed a wall of KES 0 with no way to tell
+ * which of the two it was.
+ */
+function RankedList({ title, rows, emptyHint, renderRow }) {
+  return (
+    <div className="card">
+      <h3 className="text-lg font-semibold text-warmwhite mb-4">{title}</h3>
+      {!rows || rows.length === 0 ? (
+        <p className="text-sm text-silver-500 py-2">{emptyHint}</p>
+      ) : (
+        <div className="divide-y divide-charcoal-600">{rows.map(renderRow)}</div>
+      )}
+    </div>
+  );
+}
+
+function formatKes(n) {
+  return `KES ${(Number(n) || 0).toLocaleString()}`;
+}
+
+function formatDate(d) {
+  if (!d) return "—";
+  return new Date(d).toLocaleDateString("en-KE", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+// ============================================================
 // Analytics Dashboard Page
 // ============================================================
 
@@ -136,27 +172,32 @@ export default function AnalyticsPage() {
       <section>
         <h3 className="text-xl font-semibold text-warmwhite mb-4">Revenue</h3>
         <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {/* Received and owed are shown SIDE BY SIDE deliberately. The old
+              single "Total Revenue" card summed order totals, so it silently
+              included money that had not arrived. Splitting them means the
+              owner can never mistake the order book for income. */}
           <ChartPlaceholder
-            title="Total Revenue"
-            value={`KES ${(revenue.total_revenue_kes || 0).toLocaleString()}`}
+            title="Revenue Received"
+            value={formatKes(revenue.total_revenue_kes)}
+            subtitle="Money actually paid"
             color="green"
+          />
+          <ChartPlaceholder
+            title="Still Owed"
+            value={formatKes(revenue.outstanding_kes)}
+            subtitle="On active orders"
+            color="amber"
+          />
+          <ChartPlaceholder
+            title="Order Book"
+            value={formatKes(revenue.pipeline_value_kes)}
+            subtitle="Received + owed"
+            color="cobalt"
           />
           <ChartPlaceholder
             title="Paid in Full"
             value={revenue.payment_status_breakdown?.paid_in_full || 0}
-            subtitle="Orders"
-            color="cobalt"
-          />
-          <ChartPlaceholder
-            title="Deposit Received"
-            value={revenue.payment_status_breakdown?.deposit_received || 0}
-            subtitle="Orders"
-            color="amber"
-          />
-          <ChartPlaceholder
-            title="Unpaid"
-            value={revenue.payment_status_breakdown?.unpaid || 0}
-            subtitle="Orders"
+            subtitle={`${revenue.payment_status_breakdown?.deposit_received || 0} on deposit · ${revenue.payment_status_breakdown?.unpaid || 0} unpaid`}
             color="silver"
           />
         </div>
@@ -267,6 +308,71 @@ export default function AnalyticsPage() {
             />
           </div>
         )}
+      </section>
+
+      {/* Customers and demand — the marketing half of this page */}
+      <section>
+        <h3 className="text-xl font-semibold text-warmwhite mb-4">
+          Customers &amp; Demand
+        </h3>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Ranked by money actually PAID, not orders placed — rewarding a
+              customer who ordered and never paid would be worse than not
+              rewarding anyone. */}
+          <RankedList
+            title="Top Customers by Spend"
+            rows={orders.top_customers}
+            emptyHint="No customer payments recorded yet. This fills in as customers pay."
+            renderRow={(c) => (
+              <div
+                key={c.id}
+                className="flex items-center justify-between gap-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-warmwhite truncate">
+                    {c.name}
+                  </p>
+                  <p className="text-xs text-silver-500">
+                    {c.order_count} order{c.order_count === 1 ? "" : "s"} · last{" "}
+                    {formatDate(c.last_order_at)}
+                  </p>
+                </div>
+                <span className="text-sm font-semibold text-green-400 whitespace-nowrap">
+                  {formatKes(c.total_paid_kes)}
+                </span>
+              </div>
+            )}
+          />
+
+          <RankedList
+            title="Most Requested Products"
+            rows={orders.product_demand}
+            emptyHint="No orders recorded yet. This shows which products customers actually ask for."
+            renderRow={(p) => (
+              <div
+                key={`${p.product}-${p.category}`}
+                className="flex items-center justify-between gap-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-warmwhite truncate">
+                    {p.product}
+                  </p>
+                  <p className="text-xs text-silver-500 capitalize">
+                    {String(p.category).replace(/_/g, " ")}
+                  </p>
+                </div>
+                <div className="text-right whitespace-nowrap">
+                  <p className="text-sm font-semibold text-cobalt-300">
+                    {p.order_count} order{p.order_count === 1 ? "" : "s"}
+                  </p>
+                  <p className="text-xs text-silver-500">
+                    {formatKes(p.total_value_kes)}
+                  </p>
+                </div>
+              </div>
+            )}
+          />
+        </div>
       </section>
     </div>
   );

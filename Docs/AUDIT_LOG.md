@@ -1310,3 +1310,66 @@ Three things it makes unambiguous, each because getting them wrong costs weeks:
   passkey let anyone initiate payment requests in the business's name. If they
   are ever sent through a chat app they should be regenerated. The passkey is
   shown once on approval and is the one people lose.
+
+---
+
+### 68. Analytics was not dormant — it was measuring the wrong thing 🔴 FIXED
+
+The client asked for the analytics page to "work" rather than sit dormant.
+Tracing it end to end found the opposite of the expected problem: routes match
+(`/api/v1/admin/analytics/*`), all 12 model methods exist, the controller is
+complete, and the page already renders live API data. **Nothing was unwired.**
+The cards read KES 0 because the database holds little real activity yet.
+
+The actual defect was worse than a blank page.
+
+**1. "Total Revenue" was not revenue.** It summed `total_price_kes` across all
+non-cancelled orders — the value of orders PLACED. Under the client's model
+(40% deposit, balance in stages) most live orders are part paid, so the figure
+counted money that had not arrived. An owner reading "KES 2,000,000 revenue"
+with KES 800,000 actually received would plan against money that does not
+exist. This page is explicitly for running the business, so a confidently wrong
+number is more damaging than an empty one.
+
+*Fixed:* revenue now sums successful `payments`. Reversed payments drop out
+automatically because their status is no longer 'success'. Two honest companions
+were added rather than folding everything into one number — **Still Owed** and
+**Order Book** — so the order book can never be mistaken for income.
+
+**2. The monthly trend attributed revenue to the wrong month.** It grouped order
+totals by `orders.created_at`, so an order raised in January and paid in March
+counted entirely in January. Now grouped on `payments.paid_at`, falling back to
+`created_at` for historic rows so nothing disappears.
+
+**3. Added, for the client's stated goals:**
+- **Top customers by spend** — ranked on money actually PAID, because a reward
+  based on orders placed would benefit someone who ordered and never paid.
+  This is the data behind "award or gift customers based on their performance".
+- **Most requested products** — joined via `orders.product_id`, falling back to
+  'Other / custom' so older rows still count. This is "customer preferences"
+  derived from what customers actually bought.
+- **Honest empty states.** A blank panel reads as broken; "No orders recorded
+  yet" reads as working-and-waiting. The wall of KES 0 gave no way to tell
+  which it was.
+
+**Behavioural tracking was deliberately NOT built.** The client's phrasing
+("pick up data from the user across the entire site") suggests page-view and
+browsing tracking. The user chose business-data-only, which is the right call:
+recording what individuals browse is new personal data under the Data
+Protection Act 2019 and would require a lawful basis, a privacy-policy update
+and a consent mechanism — undoing part of the compliance work in #60. Every
+metric here comes from data the business already holds for the purpose of
+fulfilling orders, so the DPA position is unchanged.
+
+**Verification caught a real bug.** Generating the SQL through knex without a
+database connection revealed that
+`.sum(db.raw('total_price_kes - COALESCE(...) as total'))` emits
+`sum(... as total)` — the alias INSIDE the aggregate, which is a Postgres syntax
+error. That would have 500'd the entire revenue endpoint, taking the page from
+empty to broken. Rewritten as `select` + `raw` so the alias lands outside.
+Every column referenced was checked against the migrations (`users.deleted_at`
+and `users.role` live in `create_auth_tables`, not a `create_users` file).
+ESLint `no-undef` clean; Babel parse clean.
+
+**Still true:** the page will show zeros until there are real orders and
+payments. That is correct behaviour, and the empty states now say so.
