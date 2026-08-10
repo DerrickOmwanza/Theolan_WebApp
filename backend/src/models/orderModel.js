@@ -94,11 +94,18 @@ const OrderModel = {
   // Order Events (Timeline)
   // ============================================================
 
-  addEvent: async (eventData) => {
+  /**
+   * @param {Object} eventData
+   * @param {import('knex').Knex.Transaction} [trx] - join an existing
+   *   transaction. Payment application passes this so the balance change and
+   *   the timeline entry explaining it commit together; without it the event
+   *   could be written for a balance update that then failed.
+   */
+  addEvent: async (eventData, trx = db) => {
     // Set all other events for this order to is_current = false
-    await db('order_events').where({ order_id: eventData.order_id }).update({ is_current: false });
+    await trx('order_events').where({ order_id: eventData.order_id }).update({ is_current: false });
 
-    const [event] = await db('order_events')
+    const [event] = await trx('order_events')
       .insert({ ...eventData, is_current: true })
       .returning('*');
     return event;

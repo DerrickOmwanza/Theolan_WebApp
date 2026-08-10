@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { orderApi, paymentApi } from "../services/api.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
+import PaybillInstructions from "../components/PaybillInstructions.jsx";
 
 // ============================================================
 // Constants
@@ -588,6 +589,18 @@ export default function OrderDetailPage() {
   const canPay =
     order && !isCancelled && remaining > 0 && order.status !== "installed";
 
+  // Mirrors the same calculation inside PaymentModal. Until the 40% deposit is
+  // met, what the customer owes NOW is the outstanding deposit, not the whole
+  // balance — the paybill instructions must quote the same figure the in-app
+  // payment flow would, or the two disagree about what is due.
+  const depositOutstanding = order
+    ? Math.max(
+        0,
+        (parseFloat(order.deposit_amount_kes) || 0) -
+          (parseFloat(order.paid_amount_kes) || 0),
+      )
+    : 0;
+
   const handlePaymentSuccess = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["order", id] });
     queryClient.invalidateQueries({ queryKey: ["orders"] });
@@ -824,6 +837,18 @@ export default function OrderDetailPage() {
               </span>
             </div>
           </div>
+
+          {/* Manual paybill route. Shown only when there is actually something
+              to pay — `canPay` already excludes cancelled, fully-paid and
+              installed orders, so a settled order never invites more money.
+              Renders nothing at all until the paybill details are configured. */}
+          {canPay && (
+            <PaybillInstructions
+              amountDue={depositOutstanding > 0 ? depositOutstanding : remaining}
+              amountLabel={depositOutstanding > 0 ? "Deposit due" : "Balance due"}
+              referenceNumber={order.reference_number}
+            />
+          )}
 
           {/* Order Details */}
           <div className="card">

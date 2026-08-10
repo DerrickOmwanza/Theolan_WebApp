@@ -1162,3 +1162,151 @@ Targets specific known regressions rather than generic clicking: the +3 hour
 booking-time shift (#44), the 5-second M-Pesa give-up (#57), pagination bouncing
 to page 1 (#26/#44), hover-only gallery text (#55), the `stripUnknown` silent
 discard (#10/#40), and the quote redirect from #63.
+
+---
+
+### 65. Deposits could be owed but not payable — paybill instructions added ✅
+
+The business registered Co-op Bank's MCollection service, which lets M-Pesa
+payments settle into the company bank account. That makes deposits collectable
+*now*, without waiting on Safaricom Daraja go-live.
+
+**What I got wrong first.** I told the user a new `'paybill'` payment method and
+a migration would be needed. It is not, and migration 17 had already said so:
+"Paybill needs no new value: it runs on the same M-Pesa rail." Checking the
+schema confirmed the distinction I was worried about already exists — a
+manually-recorded payment leaves `mpesa_checkout_request_id` NULL, whereas an
+STK-push payment populates it, so Safaricom-confirmed money is already
+distinguishable from admin-asserted money. `paymentController` had also long
+permitted `'mpesa'` for manual recording, with a comment anticipating this exact
+case, and the admin dropdown already read "M-Pesa / Paybill".
+
+**So the backend and admin needed no changes at all.** The one real gap was on
+the customer's side: an order could reach "deposit due" with nothing anywhere
+telling the customer how to pay it.
+
+**Built:** `components/PaybillInstructions.jsx` on the order page — business
+number, account number and the exact amount due, each copyable, with the M-Pesa
+menu steps.
+
+Two details that matter more than they look:
+
+1. **The numbers are configuration, not constants** (`config/payment.js`,
+   `VITE_PAYBILL_NUMBER` / `VITE_PAYBILL_ACCOUNT`). This is the one place in the
+   app where a typo costs real, unrecoverable money. Which paybill pairs with
+   the code the bank issued is **not yet confirmed** — 400200 expects a 14-digit
+   account number starting 011, while 400222 expects the short MCollection
+   business code, and the registration email quoted a 7-digit code, which fits
+   400222. Rather than guess, the panel **renders nothing until both values are
+   set**, and half-configured counts as unconfigured: a paybill number without
+   an account number pays into the bank's suspense account, which is harder to
+   recover than a payment never made.
+2. **The account number identifies the business, not the order.** Every customer
+   pays to the same one, so without a reference staff cannot tell which order a
+   payment belongs to. The panel therefore instructs the customer to send their
+   M-Pesa confirmation quoting the order reference. This is what makes the money
+   *reconcilable* rather than merely received.
+
+**Caught during the work:** `depositOutstanding` was used in the page body but
+defined inside `PaymentModal`, a different component — a `ReferenceError` on
+every order page with a balance. Recomputed in the page scope, mirroring the
+modal so the instructions and the in-app flow can never quote different figures.
+
+**Verification.** Babel parse on all three files; the configured/unconfigured
+matrix was tested against both-set, each-missing, undefined, the literal string
+`"undefined"`, and whitespace-padded values. `npm run build` still to be run on
+Windows.
+
+**To go live:** set the two variables in Vercel and redeploy. No code change.
+
+---
+
+### 66. 🔴 Payment module could double-credit and lose money under concurrency — FIXED
+
+The user's judgement that the payment module is the one that must be right was
+correct, and an audit of it found three integrity defects. None would ever have
+appeared in single-user testing; all three need two things happening at once,
+which is precisely the condition real customers create.
+
+The design around them was already good — three independent confirmation routes
+(callback, browser poll, reconciliation sweep), one shared `applyPaymentToOrder`,
+one shared `derivePaymentStatus`. The defects were in *how* those good ideas were
+implemented.
+
+**1. Double-credit (customer's money).** Each confirmation route guarded with
+`if (payment.status === 'pending')` and then acted. That is a check-then-act
+race. The browser polls every 3 seconds for 90 seconds and Safaricom's callback
+typically lands inside that window, so both could read `'pending'`, both pass
+the guard, and both credit the order — halving the customer's apparent balance
+for money they paid once. This was the most likely of the three to occur.
+
+*Fixed* with `PaymentModel.markSuccessIfPending` — the condition moved into the
+WHERE clause, making the database the arbiter. Exactly one caller can transition
+pending → success; the losers get zero rows and must not apply anything. All
+three routes now claim-then-apply and log when they lose the race.
+
+**2. Lost update (the business's money).** `applyPaymentToOrder` read
+`paid_amount_kes`, added the amount in JavaScript and wrote it back. Two
+payments applied concurrently both read the same starting figure and the second
+overwrote the first — the customer paid twice, the business recorded once, and
+nothing anywhere would have revealed it.
+
+*Fixed* by wrapping the whole operation in a transaction that takes the order
+row with `SELECT ... FOR UPDATE` first, so a second application waits and reads
+what the first wrote.
+
+**3. No transactions at all** — `db.transaction` appeared zero times in
+`paymentService.js`. The order update and the timeline event that explains it
+could diverge. Both now commit together or not at all. The customer
+notification is deliberately left OUTSIDE the transaction: it must not hold a
+row lock open across a network call, and must never fire for work that then
+rolls back.
+
+**`reversePayment` was given the same lock.** It recomputes from the sum of
+successful payments (a better pattern than subtracting) but took no lock, so a
+reversal and an incoming payment could interleave and overwrite each other.
+Both writers now serialise on the same row — hard rule #10 in practice.
+
+**Verification.** A forced-interleaving simulation reproduced both races and
+then showed them fixed: double-credit 80,000 → 40,000, lost update 25,000 →
+65,000. ESLint `no-undef` across the touched files caught a real
+`ReferenceError` I had introduced — `paymentStatus` left scoped inside the
+reversal transaction but used in the response and the log. `node --check` does
+not catch that class of bug; scope analysis does.
+
+`backend/scripts/verify-payment-concurrency.js` proves the same guarantees
+against a real PostgreSQL, which matters because **`forUpdate()` silently does
+nothing outside a transaction** — a failure invisible except under real
+concurrency. It refuses to run without `ALLOW_CONCURRENCY_TEST=yes` and refuses
+any `DATABASE_URL` containing "prod"; both guards were tested.
+
+**Not run here:** no PostgreSQL, Docker or npm registry access in the sandbox,
+and a concurrency test that writes payment rows must never be pointed at the
+live database.
+
+**Manual payment methods were kept** (bank transfer, cheque, cash). The user's
+instruction was to focus on M-Pesa, not to delete these. Manual recording is not
+a competing rail — it is the safety net for M-Pesa itself: audit #48 records
+that a lost callback once meant money debited with no record, and Kenyan
+customers routinely pay a paybill directly rather than through an in-app button.
+
+---
+
+### 67. M-Pesa go-live checklist for the client ✅
+
+`Docs/MPESA_GO_LIVE_CHECKLIST.md` — the exact five values needed, where each is
+found, and how to send them.
+
+Three things it makes unambiguous, each because getting them wrong costs weeks:
+
+- **Paybill, not Till.** Not a preference: a Till has no account-number field,
+  so payments cannot be matched to orders, and the app already sends
+  `CustomerPayBillOnline` with `PartyB` = shortcode. A Till would need a code
+  change to get a worse result.
+- **Getting the Paybill is not the last step.** A Daraja app must be created and
+  taken live and linked to it. Clients routinely stop at the Paybill and cannot
+  understand why the prompt does not work.
+- **The credentials must not come by WhatsApp.** Consumer key, secret and
+  passkey let anyone initiate payment requests in the business's name. If they
+  are ever sent through a chat app they should be regenerated. The passkey is
+  shown once on approval and is the one people lose.

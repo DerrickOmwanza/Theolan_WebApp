@@ -36,47 +36,78 @@ import logger from '../middlewares/logger.js';
  * @returns {Promise<{paidAmount:number,paymentStatus:string,orderStatus:string}|null>}
  */
 const applyPaymentToOrder = async ({ orderId, amountKes, reference }) => {
-  const order = await OrderModel.findById(orderId);
-  if (!order) {
-    logger.error('Payment applied to a missing order', { orderId });
-    return null;
-  }
-
   const amount = parseFloat(amountKes);
-  const newPaidAmount = parseFloat(order.paid_amount_kes || 0) + amount;
-  const totalPrice = parseFloat(order.total_price_kes);
 
-  const depositRequired = depositRequiredFor(order, totalPrice);
-  const paymentStatus = derivePaymentStatus(newPaidAmount, totalPrice, depositRequired);
+  // 🔴 EVERYTHING THAT TOUCHES THE BALANCE HAPPENS INSIDE ONE TRANSACTION,
+  // AND THE ORDER ROW IS LOCKED FIRST.
+  //
+  // This used to read the order, add the amount in JavaScript, and write the
+  // total back. Two payments applied at the same moment both read the same
+  // starting figure and the second write overwrote the first — the customer
+  // paid twice and the business recorded once. A lost update here is lost
+  // revenue, and nothing in the app would ever have revealed it.
+  //
+  // `forUpdate()` takes a row-level lock, so a second concurrent application
+  // waits here instead of racing, and reads the balance the first one wrote.
+  // The order update and the timeline event commit together or not at all —
+  // previously the event could be written while the balance update failed.
+  //
+  // The customer notification is deliberately OUTSIDE this block: it is not
+  // part of the money, it must not hold a database lock open on a network
+  // call, and it must never fire for a transaction that later rolls back.
+  const outcome = await db.transaction(async (trx) => {
+    const order = await trx('orders').where({ id: orderId }).forUpdate().first();
+    if (!order) {
+      logger.error('Payment applied to a missing order', { orderId });
+      return null;
+    }
 
-  // Only ever a forward move, and only out of 'quoted'.
-  const depositMet = newPaidAmount >= depositRequired;
-  const orderStatus =
-    order.status === 'quoted' && depositMet ? 'confirmed' : order.status;
+    const previousPaid = parseFloat(order.paid_amount_kes || 0);
+    const newPaidAmount = previousPaid + amount;
+    const totalPrice = parseFloat(order.total_price_kes);
 
-  await OrderModel.update(order.id, {
-    paid_amount_kes: newPaidAmount,
-    payment_status: paymentStatus,
-    status: orderStatus
+    const depositRequired = depositRequiredFor(order, totalPrice);
+    const paymentStatus = derivePaymentStatus(newPaidAmount, totalPrice, depositRequired);
+
+    // Only ever a forward move, and only out of 'quoted'.
+    const depositMet = newPaidAmount >= depositRequired;
+    const orderStatus =
+      order.status === 'quoted' && depositMet ? 'confirmed' : order.status;
+
+    await trx('orders')
+      .where({ id: orderId })
+      .update({
+        paid_amount_kes: newPaidAmount,
+        payment_status: paymentStatus,
+        status: orderStatus,
+        updated_at: trx.fn.now()
+      });
+
+    // Written inside the transaction, on the SAME locked row, so the balance
+    // and the audit trail that explains it can never disagree.
+    const balance = Math.max(0, totalPrice - newPaidAmount);
+    let description = `${reference}. Paid to date: KES ${newPaidAmount.toLocaleString()} of KES ${totalPrice.toLocaleString()}.`;
+    description += balance > 0 ? ` Balance: KES ${balance.toLocaleString()}.` : ' Fully paid.';
+    if (orderStatus !== order.status) {
+      description += ' Deposit received — order confirmed, fabrication begins soon.';
+    }
+
+    await OrderModel.addEvent(
+      {
+        order_id: order.id,
+        title: `Payment received: KES ${amount.toLocaleString()}`,
+        description,
+        occurred_at: new Date()
+      },
+      trx
+    );
+
+    return { order, newPaidAmount, totalPrice, paymentStatus, orderStatus, balance };
   });
 
-  const balance = Math.max(0, totalPrice - newPaidAmount);
-  let description = `${reference}. Paid to date: KES ${newPaidAmount.toLocaleString()} of KES ${totalPrice.toLocaleString()}.`;
-  if (balance > 0) {
-    description += ` Balance: KES ${balance.toLocaleString()}.`;
-  } else {
-    description += ' Fully paid.';
-  }
-  if (orderStatus !== order.status) {
-    description += ' Deposit received — order confirmed, fabrication begins soon.';
-  }
+  if (!outcome) return null;
 
-  await OrderModel.addEvent({
-    order_id: order.id,
-    title: `Payment received: KES ${amount.toLocaleString()}`,
-    description,
-    occurred_at: new Date()
-  });
+  const { order, newPaidAmount, paymentStatus, orderStatus, balance } = outcome;
 
   const client = await UserModel.findById(order.client_id);
   if (client) {
@@ -298,18 +329,25 @@ const PaymentService = {
             paymentId: payment.id
           });
 
-          await PaymentModel.update(payment.id, {
-            status: 'success',
+          // Claim atomically. If the callback landed in the same instant,
+          // it wins and this returns null — we must NOT credit again.
+          const claimed = await PaymentModel.markSuccessIfPending(payment.id, {
             mpesa_result_code: '0',
             mpesa_result_description: query.resultDesc || 'Confirmed via status query',
             paid_at: new Date()
           });
 
-          await applyPaymentToOrder({
-            orderId: payment.order_id,
-            amountKes: payment.amount_kes,
-            reference: `M-Pesa (confirmed by status query)`
-          });
+          if (claimed) {
+            await applyPaymentToOrder({
+              orderId: payment.order_id,
+              amountKes: payment.amount_kes,
+              reference: `M-Pesa (confirmed by status query)`
+            });
+          } else {
+            logger.info('Status query lost the race — already credited elsewhere', {
+              paymentId: payment.id
+            });
+          }
 
           current = await PaymentModel.findById(payment.id);
         } else if (TERMINAL_FAILURE_CODES.includes(Number(query?.resultCode))) {
@@ -397,13 +435,22 @@ const PaymentService = {
       // Payment successful
       const metadata = parseCallbackMetadata(CallbackMetadata?.Item);
 
-      await PaymentModel.update(payment.id, {
-        status: 'success',
+      // The `payment.status !== 'pending'` check above is necessary but NOT
+      // sufficient — it is a check-then-act, and the customer's browser may be
+      // polling this same payment right now. Claim it in the database.
+      const claimed = await PaymentModel.markSuccessIfPending(payment.id, {
         transaction_id: metadata.mpesaReceipt,
         mpesa_result_code: '0',
         mpesa_result_description: ResultDesc,
         paid_at: new Date()
       });
+
+      if (!claimed) {
+        logger.info('Callback lost the race — payment already credited', {
+          paymentId: payment.id
+        });
+        return { result_code: 0 };
+      }
 
       // Apply to the order using the SAME logic as manually recorded payments,
       // so the two channels can never drift apart.
@@ -501,7 +548,12 @@ const PaymentService = {
     const methodLabels = {
       bank_transfer: 'Bank transfer',
       cheque: 'Cheque',
-      cash: 'Cash'
+      cash: 'Cash',
+      // 'mpesa' recorded HERE means the customer paid the bank paybill directly
+      // rather than through the in-app prompt. Without this entry the raw value
+      // 'mpesa' was shown in the payment history, and since paybill deposits are
+      // the main route until Safaricom go-live, that label is seen constantly.
+      mpesa: 'M-Pesa paybill'
     };
     const label = methodLabels[method] || method;
 
@@ -588,43 +640,65 @@ const PaymentService = {
       mpesa_result_description: `REVERSED: ${reason}`
     });
 
-    const order = await OrderModel.findById(payment.order_id);
-    if (!order) {
-      logger.error('Reversed a payment whose order is missing', { paymentId });
+    const amount = parseFloat(payment.amount_kes);
+
+    // Reversal takes the SAME row lock as applying a payment. Both write
+    // orders.paid_amount_kes, so without a shared lock a reversal and an
+    // incoming payment can interleave and one silently overwrites the other —
+    // exactly the divergence hard rule #10 exists to prevent.
+    const reversal = await db.transaction(async (trx) => {
+      const order = await trx('orders').where({ id: payment.order_id }).forUpdate().first();
+      if (!order) {
+        logger.error('Reversed a payment whose order is missing', { paymentId });
+        return null;
+      }
+
+      // Recalculate from the surviving successful payments rather than subtracting,
+      // so the total can never drift out of step with the payment records.
+      // Read inside the lock, or the sum can be stale before it is written.
+      const successful = await trx('payments')
+        .where({ order_id: order.id, status: 'success' })
+        .sum({ total: 'amount_kes' })
+        .first();
+
+      const paidAmount = parseFloat(successful?.total || 0);
+      const totalPrice = parseFloat(order.total_price_kes);
+
+      const paymentStatus = derivePaymentStatus(
+        paidAmount,
+        totalPrice,
+        depositRequiredFor(order, totalPrice)
+      );
+
+      await trx('orders')
+        .where({ id: order.id })
+        .update({
+          paid_amount_kes: paidAmount,
+          payment_status: paymentStatus,
+          updated_at: trx.fn.now()
+        });
+
+      await OrderModel.addEvent(
+        {
+          order_id: order.id,
+          title: `Payment reversed: KES ${amount.toLocaleString()}`,
+          description:
+            `${reason}. Paid to date is now KES ${paidAmount.toLocaleString()} of ` +
+            `KES ${totalPrice.toLocaleString()}. ` +
+            `Outstanding: KES ${Math.max(0, totalPrice - paidAmount).toLocaleString()}.`,
+          occurred_at: new Date()
+        },
+        trx
+      );
+
+      return { order, paidAmount, totalPrice, paymentStatus };
+    });
+
+    if (!reversal) {
       return { success: true, data: { payment_id: paymentId, status: 'reversed' } };
     }
 
-    // Recalculate from the surviving successful payments rather than subtracting,
-    // so the total can never drift out of step with the payment records.
-    const successful = await db('payments')
-      .where({ order_id: order.id, status: 'success' })
-      .sum({ total: 'amount_kes' })
-      .first();
-
-    const paidAmount = parseFloat(successful?.total || 0);
-    const totalPrice = parseFloat(order.total_price_kes);
-
-    const paymentStatus = derivePaymentStatus(
-      paidAmount,
-      totalPrice,
-      depositRequiredFor(order, totalPrice)
-    );
-
-    await OrderModel.update(order.id, {
-      paid_amount_kes: paidAmount,
-      payment_status: paymentStatus
-    });
-
-    const amount = parseFloat(payment.amount_kes);
-    await OrderModel.addEvent({
-      order_id: order.id,
-      title: `Payment reversed: KES ${amount.toLocaleString()}`,
-      description:
-        `${reason}. Paid to date is now KES ${paidAmount.toLocaleString()} of ` +
-        `KES ${totalPrice.toLocaleString()}. ` +
-        `Outstanding: KES ${Math.max(0, totalPrice - paidAmount).toLocaleString()}.`,
-      occurred_at: new Date()
-    });
+    const { order, paidAmount, totalPrice, paymentStatus } = reversal;
 
     const client = await UserModel.findById(order.client_id);
     if (client) {
@@ -739,13 +813,19 @@ const PaymentService = {
 
         if (code === 0) {
           // The customer DID pay and no callback ever arrived. Credit it.
-          await PaymentModel.update(payment.id, {
-            status: 'success',
+          const claimed = await PaymentModel.markSuccessIfPending(payment.id, {
             mpesa_result_code: '0',
             mpesa_result_description:
               queryResult.resultDesc || 'Recovered by reconciliation',
             paid_at: new Date()
           });
+
+          if (!claimed) {
+            logger.info('Reconciliation lost the race — already credited', {
+              paymentId: payment.id
+            });
+            continue;
+          }
 
           await applyPaymentToOrder({
             orderId: payment.order_id,
