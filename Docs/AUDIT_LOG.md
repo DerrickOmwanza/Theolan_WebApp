@@ -1433,3 +1433,57 @@ Where a fallback masks an error, the page should distinguish "no data" from
 "could not load" — the empty states added in #68 were a step toward this but
 they sit on the same silent fallback and so reported "no orders yet" for a
 request that had actually failed.
+
+---
+
+### 70. 🔴 `product_id` was silently discarded on every order — hard rule #7, third occurrence — FIXED
+
+Confirmed by the working analytics page: "Most Requested Products" reported
+**every** order as "Other / custom · Uncategorised", while "Revenue by Product
+Category" happily showed windows and partitions. Two panels reading the same
+orders disagreed, which is what exposed it.
+
+`orders.product_id` was NULL on every row. The chain was broken in **three**
+places at once:
+
+1. `QuotePage.buildOrderPayload()` never included `product_id`, though the
+   calculator holds it in `form.product_id`
+2. `createOrderSchema` omitted it, so `stripUnknown: true` deleted it from any
+   request that did send it
+3. `orderService.createOrder` never destructured or persisted it
+
+The column and its index have existed since migration 10. So the schema was
+ready, the frontend knew the answer, and the value was thrown away at the API
+boundary — HTTP 200, data discarded.
+
+**This is hard rule #7 for the third time** (profile updates #10, gallery edits
+#40, now order creation). The rule as written says "a form must never send
+fields its Joi schema omits". This occurrence inverts it: the form *should* have
+sent a field and the schema *should* have accepted it. Worth restating as: when
+a column exists, something must be proven to write it — an unwritten column is
+indistinguishable from a missing feature, and here it quietly defeated the
+client's entire reason for wanting analytics.
+
+**Also fixed: "Revenue by Product Category" was not revenue.** It totalled
+KES 75,080 directly beneath a "Revenue Received" card reading KES 62. Two
+defects:
+- it summed `total_price_kes` (order value) under a heading saying Revenue —
+  the same error corrected in #68 for the headline figure
+- it had **no cancelled-order filter**, so ~KES 45,000 of cancelled work counted
+  as income, which is why it exceeded even the order book
+
+Now sums successful payments, excludes cancelled, and derives category from
+`products.category` where available with the text-matching fallback retained for
+historic rows.
+
+**Historic rows are not stranded.** Both category and product name fall back to
+parsing `product_summary` (whose first comma-separated segment is the product
+name, by the calculator's own construction), so the 3 existing orders will
+classify properly rather than waiting for new data.
+
+**Verification.** All four raw SQL blocks structurally checked (balanced parens,
+aggregate + GROUP BY present); `node --check` on all three backend files; Babel
+parse on QuotePage; and the product_id chain confirmed present at all three
+layers — frontend send, schema accept, service persist. The earlier fix would
+have been half-done had only the backend been changed, since the frontend was
+never sending it either.

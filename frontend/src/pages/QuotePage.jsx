@@ -234,6 +234,12 @@ export default function QuotePage() {
         'to be confirmed by site visit before this order is confirmed.',
       ].join('\n'),
       total_price_kes: estimateKes,
+      // The calculator already knows exactly which catalogue product this is,
+      // and it was being thrown away — the order stored only the free-text
+      // summary, so analytics had to guess the category by string matching and
+      // reported every order as "Other / custom". Sending the id links the
+      // order to the product properly. See audit #70.
+      product_id: form.product_id || null,
     };
   };
 

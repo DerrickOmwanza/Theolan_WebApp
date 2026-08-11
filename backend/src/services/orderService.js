@@ -46,7 +46,8 @@ const OrderService = {
    * @returns {Promise<Object>} Created order with reference number
    */
   createOrder: async (clientId, input) => {
-    const { product_summary, dimensions_notes, total_price_kes, deposit_amount_kes } = input;
+    const { product_summary, product_id, dimensions_notes, total_price_kes, deposit_amount_kes } =
+      input;
 
     if (total_price_kes <= 0) {
       throw new ValidationError('Total price must be greater than 0');
@@ -57,6 +58,10 @@ const OrderService = {
     const order = await OrderModel.create({
       client_id: clientId,
       product_summary,
+      // Persisted so analytics can join to products.category instead of
+      // guessing from free text. Nullable: admin-created orders may have no
+      // catalogue product.
+      product_id: product_id || null,
       dimensions_notes: dimensions_notes || null,
       status: 'quoted',
       total_price_kes,

@@ -199,36 +199,50 @@ const OrderModel = {
     return parseFloat(result?.total || 0);
   },
 
+  /**
+   * Revenue ACTUALLY RECEIVED, split by product category.
+   *
+   * 🔴 Two defects fixed here, both visible on screen at once: this chart
+   * totalled KES 75,080 while the "Revenue Received" card directly above it
+   * read KES 62.
+   *
+   *   1. It summed `total_price_kes` — order value, not money received — under
+   *      a heading that says "Revenue". Same mistake as the old
+   *      getTotalRevenue (#68).
+   *   2. It had NO cancelled-order filter, so roughly KES 45,000 of cancelled
+   *      work was counted as income. That is why it exceeded even the order
+   *      book.
+   *
+   * Category now prefers the real `products.category` via `product_id`, and
+   * falls back to matching the free-text summary for rows created before
+   * product_id was persisted (#70).
+   */
   getRevenueByCategory: async () => {
-    // orders table has product_summary, not product_category
-    // We'll parse the category from product_summary or return placeholder
-    const result = await db('orders')
-      .select(
-        db.raw(`
-          CASE 
-            WHEN product_summary ILIKE '%window%' THEN 'windows'
-            WHEN product_summary ILIKE '%door%' THEN 'doors'
-            WHEN product_summary ILIKE '%curtain%' THEN 'curtain_walls'
-            WHEN product_summary ILIKE '%partition%' THEN 'partitions'
-            WHEN product_summary ILIKE '%balustrade%' THEN 'balustrades'
+    return await db
+      .raw(
+        `
+      SELECT
+        COALESCE(pr.category,
+          CASE
+            WHEN o.product_summary ILIKE '%window%'     THEN 'windows'
+            WHEN o.product_summary ILIKE '%door%'       THEN 'doors'
+            WHEN o.product_summary ILIKE '%curtain%'    THEN 'curtain_walls'
+            WHEN o.product_summary ILIKE '%partition%'  THEN 'partitions'
+            WHEN o.product_summary ILIKE '%balustrade%' THEN 'balustrades'
             ELSE 'other'
-          END as category
-        `)
+          END
+        ) as category,
+        COALESCE(SUM(pay.amount_kes), 0) as total
+      FROM orders o
+      LEFT JOIN products pr ON pr.id = o.product_id
+      LEFT JOIN payments pay ON pay.order_id = o.id AND pay.status = 'success'
+      WHERE o.status != 'cancelled'
+      GROUP BY 1
+      HAVING COALESCE(SUM(pay.amount_kes), 0) > 0
+      ORDER BY 2 DESC
+    `
       )
-      .sum('total_price_kes as total')
-      .groupByRaw(`
-        CASE 
-          WHEN product_summary ILIKE '%window%' THEN 'windows'
-          WHEN product_summary ILIKE '%door%' THEN 'doors'
-          WHEN product_summary ILIKE '%curtain%' THEN 'curtain_walls'
-          WHEN product_summary ILIKE '%partition%' THEN 'partitions'
-          WHEN product_summary ILIKE '%balustrade%' THEN 'balustrades'
-          ELSE 'other'
-        END
-      `)
-      .orderBy('total', 'desc');
-    
-    return result;
+      .then((r) => r.rows || []);
   },
 
   getRevenueByTechnician: async () => {
@@ -331,14 +345,28 @@ const OrderModel = {
       .raw(
         `
       SELECT
-        COALESCE(pr.name, 'Other / custom') as product,
-        COALESCE(pr.category, 'uncategorised') as category,
+        -- Prefer the catalogue product. For orders created before product_id
+        -- was persisted (#70) fall back to the FIRST segment of the free-text
+        -- summary, which the quote calculator builds as "<product name>, 1.6m
+        -- x 2.0m, ...". Without this every historic row collapsed into one
+        -- meaningless "Other / custom" bucket.
+        COALESCE(pr.name, NULLIF(TRIM(SPLIT_PART(o.product_summary, ',', 1)), ''), 'Other / custom') as product,
+        COALESCE(pr.category,
+          CASE
+            WHEN o.product_summary ILIKE '%window%'     THEN 'windows'
+            WHEN o.product_summary ILIKE '%door%'       THEN 'doors'
+            WHEN o.product_summary ILIKE '%curtain%'    THEN 'curtain_walls'
+            WHEN o.product_summary ILIKE '%partition%'  THEN 'partitions'
+            WHEN o.product_summary ILIKE '%balustrade%' THEN 'balustrades'
+            ELSE 'other'
+          END
+        ) as category,
         COUNT(o.id) as order_count,
         COALESCE(SUM(o.total_price_kes), 0) as total_value
       FROM orders o
       LEFT JOIN products pr ON pr.id = o.product_id
       WHERE o.status != 'cancelled'
-      GROUP BY pr.name, pr.category
+      GROUP BY 1, 2
       ORDER BY order_count DESC, total_value DESC
       LIMIT ?
     `,

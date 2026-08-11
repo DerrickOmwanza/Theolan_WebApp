@@ -7,6 +7,15 @@ const ORDER_STATUSES = ['quoted', 'confirmed', 'fabrication', 'ready', 'installe
 
 const createOrderSchema = Joi.object({
   product_summary: Joi.string().trim().min(3).max(500).required(),
+  // 🔴 WAS MISSING — and `stripUnknown: true` therefore deleted it silently.
+  // The quote calculator has always sent product_id, the column and its index
+  // have existed since migration 10, and every order still stored NULL. The
+  // API returned 200 and discarded it, so "Most Requested Products" reported
+  // every single order as "Other / custom" and the client's whole reason for
+  // wanting analytics — knowing what customers prefer — was defeated.
+  // This is hard rule #7, now for the THIRD time (profile updates, gallery
+  // edits, and here).
+  product_id: Joi.string().uuid().allow(null).optional(),
   dimensions_notes: Joi.string().trim().max(2000).allow('', null).optional(),
   total_price_kes: Joi.number().positive().required(),
   deposit_amount_kes: Joi.number().positive().allow(null).optional()
