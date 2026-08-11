@@ -154,9 +154,21 @@ export default function AnalyticsPage() {
     );
   }
 
-  const revenue = dashboardData?.data?.revenue || revenueData?.data || {};
-  const bookings = dashboardData?.data?.bookings || bookingData?.data || {};
-  const orders = dashboardData?.data?.orders || orderData?.data || {};
+  // 🔴 THIS IS WHY EVERY CARD READ 0, WHATEVER WAS IN THE DATABASE.
+  //
+  // The axios response interceptor returns `response` untouched, and the API
+  // wraps every payload as { success, data }. So the metrics live at
+  // response.data.data — the convention every other page follows
+  // (`data?.data?.data` in OrdersPage, OrderDetailPage, AdminOrdersPage).
+  //
+  // This page unwrapped ONE LEVEL SHORT: `revenueData?.data` is the
+  // { success, data } envelope, so `.total_revenue_kes` was undefined and the
+  // `|| 0` fallbacks rendered a full page of zeros. It looked exactly like
+  // "no data yet", which is why it went unnoticed — a real booking and a real
+  // KES 12 payment both existed while the page insisted there were none.
+  const revenue = dashboardData?.data?.data?.revenue || revenueData?.data?.data || {};
+  const bookings = dashboardData?.data?.data?.bookings || bookingData?.data?.data || {};
+  const orders = dashboardData?.data?.data?.orders || orderData?.data?.data || {};
 
   return (
     <div className="space-y-8">

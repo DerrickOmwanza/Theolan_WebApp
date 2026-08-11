@@ -145,8 +145,19 @@ export default function Header() {
                 >
                   Dashboard
                 </Link>
+                {/* 🔴 MUST be role-aware, like the Dashboard link above it.
+                    `/account/profile` is allowedRoles ["client"], so sending an
+                    admin there bounced them straight to /403 — the admin has
+                    their own copy at /admin/account/profile precisely because
+                    of this (see the comment on that route in App.jsx). The
+                    Dashboard link was made role-aware and this one, directly
+                    beneath it, was missed. */}
                 <Link
-                  to="/account/profile"
+                  to={
+                    user?.role === "admin"
+                      ? "/admin/account/profile"
+                      : "/account/profile"
+                  }
                   className="block text-sm text-silver-300"
                   onClick={() => setMobileOpen(false)}
                 >

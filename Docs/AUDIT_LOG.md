@@ -1373,3 +1373,63 @@ ESLint `no-undef` clean; Babel parse clean.
 
 **Still true:** the page will show zeros until there are real orders and
 payments. That is correct behaviour, and the empty states now say so.
+
+---
+
+### 69. Three bugs found by the mobile end-to-end run 🔴 FIXED
+
+All three were found by testing on a real phone against real data, and none
+would have surfaced any other way. Notably, **my diagnosis in #68 was wrong** —
+I concluded the analytics page read zero because the database was nearly empty.
+It was not. A real booking, a real order and a real KES 12 payment all existed
+while the page insisted there were none.
+
+**A. Analytics unwrapped the API response one level short.**
+
+The axios interceptor returns `response` untouched and the API wraps every
+payload as `{ success, data }`, so metrics live at `response.data.data` — the
+convention every other page follows (`data?.data?.data` in `OrdersPage`,
+`OrderDetailPage`, `AdminOrdersPage`). `AnalyticsPage` used `revenueData?.data`,
+which is the envelope, so every field was `undefined` and the `|| 0` fallbacks
+rendered a full page of zeros **regardless of what was in the database**.
+
+This is the most dangerous shape of bug in this codebase: it is indistinguishable
+from "no data yet". It defeated me in #68 precisely because zeros are a
+*plausible* correct answer for a new business. The giveaway, which the user's
+testing supplied, was that metrics I had never touched — Total Bookings — were
+also zero while a booking demonstrably existed.
+
+**B. Admin order status filter returned "No orders found" for every status.**
+
+`orders` and `technicians` BOTH have a `status` column. When `adminFindAll`
+gained its technicians join (installation scheduling, #50), the existing
+unqualified `.where({ status })` became `WHERE "status" = ?` across a joined
+query — "column reference status is ambiguous". Postgres rejected it, the
+endpoint 500'd, and the frontend's `data?.data?.data || []` fell back to an
+empty array, so the UI politely reported no orders. "All" kept working because
+it applies no filter, which made it look like a display quirk rather than a
+500.
+
+Fixed by qualifying as `orders.status`, in both the data and count queries.
+`bookingModel` was audited for the same defect and is already correct
+(`bookings.status`); `findByClient` has no joins and is safe.
+
+**C. 403 from the mobile menu's Account button.**
+
+`/account/profile` is `allowedRoles: ["client"]`, and admins have their own copy
+at `/admin/account/profile` — App.jsx even carries the comment "Without these,
+an admin hitting /account/profile is bounced to /403". The mobile menu's
+Dashboard link was made role-aware; the **Account** link directly beneath it was
+not, so every admin who tapped it was refused.
+
+Also made `/403` recoverable. It offered only "Back to Home", which strands a
+signed-in user: pressing browser-back returns to the page that just refused
+them, which is why this read as an inescapable loop in testing. It now offers a
+role-aware "Go to my dashboard".
+
+**Lesson recorded:** an empty UI state and a failed request look identical when
+the fallback is `|| 0` or `|| []`. Both bugs A and B hid behind exactly that.
+Where a fallback masks an error, the page should distinguish "no data" from
+"could not load" — the empty states added in #68 were a step toward this but
+they sit on the same silent fallback and so reported "no orders yet" for a
+request that had actually failed.

@@ -57,16 +57,28 @@ const OrderModel = {
       .leftJoin('technicians', 'orders.assigned_technician_id', 'technicians.id')
       .orderBy('orders.created_at', 'desc');
 
+    // 🔴 MUST be qualified as `orders.status`.
+    //
+    // `technicians` also has a `status` column, so once this query gained its
+    // technicians join (installation scheduling, audit #50) an unqualified
+    // `.where({ status })` became "column reference status is ambiguous" and
+    // Postgres rejected the whole query. The endpoint 500'd, the frontend's
+    // `data?.data?.data || []` fell back to an empty array, and every status
+    // tab in the admin dashboard reported "No orders found" while the orders
+    // sat there in the database. "All" kept working because it applies no
+    // filter — which is exactly why this looked like a display bug.
     if (status) {
-      query = query.where({ status });
+      query = query.where({ 'orders.status': status });
     }
 
     const queryWithLimit = query.limit(limit).offset(offset);
 
+    // No join here, so `status` is unambiguous — but qualify it anyway so the
+    // two halves cannot drift if a join is ever added to this one too.
     const countQuery = db('orders').count('id as total');
 
     if (status) {
-      countQuery.where({ status });
+      countQuery.where({ 'orders.status': status });
     }
 
     const [data, countResult] = await Promise.all([queryWithLimit, countQuery.first()]);
