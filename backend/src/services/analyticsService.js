@@ -111,7 +111,7 @@ const AnalyticsService = {
     // Order funnel (count by status)
     const funnelStats = await OrderModel.getFunnelStats();
 
-    // Average fabrication time (days)
+    // Average fabrication time (days between timeline events fab → ready)
     const avgFabricationTime = await OrderModel.getAvgFabricationTime();
 
     // Repeat customer rate
@@ -151,7 +151,9 @@ const AnalyticsService = {
           installed: parseInt(funnelStats.installed) || 0,
           cancelled: parseInt(funnelStats.cancelled) || 0
         },
-        avg_fabrication_time_days: parseFloat(avgFabricationTime) || 0,
+        avg_fabrication_time_days: parseFloat(avgFabricationTime.avg_days) || 0,
+        avg_fabrication_sample_count:
+          parseInt(avgFabricationTime.sample_count, 10) || 0,
         total_customers: parseInt(repeatCustomerStats.total) || 0,
         repeat_customers: parseInt(repeatCustomerStats.repeat) || 0,
         repeat_customer_rate_percent: parseFloat(repeatCustomerStats.rate) || 0

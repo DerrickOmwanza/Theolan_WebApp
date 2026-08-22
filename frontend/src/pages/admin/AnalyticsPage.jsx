@@ -287,6 +287,13 @@ export default function AnalyticsPage() {
           <ChartPlaceholder
             title="Avg Fab Time"
             value={`${orders.avg_fabrication_time_days || 0} days`}
+            subtitle={
+              (orders.avg_fabrication_sample_count || 0) > 0
+                ? `Across ${orders.avg_fabrication_sample_count} completed job${
+                    orders.avg_fabrication_sample_count === 1 ? "" : "s"
+                  } (fab → ready)`
+                : "No jobs have completed fabrication yet"
+            }
             color="silver"
           />
           <ChartPlaceholder

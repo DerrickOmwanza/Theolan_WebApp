@@ -393,8 +393,46 @@ const OrderModel = {
     return stats;
   },
 
+  /**
+   * Average days an order spends in fabrication.
+   *
+   * Measured from the timeline event "Status changed to fabrication" to
+   * "Status changed to ready" (admin advances the pipeline). Only orders that
+   * completed that pair and are not cancelled are included. Returns 0 when
+   * no completed cycles exist yet — that is empty data, not a failure.
+   */
   getAvgFabricationTime: async () => {
-    return await Promise.resolve(0); // Requires order_events timeline data; stub until orders are created
+    const result = await db.raw(`
+      SELECT
+        COALESCE(
+          ROUND(
+            AVG(EXTRACT(EPOCH FROM (r.ready_at - f.fab_at)) / 86400.0)::numeric,
+            1
+          ),
+          0
+        ) AS avg_days,
+        COUNT(*)::int AS sample_count
+      FROM (
+        SELECT order_id, MIN(occurred_at) AS fab_at
+        FROM order_events
+        WHERE lower(title) = 'status changed to fabrication'
+        GROUP BY order_id
+      ) f
+      INNER JOIN (
+        SELECT order_id, MIN(occurred_at) AS ready_at
+        FROM order_events
+        WHERE lower(title) = 'status changed to ready'
+        GROUP BY order_id
+      ) r ON r.order_id = f.order_id
+      INNER JOIN orders o ON o.id = f.order_id AND o.status != 'cancelled'
+      WHERE r.ready_at > f.fab_at
+    `);
+
+    const row = result.rows?.[0];
+    return {
+      avg_days: parseFloat(row?.avg_days) || 0,
+      sample_count: parseInt(row?.sample_count, 10) || 0
+    };
   }
 };
 
