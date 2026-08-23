@@ -24,11 +24,13 @@ export function isGalleryVideo(photo) {
 export function getGalleryVideoSrc(url) {
   if (!url) return url;
   if (url.includes("res.cloudinary.com") && CLOUDINARY_VIDEO.test(url)) {
-    // MP4 uploads are already browser-compatible; keeping the original URL
-    // avoids an unnecessary derived asset request.
-    if (/\.mp4(\?.*)?$/i.test(url)) return url;
-    if (!/\/video\/upload\/[^/]*f_mp4(?:[,/]|$)/.test(url)) {
-      return url.replace("/video/upload/", "/video/upload/f_mp4,q_auto/");
+    // Normalize the codec as well as the container. An .mp4 upload may contain
+    // HEVC/H.265, which browsers commonly expose as a zero-duration video.
+    if (!/\/video\/upload\/[^/]*(?:vc_h264|f_mp4)(?:[,/]|$)/.test(url)) {
+      return url.replace(
+        "/video/upload/",
+        "/video/upload/vc_h264,ac_aac,f_mp4,q_auto/",
+      );
     }
   }
   return url;
