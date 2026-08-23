@@ -24,6 +24,9 @@ export function isGalleryVideo(photo) {
 export function getGalleryVideoSrc(url) {
   if (!url) return url;
   if (url.includes("res.cloudinary.com") && CLOUDINARY_VIDEO.test(url)) {
+    // MP4 uploads are already browser-compatible; keeping the original URL
+    // avoids an unnecessary derived asset request.
+    if (/\.mp4(\?.*)?$/i.test(url)) return url;
     if (!/\/video\/upload\/[^/]*f_mp4(?:[,/]|$)/.test(url)) {
       return url.replace("/video/upload/", "/video/upload/f_mp4,q_auto/");
     }
@@ -40,7 +43,10 @@ export function getGalleryVideoPoster(url) {
   }
   const posterUrl = url.includes("/so_0")
     ? url
-    : url.replace("/video/upload/", "/video/upload/so_0,w_400,h_300,c_fill/");
+    : url.replace(
+        "/video/upload/",
+        "/video/upload/so_0,w_400,h_300,c_fill,f_jpg/",
+      );
 
   // Keep the poster as an image URL; retaining a .mp4 extension makes browsers
   // request video bytes through an <img> element and produces a blank tile.
