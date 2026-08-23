@@ -4,6 +4,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { productApi } from "../services/api.js";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
+import {
+  isGalleryVideo,
+  getGalleryVideoSrc,
+  getGalleryVideoPoster,
+} from "../utils/galleryMedia.js";
 
 export default function FeaturedProjects() {
   const { data, isLoading } = useQuery({
@@ -33,10 +38,8 @@ export default function FeaturedProjects() {
     return null;
   }
 
-  // Smart video detection helper
-  const isVideo = (photo) => 
-    photo.media_type === "video" || 
-    (photo.image_url && /\.(mp4|webm|mov|avi|mkv)(\?|$)/i.test(photo.image_url));
+  // Smart video detection — shared helper (URL + media_type)
+  const isVideo = (photo) => isGalleryVideo(photo);
 
   return (
     <section className="py-12 bg-gradient-to-b from-charcoal-900 to-charcoal-800">
@@ -60,14 +63,24 @@ export default function FeaturedProjects() {
               <div className="relative w-full overflow-hidden">
                 {photo.image_url ? (
                   isVideo(photo) ? (
-                    <video
-                      src={photo.image_url}
-                      controls
-                      preload="metadata"
-                      className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500"
-                    >
-                      Your browser does not support the video tag.
-                    </video>
+                    <div className="relative w-full h-48">
+                      {getGalleryVideoPoster(photo.image_url) ? (
+                        <img
+                          src={getGalleryVideoPoster(photo.image_url)}
+                          alt={photo.project_name || "Project video"}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <video
+                          src={getGalleryVideoSrc(photo.image_url)}
+                          preload="metadata"
+                          muted
+                          playsInline
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      )}
+                    </div>
                   ) : (
                     <img
                       src={photo.image_url}

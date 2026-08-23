@@ -1,12 +1,28 @@
+import {
+  isGalleryVideo,
+  getGalleryVideoSrc,
+  getGalleryVideoPoster,
+} from "../utils/galleryMedia.js";
+
+function PlayIcon() {
+  return (
+    <svg
+      className="w-6 h-6 text-white ml-0.5"
+      fill="currentColor"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path d="M8 5v14l11-7z" />
+    </svg>
+  );
+}
+
 // ImageGalleryItem Component - Grid layout design
 // Fixed height for consistent grid display
 
 export default function ImageGalleryItem({ photo, onClick }) {
-  // Smart video detection: check both media_type AND URL extension
-  const isVideoType = photo.media_type === "video";
-  const isVideoUrl = photo.image_url && 
-    /\.(mp4|webm|mov|avi|mkv)(\?|$)/i.test(photo.image_url);
-  const isVideo = isVideoType || isVideoUrl;
+  const isVideo = isGalleryVideo(photo);
+  const poster = isVideo ? getGalleryVideoPoster(photo.image_url) : null;
 
   return (
     <div
@@ -16,15 +32,32 @@ export default function ImageGalleryItem({ photo, onClick }) {
       <div className="relative w-full overflow-hidden">
         {photo.image_url ? (
           isVideo ? (
-            <video
-              src={photo.image_url}
-              controls
-              preload="metadata"
-              className="w-full h-48 sm:h-56 object-cover group-hover:scale-105 transition-transform duration-500"
-              onError={(e) => console.error('Video failed to load:', photo.image_url)}
-            >
-              Your browser does not support the video tag.
-            </video>
+            <div className="relative w-full h-48 sm:h-56 bg-charcoal-700">
+              {poster ? (
+                <img
+                  src={poster}
+                  alt={photo.project_name || photo.description || "Project video"}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  loading="lazy"
+                />
+              ) : (
+                <video
+                  src={getGalleryVideoSrc(photo.image_url)}
+                  preload="metadata"
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 pointer-events-none"
+                />
+              )}
+              <div
+                className="absolute inset-0 flex items-center justify-center bg-black/25 group-hover:bg-black/35 transition-colors"
+                aria-hidden="true"
+              >
+                <div className="w-12 h-12 rounded-full bg-cobalt/90 flex items-center justify-center shadow-lg">
+                  <PlayIcon />
+                </div>
+              </div>
+            </div>
           ) : (
             <img
               src={photo.image_url}

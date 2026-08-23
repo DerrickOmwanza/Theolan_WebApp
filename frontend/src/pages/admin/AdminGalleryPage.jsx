@@ -14,6 +14,11 @@ import toast from "react-hot-toast";
 // offered "aluminium_fabrications" (a booking service type, not a category),
 // which failed at the API, and only 5 of the 10 finishes.
 import { CATEGORIES, FINISHES } from "../../data/taxonomy.js";
+import {
+  isGalleryVideo,
+  getGalleryVideoSrc,
+  getGalleryVideoPoster,
+} from "../../utils/galleryMedia.js";
 
 // Matches the public Gallery and Admin Products pages
 const ITEMS_PER_PAGE = 12;
@@ -83,7 +88,7 @@ export default function AdminGalleryPage() {
     mutationFn: (payload) => productApi.uploadGallery(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-gallery"] });
-      toast.success("Image uploaded successfully");
+      toast.success("Media uploaded successfully");
       setShowUploadForm(false);
       resetForm();
     },
@@ -97,7 +102,7 @@ export default function AdminGalleryPage() {
     mutationFn: (id) => productApi.deleteGallery(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-gallery"] });
-      toast.success("Image deleted successfully");
+      toast.success("Media deleted successfully");
     },
     onError: () => {
       toast.error("Failed to delete image");
@@ -109,7 +114,7 @@ export default function AdminGalleryPage() {
     mutationFn: ({ id, data }) => productApi.updateGallery(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin-gallery"] });
-      toast.success("Image updated successfully");
+      toast.success("Media updated successfully");
       setEditingId(null);
     },
     onError: () => {
@@ -601,17 +606,16 @@ export default function AdminGalleryPage() {
               {/* Media */}
               <div className="aspect-video bg-charcoal-700 flex items-center justify-center overflow-hidden">
                 {(() => {
-                  const isVideoType = item.media_type === "video";
-                  const isVideoUrl = item.image_url && 
-                    /\.(mp4|webm|mov|avi|mkv)(\?|$)/i.test(item.image_url);
-                  
-                  if (isVideoType || isVideoUrl) {
+                  if (isGalleryVideo(item)) {
+                    const poster = getGalleryVideoPoster(item.image_url);
                     return (
                       <video
-                        src={item.image_url}
+                        src={getGalleryVideoSrc(item.image_url)}
                         controls
+                        playsInline
+                        preload="metadata"
+                        poster={poster}
                         className="w-full h-full object-cover"
-                        poster={item.image_url.replace(/\/upload\//, '/upload/w_400,h_300,c_fill/')}
                         onError={(e) => {
                           e.target.style.display = "none";
                           if (e.target.nextSibling) {
@@ -621,7 +625,7 @@ export default function AdminGalleryPage() {
                       />
                     );
                   }
-                  
+
                   return (
                     <img
                       src={item.image_url}

@@ -15,6 +15,10 @@ import {
   FINISH_FILTER_OPTIONS as FINISHES,
 } from "../data/taxonomy.js";
 import useDocumentTitle from "../hooks/useDocumentTitle.js";
+import {
+  isGalleryVideo,
+  getGalleryVideoSrc,
+} from "../utils/galleryMedia.js";
 
 // Note: LOCATIONS array reserved for future location-based filtering
 // eslint-disable-next-line no-unused-vars
@@ -385,15 +389,23 @@ export default function GalleryPage() {
           >
             {allPhotos[lightboxIndex].image_url ? (
               (() => {
-                const lightboxIsVideo = allPhotos[lightboxIndex].media_type === "video" ||
-                  /\.(mp4|webm|mov|avi|mkv)(\?|$)/i.test(allPhotos[lightboxIndex].image_url);
-                
+                const lightboxIsVideo = isGalleryVideo(allPhotos[lightboxIndex]);
+                const videoSrc = getGalleryVideoSrc(allPhotos[lightboxIndex].image_url);
+
                 return lightboxIsVideo ? (
                   <video
-                    src={allPhotos[lightboxIndex].image_url}
+                    key={videoSrc}
+                    src={videoSrc}
                     controls
+                    autoPlay
+                    playsInline
                     className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl"
-                    onError={(e) => console.error('Lightbox video failed:', allPhotos[lightboxIndex].image_url)}
+                    onError={() =>
+                      console.error(
+                        "Lightbox video failed:",
+                        allPhotos[lightboxIndex].image_url,
+                      )
+                    }
                   >
                     Your browser does not support the video tag.
                   </video>

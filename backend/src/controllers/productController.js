@@ -1,6 +1,6 @@
 import Joi from 'joi';
 import path from 'path';
-import { QuoteService, ProductService } from '../services/productService.js';
+import { QuoteService, ProductService, inferGalleryMediaType } from '../services/productService.js';
 import ProductModel from '../models/productModel.js';
 import { asyncHandler, ValidationError, NotFoundError } from '../middlewares/errorHandler.js';
 import { uploadImage, uploadVideo } from '../services/cloudinary.js';
@@ -341,6 +341,9 @@ const ProductController = {
     if (!imageUrl) {
       throw new ValidationError('Either upload a file or provide an image URL');
     }
+
+    // URL-only uploads default to mediaType 'image' — infer video from Cloudinary path
+    mediaType = inferGalleryMediaType(imageUrl, mediaType);
 
     // Create the gallery photo record
     const result = await ProductService.uploadGalleryPhoto(

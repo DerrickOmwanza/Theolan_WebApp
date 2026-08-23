@@ -2,6 +2,31 @@ import ProductModel from '../models/productModel.js';
 import { NotFoundError, ValidationError } from '../middlewares/errorHandler.js';
 import logger from '../middlewares/logger.js';
 
+const VIDEO_URL_PATTERN = /\/video\/upload\/|\.(mp4|webm|mov|avi|mkv)(\?|$)/i;
+
+/**
+ * Correct media_type from URL when the DB row says 'image' but the asset is
+ * a video (legacy uploads and URL-only gallery entries).
+ */
+export const inferGalleryMediaType = (imageUrl, storedType = 'image') => {
+  if (storedType === 'video') return 'video';
+  if (imageUrl && VIDEO_URL_PATTERN.test(imageUrl)) return 'video';
+  return storedType || 'image';
+};
+
+const mapGalleryPhoto = (p) => ({
+  id: p.id,
+  category: p.category,
+  finish: p.finish,
+  project_name: p.project_name,
+  location: p.location,
+  description: p.description,
+  image_url: p.image_url,
+  published: p.published,
+  uploaded_at: p.created_at,
+  media_type: inferGalleryMediaType(p.image_url, p.media_type)
+});
+
 // ============================================================
 // Finish Multipliers (applied on top of product_rates)
 // ============================================================
@@ -173,18 +198,7 @@ const ProductService = {
   getGallery: async (options) => {
     const { data, total } = await ProductModel.findGalleryPhotos(options);
 
-    const photos = data.map((p) => ({
-      id: p.id,
-      category: p.category,
-      finish: p.finish,
-      project_name: p.project_name,
-      location: p.location,
-      description: p.description,
-      image_url: p.image_url,
-      published: p.published,
-      uploaded_at: p.created_at,
-      media_type: p.media_type || 'image'
-    }));
+    const photos = data.map(mapGalleryPhoto);
 
     return {
       success: true,
