@@ -398,6 +398,7 @@ export default function GalleryPage() {
                     src={videoSrc}
                     controls
                     autoPlay
+                    muted
                     playsInline
                     className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl"
                     onError={() =>
