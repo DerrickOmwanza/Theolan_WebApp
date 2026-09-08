@@ -1532,3 +1532,38 @@ never sending it either.
 - **Verification:** `node --check` on `run-migrations.js` + `server.js`; no
   `migrate` refs in `src/`; backend lint clean (pre-existing `setSentryUser`
   unused warning only).
+
+---
+
+### 72. Booking double-book backstop restored as a migration ✅ (BL-11)
+
+- **Confirmed missing in production.** `pg_indexes` on the live Neon database
+  showed no `idx_bookings_unique_scheduled_active`. The partial unique index
+  from #9 — the only thing that makes the booking conflict check race-safe —
+  was created by hand on the old Render DB and lost in the Neon move. Fifth
+  instance of the hand-applied-schema pattern (#18, #37, #38, and the constraint
+  audit in #36).
+- **Until this, a TOCTOU race could double-book a site visit.**
+  `BookingModel.findConflict()` runs a `SELECT ... WHERE scheduled_at = ? AND
+  status <> 'cancelled'` and then the caller inserts — two requests for the last
+  slot can both pass and both insert.
+- **Fix:** migration `20240101000020_add_booking_unique_slot_index.js` —
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_bookings_unique_scheduled_active ON
+  bookings (scheduled_at) WHERE status <> 'cancelled'`. The predicate matches
+  `findConflict`'s `.whereNot('status', 'cancelled')` exactly, so a cancelled
+  booking frees its slot and scheduled / completed / no_show hold it.
+- **Pre-flighted against production before shipping:** grouped non-cancelled
+  bookings by `scheduled_at` — zero groups of >1, so the index builds cleanly
+  (15 rows total, 7 active). If a future environment has a violation the CREATE
+  fails loudly rather than silently picking a winner. Idempotent via
+  `IF NOT EXISTS`; plain build (safe in knex's migration transaction).
+- **Deploy under the BL-05 interim procedure:** warm `/health` first, push,
+  watch the deploy log for `Running migrations... ✓`.
+- **Verify after deploy (checklist):** `pg_indexes` shows
+  `idx_bookings_unique_scheduled_active`; `knex_migrations` has batch entry
+  `20240101000020`; a raw `INSERT` of a second non-cancelled booking at an
+  existing `scheduled_at` is rejected with `duplicate key value violates unique
+  constraint`; a normal booking through the UI still works.
+
+  *Status: migration written and pre-flighted; awaiting deploy + post-deploy
+  verification.*

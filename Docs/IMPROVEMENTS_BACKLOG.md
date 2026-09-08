@@ -269,18 +269,22 @@ revert the `Dockerfile` CMD comment work in BL-05 to a plain Build-Command note.
 
 ## C. Data integrity & correctness (from system analysis §6)
 
-### BL-11 — Add the booking active-slot unique index as a migration  ·  P1  ·  S  ·  TODO
+### BL-11 — Add the booking active-slot unique index as a migration  ·  P1  ·  S  ·  IN PROGRESS (written + pre-flighted; awaiting deploy + verify)
 
-`idx_bookings_unique_scheduled_active` (partial unique index on
-`bookings(scheduled_at) WHERE status != 'cancelled'`) is the DB-level backstop
-against double-booking a site visit (audit #9). It was created by hand on the
-**old Render** database and exists in **no migration** — so it was very likely
-lost in the Neon move, like the service-type constraint (#18) and `media_type`
-column (#38). Write migration `202401010000XX_add_booking_unique_slot_index.js`,
-pre-flight for existing duplicate active rows, apply, and verify
-`pg_indexes` in production shows it.
-**Acceptance:** inserting a second active booking for the same `scheduled_at`
-via raw SQL is rejected by the DB.
+`idx_bookings_unique_scheduled_active` — DB-level backstop against
+double-booking a site visit (audit #9), created by hand on old Render, **lost in
+the Neon move** (confirmed absent in `pg_indexes` on the live DB).
+
+**Done:** migration `20240101000020_add_booking_unique_slot_index.js` —
+`CREATE UNIQUE INDEX IF NOT EXISTS ... ON bookings (scheduled_at) WHERE
+status <> 'cancelled'`, predicate matched to `findConflict`. Pre-flighted
+against production: 0 groups of >1 non-cancelled bookings per `scheduled_at`
+(15 rows, 7 active) → builds cleanly. `node --check` + lint clean. Audit #72.
+
+**Remaining:**
+- Deploy under the BL-05 interim procedure (warm `/health`, push, watch log).
+- Verify: `pg_indexes` shows the index; `knex_migrations` has `20240101000020`;
+  a raw duplicate active `INSERT` is rejected; a normal booking still works.
 
 ### BL-12 — Automated off-site database backup  ·  P1  ·  S  ·  TODO
 
