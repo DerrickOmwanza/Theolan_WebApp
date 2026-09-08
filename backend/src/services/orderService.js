@@ -430,9 +430,13 @@ const OrderService = {
       );
     }
 
+    // Use the admin's explicit deposit if they gave one; otherwise default to
+    // 40%. `deposit_amount_kes` is `Joi.number().positive().allow(null).optional()`,
+    // so "not given" is either undefined or null — a `typeof === 'number'` check
+    // covers both without the `!= null` that fails the repo's strict eqeqeq rule.
     const deposit =
-      deposit_amount_kes != null
-        ? Number(deposit_amount_kes)
+      typeof deposit_amount_kes === 'number'
+        ? deposit_amount_kes
         : Math.round(Number(total_price_kes) * DEPOSIT_PERCENTAGE);
 
     if (deposit > Number(total_price_kes)) {

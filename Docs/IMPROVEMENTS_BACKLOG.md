@@ -563,16 +563,17 @@ add `Docs/**` and `frontend/**` (and `*.md` at root). Saves build minutes and
 avoids needless cold-start churn. Double-check `backend/**` and `Dockerfile` /
 `knexfile.js` / `package*.json` still trigger.
 
-### BL-32 — Backend `npm run lint` fails on a pre-existing `eqeqeq` error  ·  P2  ·  S  ·  TODO
+### BL-32 — Backend `npm run lint` fails on a pre-existing `eqeqeq` error  ·  P2  ·  S  ·  DONE
 
-`backend/src/services/orderService.js:434` uses `deposit_amount_kes != null`
-(from commit `a3bc002`); the eslint config is `eqeqeq: ["error", "always"]`, so
-`npm run lint` exits non-zero and **the CI `lint` job has been red ever since**.
-A red gate hides real errors. Fix: replace with an explicit
-`deposit_amount_kes !== null && deposit_amount_kes !== undefined` (the `!= null`
-is deliberately catching both — a bare `!== null` would let `undefined` through
-to `Number(undefined)` → `NaN`). Small, but has a test implication in
-`updatePricing`, so its own commit. Then confirm CI `lint` goes green.
+`orderService.js:434` used `deposit_amount_kes != null` vs
+`eqeqeq: ["error", "always"]`, so `npm run lint` exited non-zero — **CI `lint`
+red since commit `a3bc002`**.
+
+**Fixed** (audit #74): `updatePricing` now uses
+`typeof deposit_amount_kes === 'number' ? deposit_amount_kes : <40% default>`.
+Behaviourally identical (Joi `convert: true` guarantees number | null | undefined
+by the time the service sees it). `npm run lint` now **exits 0** (18 pre-existing
+`no-unused-vars` warnings remain — cleanup, not blocking).
 
 ---
 

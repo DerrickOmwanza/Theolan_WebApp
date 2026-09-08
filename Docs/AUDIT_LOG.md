@@ -1620,3 +1620,24 @@ never sending it either.
   pre-existing `eqeqeq` **error** in `orderService.js:434` (from commit
   `a3bc002`), so the CI `lint` job is red independently of this change — logged
   as BL-32.
+
+---
+
+### 74. Backend CI lint gate was red — one `eqeqeq` error ✅ (BL-32)
+
+- **Found while running `npm run lint` during BL-08.** `backend` lint exited
+  non-zero on a single error: `orderService.js:434`,
+  `deposit_amount_kes != null` vs the repo's `eqeqeq: ["error", "always"]`.
+  From commit `a3bc002` (the quote/pricing feature), so **the CI `lint` job has
+  been failing on every push since then** — a red gate hides new errors.
+- **Fix:** `updatePricing`'s deposit default now reads
+  `typeof deposit_amount_kes === 'number' ? deposit_amount_kes : <40% default>`.
+  Behaviourally identical: `updatePricingSchema` is
+  `Joi.number().positive().allow(null).optional()` and Joi runs with the default
+  `convert: true`, so by the time the service sees it the value is a number,
+  `null`, or `undefined` — never a string, and `!= null` vs `typeof === 'number'`
+  treat all three real cases the same. Dropped the now-redundant `Number(...)`.
+- **Verification:** `node --check` clean; `npm run lint` now **exits 0**
+  (0 errors, 18 pre-existing `no-unused-vars` warnings left alone). No test
+  covers `updatePricing`; the change is provably equivalent for every input Joi
+  can produce.
