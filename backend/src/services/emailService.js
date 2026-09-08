@@ -6,10 +6,13 @@ import { maskEmail } from '../utils/redact.js';
 // Email Service Configuration
 // ============================================================
 
-const EMAIL_HOST = process.env.SMTP_HOST || 'smtp.sendgrid.net';
-const EMAIL_PORT = parseInt(process.env.SMTP_PORT) || 587;
-const EMAIL_USER = process.env.SMTP_USER || 'apikey';
-const EMAIL_PASS = process.env.SMTP_PASS || process.env.SENDGRID_API_KEY;
+// Email goes through Brevo's SMTP relay (audit log #41). The port MUST be 2525:
+// Render blocks outbound 25 / 465 / 587 on free web services, and 587 fails as a
+// silent 120-second timeout with nothing useful in the logs (hard rule #1).
+const EMAIL_HOST = process.env.SMTP_HOST || 'smtp-relay.brevo.com';
+const EMAIL_PORT = parseInt(process.env.SMTP_PORT) || 2525;
+const EMAIL_USER = process.env.SMTP_USER; // Brevo SMTP login, e.g. 8xxxxxx@smtp-brevo.com
+const EMAIL_PASS = process.env.SMTP_PASS; // Brevo SMTP key — NOT the v3 API key
 // FROM_EMAIL is set on the host and must match a verified Brevo sender (audit
 // log #41). The fallback is the address that is actually verified today, not a
 // domain the business does not own (was `noreply@theolan.co.ke`).

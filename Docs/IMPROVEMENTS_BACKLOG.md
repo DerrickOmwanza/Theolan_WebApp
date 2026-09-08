@@ -594,16 +594,14 @@ ProfilePage) → fixed with `&apos;` / `!== null && !== undefined` (audit #79).
 `npm run lint` (frontend) now exits 0. Both CI lint jobs green. 3
 `no-unused-vars` warnings remain, non-blocking.
 
-### BL-38 — `emailService.js` SendGrid-era config fallbacks  ·  P3  ·  S  ·  TODO
+### BL-38 — `emailService.js` SendGrid-era config fallbacks  ·  P3  ·  S  ·  DONE
 
-Found during BL-33. `backend/src/services/emailService.js` lines 9–12 still
-default to SendGrid: `SMTP_HOST` → `smtp.sendgrid.net`, `SMTP_PORT` → `587`
-(**contradicts hard rule #1** — Render blocks 587, silent 120s timeout),
-`SMTP_USER` → `apikey`, `EMAIL_PASS` → `SENDGRID_API_KEY`. All overridden by
-Render env vars (Brevo relay, port 2525), so currently inert — but a wrong
-fallback that could bite in a fresh environment. Update the defaults to the
-Brevo values (`smtp-relay.brevo.com`, `2525`) and drop the `SENDGRID_API_KEY`
-reference. Trivial; bundle with BL-18 doc cleanup or BL-20 env audit.
+**Fixed** (audit #84): `emailService.js` defaults → Brevo
+(`smtp-relay.brevo.com`, **port 2525** not 587, dropped `apikey` /
+`SENDGRID_API_KEY`). `backend/.env.example` email block rewritten from SendGrid
+to Brevo with the port-2525 warning and `CONTACT_NOTIFY_EMAIL` documented.
+Inert in production (Render env overrides), so no behaviour change — removes a
+silent-failure trap for the next fresh environment. `node --check` + lint clean.
 
 ---
 

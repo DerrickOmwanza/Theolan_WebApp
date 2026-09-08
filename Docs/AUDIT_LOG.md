@@ -1888,3 +1888,30 @@ see audit #1).
 - **Verification:** `node --check` + full backend `npm run lint` (exit 0);
   grep confirms no functional `theolan.co.ke` left; `SITE_URL` trailing-slash
   join tested.
+
+---
+
+### 84. Email config: SendGrid-era fallbacks replaced with Brevo ✅ (BL-38)
+
+The project moved from SendGrid to Brevo in audit #41, but `emailService.js`
+still carried SendGrid defaults that were only masked by the Render env vars.
+
+- `emailService.js` lines 9–12:
+  - `SMTP_HOST` fallback `smtp.sendgrid.net` → `smtp-relay.brevo.com`
+  - `SMTP_PORT` fallback `587` → **`2525`** — 587 **contradicts hard rule #1**
+    (Render blocks it, silent 120 s timeout)
+  - `SMTP_USER` `|| 'apikey'` dropped (a SendGrid convention; Brevo's login is
+    `8xxxxxx@smtp-brevo.com` and has no generic default)
+  - `EMAIL_PASS` `|| process.env.SENDGRID_API_KEY` dropped — `SENDGRID_API_KEY`
+    is dead. `createTransporter` still guards on `!EMAIL_PASS`, so an unset key
+    still means "don't send" rather than a crash.
+- `backend/.env.example` — the email block was pure SendGrid
+  (`SENDGRID_API_KEY`, `smtp.sendgrid.net`, port `587`, `SMTP_USER=apikey`).
+  Rewritten to the Brevo values with the port-2525 warning inline, `FROM_EMAIL`
+  set to the verified sender, and the new optional `CONTACT_NOTIFY_EMAIL`
+  documented. A dev copying this file now gets a working starting point instead
+  of one that fails silently on Render.
+- All inert in production (Render env vars override everything), so no
+  behaviour change — this removes a trap for the next fresh environment.
+- **Verification:** `node --check` + backend `npm run lint` (exit 0); grep
+  confirms no functional SendGrid / port-587 references remain in `src/`.
