@@ -1576,3 +1576,44 @@ never sending it either.
 - **Also confirms BL-05's container-CMD migration path works end to end:** the
   new container ran `run-migrations.js`, applied migration 20, then started the
   server — first real migration through that path.
+
+---
+
+### 73. Public catalogue & gallery GETs made cacheable; `no-store` scoped (✅ BL-08)
+
+- **Before:** `server.js` set `Cache-Control: no-cache, no-store, must-revalidate`
+  on **every** `/api/` response, plus ETags disabled globally. Added long ago to
+  kill a bug where axios returned an *empty body* on a `304` revalidation. Blunt:
+  the public product catalogue and gallery — read-only, identical for every
+  visitor, changed only by an occasional admin edit — hit the (sleepy, single,
+  free) backend and the database on every single page view and every pagination
+  click.
+- **Change:** `src/middlewares/cache.js` —
+  - `noStore` — the unchanged default, now applied via
+    `app.use('/api/', noStore)`.
+  - `publicShortCache` — opts a route into `Cache-Control: public, max-age=60`,
+    applied to `GET /api/v1/products` and `GET /api/v1/products/gallery` only.
+- **Why it can't bring the 304 bug back:** `max-age` with **no** revalidation
+  directive and **no** ETag (ETags stay globally off). When the 60 s entry
+  expires the browser issues a plain GET, never a conditional one — there is no
+  `304` code path. And the header is only set on a **2xx** response (the wrapper
+  checks `res.statusCode`), so a transient 4xx/5xx is never cached — the
+  `no-store` default stands for those.
+- **Scope kept deliberately tight:** only the two genuinely-public, rarely-
+  changing GETs. Auth, orders, bookings, payments, admin and quote all keep
+  `no-store`. Booking `available-slots` left alone — it changes as people book.
+- **Payoff now vs later:** on the current free single instance the gain is
+  browser-side only (repeat views, fast pagination, opening/closing the gallery
+  lightbox which fetches `?limit=1000`). It compounds once a CDN or Redis sits in
+  front (BL-04 / BL-07) — `public` responses become shareable across users.
+- **Trade-off:** an admin catalogue edit can take up to 60 s to show on the
+  public page. Documented in the middleware. A hard refresh bypasses it.
+- **Verification:** `tests/cache.test.js` (5 cases: no-store default; public
+  header on 2xx; *not* cached on 500 with the upstream default intact; override
+  ordering; body still returned) — all pass. `node --check` + targeted lint
+  clean on the four touched files. Behaviour also confirmed by an isolated
+  driver script before the test was written.
+- **Noted, not caused here:** `backend npm run lint` already fails with one
+  pre-existing `eqeqeq` **error** in `orderService.js:434` (from commit
+  `a3bc002`), so the CI `lint` job is red independently of this change — logged
+  as BL-32.

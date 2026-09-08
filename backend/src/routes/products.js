@@ -2,6 +2,7 @@ import express from 'express';
 import ProductController from '../controllers/productController.js';
 import { protect, authorize } from '../middlewares/authMiddleware.js';
 import { uploadSingleFile } from '../middlewares/uploadMiddleware.js';
+import { publicShortCache } from '../middlewares/cache.js';
 
 const router = express.Router();
 
@@ -15,7 +16,7 @@ const router = express.Router();
  * @access  Public
  * @query   category, finish, sort_by, limit, offset
  */
-router.get('/', ProductController.getProducts);
+router.get('/', publicShortCache, ProductController.getProducts);
 
 /**
  * @route   GET /api/v1/products/gallery
@@ -23,7 +24,7 @@ router.get('/', ProductController.getProducts);
  * @access  Public
  * @query   category, finish, search, limit, offset
  */
-router.get('/gallery', ProductController.getGallery);
+router.get('/gallery', publicShortCache, ProductController.getGallery);
 
 // ============================================================
 // ADMIN ENDPOINTS (require admin auth)

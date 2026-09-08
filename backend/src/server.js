@@ -9,6 +9,7 @@ import { redis, closeRedis } from './config/redis.js';
 import { initSentry, setSentryUser } from './config/sentry.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import logger, { requestLogger } from './middlewares/logger.js';
+import { noStore } from './middlewares/cache.js';
 import { authRoutes } from './routes/auth.js';
 import { bookingRoutes } from './routes/bookings.js';
 import { quoteRoutes } from './routes/quote.js';
@@ -163,11 +164,10 @@ app.use(requestLogger);
 // which cause axios to return empty cached data
 app.set('etag', false);
 
-// Set cache control headers for API routes
-app.use('/api/', (req, res, next) => {
-  res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
-  next();
-});
+// Cache policy: no-store by default for every API response. A small set of
+// public, read-only GET routes opt back in with `publicShortCache` at the route
+// level (products catalogue, gallery). See middlewares/cache.js.
+app.use('/api/', noStore);
 
 // ============================================================
 // HEALTH CHECK

@@ -221,13 +221,23 @@ Optional follow-on: cache `GET /products` and `GET /products/gallery`
 (highest-volume public reads, change rarely).
 **Depends on:** BL-04 landing first is ideal but not required.
 
-### BL-08 — Scope the `Cache-Control: no-store` header off public GET routes  ·  P1  ·  S  ·  TODO
+### BL-08 — Scope the `Cache-Control: no-store` header off public GET routes  ·  P1  ·  S  ·  DONE
 
-`server.js` sets `Cache-Control: no-cache, no-store, must-revalidate` on **all**
-`/api/*` responses (added to fix an axios 304 bug). This blocks any CDN/browser
-caching of the public catalogue and gallery. Scope it to authenticated/mutable
-routes; allow a short TTL + `ETag` on public product/gallery GETs. Verify the
-original 304/empty-data bug does not return (audit note in `server.js:162`).
+`server.js` set `no-store` on **all** `/api/*` responses (to kill an axios-304
+empty-body bug), blocking any caching of the public catalogue/gallery.
+
+**Shipped** (audit #73): `src/middlewares/cache.js` — `noStore` stays the
+default; `publicShortCache` opts `GET /api/v1/products` and
+`GET /api/v1/products/gallery` into `Cache-Control: public, max-age=60`. Uses
+plain `max-age`, **no** revalidation, **no** ETag (ETags stay globally off) → no
+`304` code path, so the old bug can't recur. Header only set on a **2xx**
+response, so errors are never cached. Everything else keeps `no-store`.
+5 unit tests in `tests/cache.test.js`, all green. `node --check` + lint clean on
+the touched files.
+
+Deliberately **did not** add `ETag`/conditional requests (the whole point of the
+original fix was to avoid them). Payoff is browser-side now; compounds with a
+CDN/Redis (BL-04 / BL-07).
 
 ### BL-09 — External uptime monitoring on `/health`  ·  P1  ·  S  ·  TODO
 
@@ -544,6 +554,26 @@ Long-standing open item (audit #3): `VITE_API_BASE_URL` (Vercel), `CORS_ORIGIN`
 dashboard values. Do a full env-var audit before launch; document the canonical
 set in `Docs/DEPLOYMENT_GUIDE.md`.
 
+### BL-31 — Set Render Build Filters so docs/frontend commits don't redeploy the backend  ·  P3  ·  S  ·  TODO
+
+Every push to `main` triggers a full ~8-min Docker rebuild + deploy of the
+backend, even for `Docs/**` or `frontend/**`-only commits (which can't affect
+it). Render → the backend service → Settings → **Build Filters → Ignored Paths**:
+add `Docs/**` and `frontend/**` (and `*.md` at root). Saves build minutes and
+avoids needless cold-start churn. Double-check `backend/**` and `Dockerfile` /
+`knexfile.js` / `package*.json` still trigger.
+
+### BL-32 — Backend `npm run lint` fails on a pre-existing `eqeqeq` error  ·  P2  ·  S  ·  TODO
+
+`backend/src/services/orderService.js:434` uses `deposit_amount_kes != null`
+(from commit `a3bc002`); the eslint config is `eqeqeq: ["error", "always"]`, so
+`npm run lint` exits non-zero and **the CI `lint` job has been red ever since**.
+A red gate hides real errors. Fix: replace with an explicit
+`deposit_amount_kes !== null && deposit_amount_kes !== undefined` (the `!= null`
+is deliberately catching both — a bare `!== null` would let `undefined` through
+to `Number(undefined)` → `NaN`). Small, but has a test implication in
+`updatePricing`, so its own commit. Then confirm CI `lint` goes green.
+
 ---
 
 ## F. Client-blocked items (tracking only — no code work)
@@ -576,7 +606,9 @@ set in `Docs/DEPLOYMENT_GUIDE.md`.
    (`ee87226`) + verified on the live DB. Also proved the BL-05 migration path
    works.
 5. **BL-20** — env-var audit.
-6. **BL-08** — cache-header scoping.
+6. ~~**BL-08** — cache-header scoping.~~ ✅ **DONE** (audit #73) — public
+   catalogue/gallery GETs now `public, max-age=60`; everything else `no-store`;
+   5 unit tests. Surfaced BL-31 (Render build filters) and BL-32 (red CI lint).
 7. **BL-27 / BL-28** — documents & reporting epic. Start once BL-26a/BL-26b are
    answered. Build the shared PDF/Excel foundation once: do **BL-28** CSV+Excel
    first (fastest value, low risk), then **BL-27** one document type end-to-end,
