@@ -23,7 +23,7 @@ export default function FeaturedProjects() {
 
   if (isLoading) {
     return (
-      <section className="py-12 bg-gradient-to-b from-charcoal-900 to-charcoal-800">
+      <section className="py-12 bg-charcoal-800 border-y border-charcoal-600">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-center py-12">
             <LoadingSpinner />
@@ -42,7 +42,7 @@ export default function FeaturedProjects() {
   const isVideo = (photo) => isGalleryVideo(photo);
 
   return (
-    <section className="py-12 bg-gradient-to-b from-charcoal-900 to-charcoal-800">
+    <section className="py-12 bg-charcoal-800 border-y border-charcoal-600">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-10">
           <h2 className="text-3xl font-heading font-bold text-warmwhite mb-3">

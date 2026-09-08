@@ -454,6 +454,14 @@ controls on mobile — category, finish, search, clear — so ~280px). **Fixed**
 (audit #81): identical compact "Filters" toggle + count + overlay panel; desktop
 inline row unchanged. Browser-verified at 375px.
 
+### BL-37 — Gallery hero and "Featured Projects" had no visual separation  ·  P3  ·  S  ·  DONE
+
+Client: the two blocks blended together, unlike the hero→section split on
+About / Contact / Products. Cause: `FeaturedProjects` used a `charcoal-900→800`
+gradient whose top matched the hero. **Fixed** (audit #82): solid
+`bg-charcoal-800 border-y border-charcoal-600`, matching the site's hero→content
+pattern. Browser-verified desktop + mobile.
+
 ### BL-13 — Link previews (WhatsApp/Facebook/LinkedIn) show a generic card for every page  ·  P2  ·  L  ·  TODO
 
 Client-rendered SPA: social scrapers read only static `index.html`, so every

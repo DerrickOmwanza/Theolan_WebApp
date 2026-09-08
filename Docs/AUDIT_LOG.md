@@ -1829,3 +1829,23 @@ Client asked for the #80 treatment on `GalleryPage.jsx` too — it had the same
 - The two pages now share the pattern but each keeps its own component copy
   (Products has a sort dropdown + a product count, Gallery has a search box) —
   not worth a shared abstraction for two call sites.
+
+---
+
+### 82. Gallery page — hero and "Featured Projects" had no visual break ✅ (BL-37)
+
+- **Client, from the live site:** the Gallery hero ("Our Work / Project Gallery
+  / …") ran straight into the "Featured Projects" block with no separation,
+  unlike About / Contact / Products where the hero is a dark band and the next
+  section steps to a lighter tone with a divider.
+- **Cause:** `FeaturedProjects.jsx` used
+  `bg-gradient-to-b from-charcoal-900 to-charcoal-800` — its *top* edge is
+  `charcoal-900`, identical to the hero, so the seam was invisible.
+- **Fix:** `FeaturedProjects` section is now solid `bg-charcoal-800` with
+  `border-y border-charcoal-600` — matching the site pattern (hero `charcoal-900`
+  → content `charcoal-800` + a `charcoal-600` rule, exactly as `AboutPage`'s
+  hero→stats). Both the loading and loaded states.
+- Component is only used on the Gallery page, so the change is scoped.
+- **Verified in the browser** at desktop and 375 px: clear divider + tone step
+  between the hero and Featured Projects, and a matching bottom rule against the
+  sticky filter bar. `eslint` + `npm run build` clean.
