@@ -1612,7 +1612,10 @@ never sending it either.
   header on 2xx; *not* cached on 500 with the upstream default intact; override
   ordering; body still returned) — all pass. `node --check` + targeted lint
   clean on the four touched files. Behaviour also confirmed by an isolated
-  driver script before the test was written.
+  driver script before the test was written. **Confirmed in production after
+  deploy (`5a69390`):** `GET /api/v1/products` and `.../products/gallery` return
+  `Cache-Control: public, max-age=60` with **no `ETag`**; a non-public route
+  (`GET /orders` → 401) keeps `no-cache, no-store, must-revalidate`.
 - **Noted, not caused here:** `backend npm run lint` already fails with one
   pre-existing `eqeqeq` **error** in `orderService.js:434` (from commit
   `a3bc002`), so the CI `lint` job is red independently of this change — logged
