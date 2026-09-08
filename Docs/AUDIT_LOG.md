@@ -1915,3 +1915,48 @@ still carried SendGrid defaults that were only masked by the Render env vars.
   behaviour change — this removes a trap for the next fresh environment.
 - **Verification:** `node --check` + backend `npm run lint` (exit 0); grep
   confirms no functional SendGrid / port-587 references remain in `src/`.
+
+---
+
+### 85. Environment variable audit ✅ (BL-20)
+
+Long-standing open item (audit #3). Read every `process.env.*` /
+`import.meta.env.*` in the codebase and produced **`Docs/ENV_VARS.md`** — the
+authoritative list: each var, whether it's required, its production value or
+where to get it, and the exact failure mode when it's wrong. Supersedes the
+stale env tables in `DEPLOYMENT_GUIDE.md`, which got a "partly superseded"
+header pointing at the new docs.
+
+**Verified live (8 Sep):**
+
+- `GET /health` → `environment: production`, `database: healthy`,
+  `redis: "disabled"` (confirms `REDIS_HOST` unset — expected).
+- CORS: `Origin: https://theolan-web-app-qour.vercel.app` → `200` with the
+  origin echoed; `Origin: https://evil.example.com` → `403 Forbidden`. So
+  `CORS_ORIGIN` on Render includes the Vercel URL and the allow-list is
+  enforced. (Closes the audit #3 concern about `CORS_ORIGIN`.)
+- `frontend/.env.production` (git-tracked) carries
+  `VITE_API_BASE_URL=https://olan-backend-alsj.onrender.com/api/v1`.
+
+**Bugs / drift found and fixed:**
+
+- **`backend/scripts/verify-cloudinary.js` checked the wrong var names**
+  (`CLOUDINARY_KEY` / `CLOUDINARY_SECRET`) — the app uses
+  `CLOUDINARY_API_KEY` / `_API_SECRET`. It also never called
+  `cloudinary.config()`, so it could not have worked. Rewritten to mirror
+  `services/cloudinary.js` and use `cloudinary.api.ping()`.
+- **`.env.example` (both):** removed dead vars — `FRONTEND_URL_PROD`,
+  `NGROK_AUTHTOKEN`, `SENDGRID_API_KEY` (already gone from code in #84),
+  `VITE_APP_NAME`. Added the ones the code reads but the example omitted —
+  `DATABASE_URL` (with the "prod uses DB_* not this" note), `CORS_ORIGIN_PATTERNS`.
+  Fixed stale example values: `SAFARICOM_CALLBACK_URL` and the
+  `VITE_API_BASE_URL` production comment pointed at `api.olanallumint.co.ke`,
+  which does not exist → the real Render host.
+- **Documented gotcha:** with `NODE_ENV=production`, `knexfile.js` uses the
+  individual `DB_*` vars, **not** `DATABASE_URL` (the URL is only parsed for
+  dev/staging/test). Both are set on Render belt-and-braces; only `DB_*` matter.
+
+**Left for the client / dashboard access** — a checklist at the end of
+`ENV_VARS.md` (is `DB_HOST` the `-pooler` host, is `SMTP_PORT` exactly 2525, is
+`AFRICASTALKING_SENDER_ID` still blank, are the Sentry DSNs set, remove the dead
+vars, etc.). These can only be ticked with Render/Vercel access.

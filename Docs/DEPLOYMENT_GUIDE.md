@@ -1,3 +1,20 @@
+> ## ⚠️ PARTLY SUPERSEDED (June 2026)
+> This guide predates the current infrastructure. **The backend is on Render**
+> (Docker service, not Railway), **email is Brevo** (not SendGrid), and the
+> database is **Neon**. The environment-variable tables below are out of date.
+>
+> **Current references:**
+> - **[ENV_VARS.md](ENV_VARS.md)** — the authoritative list of every env var,
+>   where it's set, and what breaks if it's wrong (BL-20)
+> - **[HANDOVER_OPERATIONS.md](HANDOVER_OPERATIONS.md)** — Render specifics,
+>   the migration deploy step (§9), third-party limits
+> - **[SYSTEM_ANALYSIS_2026-09.md](SYSTEM_ANALYSIS_2026-09.md)** §3.4 / §7 —
+>   deployment mechanics and the hosting plan
+>
+> The DNS / monitoring / rollback sections below are still broadly useful.
+
+---
+
 # Deployment Guide - Theolan Aluminium International Ltd
 
 **Last Updated:** June 20, 2026

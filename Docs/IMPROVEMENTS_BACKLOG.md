@@ -541,12 +541,24 @@ Credential was for the dead Render DB (audit #59), so low risk, but the rule is
 rotate-not-delete. Decide whether a history rewrite (`git filter-repo` +
 force-push) is worth it or whether to just document it as accepted.
 
-### BL-20 — Verify production environment variables against dashboards  ·  P1  ·  S  ·  TODO
+### BL-20 — Verify production environment variables against dashboards  ·  P1  ·  S  ·  DONE (code side) + client checklist
 
-Long-standing open item (audit #3): `VITE_API_BASE_URL` (Vercel), `CORS_ORIGIN`
-/ `CORS_ORIGIN_PATTERNS` (Render) have never been confirmed against the actual
-dashboard values. Do a full env-var audit before launch; document the canonical
-set in `Docs/DEPLOYMENT_GUIDE.md`.
+**Done** (audit #85): read every `process.env.*` / `import.meta.env.*` and wrote
+**`Docs/ENV_VARS.md`** — every var, required?, prod value/source, failure mode.
+`DEPLOYMENT_GUIDE.md` marked partly-superseded.
+
+**Verified live:** `/health` → `production` + DB healthy + `redis: disabled`;
+CORS enforced (Vercel origin `200`, others `403`) — closes the audit #3
+`CORS_ORIGIN` concern; `.env.production` carries the right `VITE_API_BASE_URL`.
+
+**Fixed on the way:** `verify-cloudinary.js` checked the wrong var names (and
+never `.config()`'d) → rewritten; removed dead vars from both `.env.example`
+(`FRONTEND_URL_PROD`, `NGROK_AUTHTOKEN`, `SENDGRID_API_KEY`, `VITE_APP_NAME`);
+added `DATABASE_URL` / `CORS_ORIGIN_PATTERNS`; fixed stale example URLs.
+
+**Still needs Render/Vercel dashboard access** — the checklist at the end of
+`ENV_VARS.md` (`-pooler` host, `SMTP_PORT=2525`, `AFRICASTALKING_SENDER_ID`
+blank, Sentry DSNs, remove dead vars).
 
 ### BL-31 — Set Render Build Filters so docs/frontend commits don't redeploy the backend  ·  P3  ·  S  ·  TODO
 
