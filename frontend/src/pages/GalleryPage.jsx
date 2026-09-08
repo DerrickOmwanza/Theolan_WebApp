@@ -180,6 +180,13 @@ export default function GalleryPage() {
     setPage(0);
   };
 
+  const activeFilterCount = [category, finish, search].filter(Boolean).length;
+
+  // Same treatment as the Products page (audit #80 / BL-35): on phones the
+  // stacked filters ate a third of the sticky viewport, so they collapse behind
+  // a "Filters" toggle. Desktop keeps all controls inline. Audit #81 / BL-36.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   // Total from API response
   const total = data?.data?.pagination?.total || 0;
 
@@ -252,10 +259,74 @@ export default function GalleryPage() {
       {/* Featured Projects */}
       <FeaturedProjects />
 
-      {/* Filters - Unified responsive layout with custom dropdowns */}
+      {/* Filters */}
       <section className="border-b border-charcoal-600 bg-charcoal-800 sticky top-16 z-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex flex-col md:flex-row md:items-center gap-4">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 md:py-4">
+          {/* ---- MOBILE: compact bar — a Filters toggle + the result count ---- */}
+          <div className="flex items-center justify-between gap-3 md:hidden">
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((open) => !open)}
+              aria-expanded={filtersOpen}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-md bg-charcoal-700 border border-charcoal-600 text-sm text-warmwhite hover:border-cobalt/50 transition-colors"
+            >
+              <svg className="w-4 h-4 text-silver-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h18M7 12h10M11 20h2" />
+              </svg>
+              Filters
+              {activeFilterCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full bg-cobalt text-warmwhite text-xs font-medium">
+                  {activeFilterCount}
+                </span>
+              )}
+              <svg className={`w-4 h-4 text-silver-400 transition-transform ${filtersOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            <span className="text-sm text-silver-500 flex-shrink-0">
+              {displayTotal > 0 ? `${displayPhotos.length} of ${displayTotal}` : "No projects"}
+            </span>
+          </div>
+
+          {/* MOBILE: the controls, revealed on demand. Absolutely positioned so
+              opening them overlays the grid instead of shoving it down. */}
+          {filtersOpen && (
+            <div className="md:hidden absolute inset-x-0 top-full bg-charcoal-800 border-b border-charcoal-600 shadow-xl px-4 py-4 space-y-3 z-30">
+              <CustomSelect
+                value={category}
+                onChange={(value) => setFilter("category", value)}
+                options={CATEGORIES}
+              />
+              <CustomSelect
+                value={finish}
+                onChange={(value) => setFilter("finish", value)}
+                options={FINISHES}
+              />
+              <input
+                type="text"
+                placeholder="Search projects..."
+                value={search}
+                onChange={(e) => setFilter("search", e.target.value)}
+                className="input-field w-full text-sm h-9"
+              />
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchParams({});
+                    setPage(0);
+                    setFiltersOpen(false);
+                  }}
+                  className="text-sm text-silver-400 hover:text-warmwhite underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* ---- DESKTOP: all controls inline ---- */}
+          <div className="hidden md:flex md:items-center gap-4">
             <CustomSelect
               value={category}
               onChange={(value) => setFilter("category", value)}
@@ -273,13 +344,14 @@ export default function GalleryPage() {
               onChange={(e) => setFilter("search", e.target.value)}
               className="input-field flex-1 md:min-w-[200px] text-sm h-9"
             />
-            {(category || finish || search) && (
+            {activeFilterCount > 0 && (
               <button
+                type="button"
                 onClick={() => {
                   setSearchParams({});
                   setPage(0);
                 }}
-                className="text-sm text-silver-400 hover:text-warmwhite underline w-full md:w-auto"
+                className="text-sm text-silver-400 hover:text-warmwhite underline whitespace-nowrap"
               >
                 Clear filters
               </button>

@@ -447,6 +447,13 @@ the sticky filter bar ate ~230px of a ~730px viewport — "not professional".
 open in an absolutely-positioned panel that overlays the grid. Desktop unchanged.
 Browser-verified at 375px.
 
+### BL-36 — Same collapsible mobile filter bar on the Gallery page  ·  P2  ·  S  ·  DONE
+
+Client asked for the BL-35 treatment on `GalleryPage.jsx` (it had 4 stacked
+controls on mobile — category, finish, search, clear — so ~280px). **Fixed**
+(audit #81): identical compact "Filters" toggle + count + overlay panel; desktop
+inline row unchanged. Browser-verified at 375px.
+
 ### BL-13 — Link previews (WhatsApp/Facebook/LinkedIn) show a generic card for every page  ·  P2  ·  L  ·  TODO
 
 Client-rendered SPA: social scrapers read only static `index.html`, so every

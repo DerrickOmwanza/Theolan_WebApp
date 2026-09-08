@@ -1807,3 +1807,25 @@ Frontend twin of #74/BL-32. `frontend/npm run lint` exited non-zero, so the CI
   Filters overlays the panel; picking "Doors" → badge shows "1", count →
   "4 of 4", URL `?category=doors`; Clear filters resets and closes; desktop
   layout unchanged. `eslint` + `npm run build` clean.
+
+---
+
+### 81. Same collapsible mobile filter bar on the Gallery page ✅ (BL-36)
+
+Client asked for the #80 treatment on `GalleryPage.jsx` too — it had the same
+`flex-col md:flex-row` sticky bar but with **four** stacked controls on mobile
+(category, finish, a text search, clear), so the footprint was even worse
+(~280 px).
+
+- Mobile (`< md`): compact `Filters` toggle + active-count badge (counts
+  category / finish / search) + a `"16 of 57"` result count. The two selects,
+  the search box and Clear open in the same absolutely-positioned overlay panel.
+- Desktop (`md+`): the inline row is unchanged — DOM check at 1280 px confirms
+  the mobile bar is `display:none` and the desktop row is `display:flex` with all
+  3 controls.
+- **Verified in the browser at 375 px:** compact bar sticks; panel overlays;
+  finish → "Black" gave badge "1", count "12 of 12", `?finish=black`, filtered
+  grid behind the panel; Clear resets + closes. `eslint` + `npm run build` clean.
+- The two pages now share the pattern but each keeps its own component copy
+  (Products has a sort dropdown + a product count, Gallery has a search box) —
+  not worth a shared abstraction for two call sites.
