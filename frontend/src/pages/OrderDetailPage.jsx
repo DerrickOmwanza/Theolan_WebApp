@@ -586,8 +586,30 @@ export default function OrderDetailPage() {
   const remaining = order
     ? parseFloat(order.total_price_kes) - parseFloat(order.paid_amount_kes)
     : 0;
+
+  // A `quoted` order has TWO sub-states that look identical in `status`:
+  //   • not yet priced  → deposit_amount_kes is null. The figure on screen is
+  //     the customer's own calculator ESTIMATE. There is nothing official to
+  //     pay yet — an admin sets the real price after the site visit.
+  //   • priced          → deposit_amount_kes is set. The 40% deposit is now due.
+  // `updatePricing` leaves the order at `status: 'quoted'` and only fills in
+  // deposit_amount, so that field — not the status — is what says "payable".
+  // Without this guard the Pay button showed on an unpriced quote and asked for
+  // the full estimate, contradicting the "Estimate only" banner right beside it
+  // and the client's deposit-after-pricing model.
+  const isPriced =
+    order?.deposit_amount_kes !== null &&
+    order?.deposit_amount_kes !== undefined;
+  // Payment stays available on an INSTALLED order while a balance is still
+  // owed (BL-29): a job can reach 'installed' with money outstanding — status
+  // is advanced by staff independently of payment — and the customer must
+  // still have a way to settle it. Only a cancelled order, or an unpriced
+  // quote, has genuinely nothing to pay.
   const canPay =
-    order && !isCancelled && remaining > 0 && order.status !== "installed";
+    order &&
+    !isCancelled &&
+    remaining > 0 &&
+    (order.status !== "quoted" || isPriced);
 
   // Mirrors the same calculation inside PaymentModal. Until the 40% deposit is
   // met, what the customer owes NOW is the outstanding deposit, not the whole
@@ -693,10 +715,7 @@ export default function OrderDetailPage() {
                 d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"
               />
             </svg>
-            Pay{" "}
-            {remaining === parseFloat(order.total_price_kes)
-              ? "Deposit"
-              : "Balance"}
+            Pay {order.status === "quoted" ? "Deposit" : "Balance"}
           </button>
         )}
       </div>
