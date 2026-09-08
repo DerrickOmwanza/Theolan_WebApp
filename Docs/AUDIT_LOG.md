@@ -1783,3 +1783,27 @@ Frontend twin of #74/BL-32. `frontend/npm run lint` exited non-zero, so the CI
 - **Verification:** `npm run lint` (frontend) now **exits 0**; `npm run build`
   clean. Backend lint was already green (#74), so both CI lint jobs now pass.
 - 3 `no-unused-vars` warnings remain (non-blocking).
+
+---
+
+### 80. Products page — mobile filter bar ate a third of the screen ✅ (BL-35)
+
+- **Reported by the client** from the live phone deployment: the Products page
+  filter bar is `sticky`, and on a phone the three dropdowns
+  (`flex-col md:flex-row`) stacked into ~230 px of a ~730 px viewport plus a
+  product-count line — "covering almost half the phone view", "a nagging
+  effect", "not professional". Sticky itself was fine; the footprint was not.
+- **Fix (`ProductsPage.jsx`, mobile only — `< md`):** the sticky bar is now a
+  single compact row — a **"Filters" toggle** (with an active-count badge) plus
+  the result count. The three dropdowns live in a panel that is revealed on tap,
+  **absolutely positioned** (`top-full`) so opening it overlays the grid instead
+  of shoving it down. "Clear filters" sits in the panel and also closes it.
+  Selecting a filter keeps the panel open so several can be set in a row.
+- **Desktop (`md+`) is untouched** — all three dropdowns stay inline, always
+  visible, with the count on the right.
+- Compact bar is ~56 px vs the old ~230 px, so a whole product card is visible
+  below the sticky header while scrolling.
+- **Verified in the browser at 375 px:** compact bar sticks correctly; tapping
+  Filters overlays the panel; picking "Doors" → badge shows "1", count →
+  "4 of 4", URL `?category=doors`; Clear filters resets and closes; desktop
+  layout unchanged. `eslint` + `npm run build` clean.

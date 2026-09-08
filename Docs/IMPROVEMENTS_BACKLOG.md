@@ -438,6 +438,15 @@ and the UI polish. Do CSV + Excel first (fastest value), PDF second.
 
 ## D. Bugs & UX issues to investigate/fix
 
+### BL-35 — Products page: sticky filter bar covers a third of the phone screen  ·  P2  ·  S  ·  DONE
+
+Client-reported from the live phone deployment: the three stacked dropdowns in
+the sticky filter bar ate ~230px of a ~730px viewport — "not professional".
+**Fixed** (audit #80): on mobile the sticky bar is now one compact row (a
+"Filters" toggle with an active-count badge + the result count); the dropdowns
+open in an absolutely-positioned panel that overlays the grid. Desktop unchanged.
+Browser-verified at 375px.
+
 ### BL-13 — Link previews (WhatsApp/Facebook/LinkedIn) show a generic card for every page  ·  P2  ·  L  ·  TODO
 
 Client-rendered SPA: social scrapers read only static `index.html`, so every

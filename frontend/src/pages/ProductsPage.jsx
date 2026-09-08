@@ -39,6 +39,15 @@ export default function ProductsPage() {
   const filterSort = searchParams.get("sort_by") || "";
   const filterPage = parseInt(searchParams.get("page") || "1", 10);
 
+  const activeFilterCount = [filterCategory, filterFinish, filterSort].filter(
+    Boolean,
+  ).length;
+
+  // On phones the three stacked dropdowns took up ~a third of the screen while
+  // sticky, so they now collapse behind a "Filters" button (sticky bar stays a
+  // single compact row). Desktop keeps all three inline. Audit #80 / BL-35.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
   // Pagination state - using 1-based numbering for display
   const ITEMS_PER_PAGE = 12;
 
@@ -214,41 +223,95 @@ export default function ProductsPage() {
 
       {/* Filters */}
       <section className="border-b border-charcoal-600 bg-charcoal-800 sticky top-16 z-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          {/* Mobile: stacked vertically, Desktop: horizontal */}
-          <div className="flex flex-col md:flex-row md:items-center gap-4">
-            {/* Category dropdown */}
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 md:py-4">
+          {/* ---- MOBILE: compact bar — a Filters toggle + the result count ---- */}
+          <div className="flex items-center justify-between gap-3 md:hidden">
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((open) => !open)}
+              aria-expanded={filtersOpen}
+              className="inline-flex items-center gap-2 px-3 py-2 rounded-md bg-charcoal-700 border border-charcoal-600 text-sm text-warmwhite hover:border-cobalt/50 transition-colors"
+            >
+              <svg className="w-4 h-4 text-silver-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4h18M7 12h10M11 20h2" />
+              </svg>
+              Filters
+              {activeFilterCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full bg-cobalt text-warmwhite text-xs font-medium">
+                  {activeFilterCount}
+                </span>
+              )}
+              <svg className={`w-4 h-4 text-silver-400 transition-transform ${filtersOpen ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+            <span className="text-sm text-silver-500 flex-shrink-0">
+              {totalProducts > 0 ? `${products.length} of ${totalProducts}` : "No products"}
+            </span>
+          </div>
+
+          {/* MOBILE: the dropdowns, revealed on demand. Absolutely positioned so
+              opening them overlays the grid instead of shoving it down. */}
+          {filtersOpen && (
+            <div className="md:hidden absolute inset-x-0 top-full bg-charcoal-800 border-b border-charcoal-600 shadow-xl px-4 py-4 space-y-3 z-30">
+              <CustomSelect
+                value={filterCategory}
+                onChange={(value) => setFilter("category", value)}
+                options={CATEGORIES}
+              />
+              <CustomSelect
+                value={filterFinish}
+                onChange={(value) => setFilter("finish", value)}
+                options={FINISHES}
+              />
+              <CustomSelect
+                value={filterSort}
+                onChange={(value) => setFilter("sort_by", value)}
+                options={SORT_OPTIONS}
+              />
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchParams({});
+                    setFiltersOpen(false);
+                  }}
+                  className="text-sm text-silver-400 hover:text-warmwhite underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* ---- DESKTOP: all three inline, always visible ---- */}
+          <div className="hidden md:flex md:items-center gap-4">
             <CustomSelect
               value={filterCategory}
               onChange={(value) => setFilter("category", value)}
               options={CATEGORIES}
             />
-            {/* Finish dropdown */}
             <CustomSelect
               value={filterFinish}
               onChange={(value) => setFilter("finish", value)}
               options={FINISHES}
             />
-            {/* Sort dropdown */}
             <CustomSelect
               value={filterSort}
               onChange={(value) => setFilter("sort_by", value)}
               options={SORT_OPTIONS}
             />
-            {/* Clear filters button - hidden on mobile if no filters */}
-            {(filterCategory || filterFinish || filterSort) && (
+            {activeFilterCount > 0 && (
               <button
-                onClick={() => {
-                  setSearchParams({});
-                }}
-                className="text-sm text-silver-400 hover:text-warmwhite underline w-full md:w-auto"
+                type="button"
+                onClick={() => setSearchParams({})}
+                className="text-sm text-silver-400 hover:text-warmwhite underline whitespace-nowrap"
               >
                 Clear filters
               </button>
             )}
-            {/* Product count - always visible, no margin on mobile */}
-            <span className="text-sm text-silver-500 w-full md:ml-auto">
-              {totalProducts > 0 ? products.length + " of " + totalProducts + " products" : "No products"}
+            <span className="text-sm text-silver-500 ml-auto whitespace-nowrap">
+              {totalProducts > 0 ? `${products.length} of ${totalProducts} products` : "No products"}
             </span>
           </div>
         </div>
