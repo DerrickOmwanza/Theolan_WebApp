@@ -10,7 +10,16 @@ const EMAIL_HOST = process.env.SMTP_HOST || 'smtp.sendgrid.net';
 const EMAIL_PORT = parseInt(process.env.SMTP_PORT) || 587;
 const EMAIL_USER = process.env.SMTP_USER || 'apikey';
 const EMAIL_PASS = process.env.SMTP_PASS || process.env.SENDGRID_API_KEY;
-const FROM_EMAIL = process.env.FROM_EMAIL || 'noreply@theolan.co.ke';
+// FROM_EMAIL is set on the host and must match a verified Brevo sender (audit
+// log #41). The fallback is the address that is actually verified today, not a
+// domain the business does not own (was `noreply@theolan.co.ke`).
+const FROM_EMAIL = process.env.FROM_EMAIL || 'theolanalumint25@gmail.com';
+
+// Public site base URL for links inside emails. Set FRONTEND_URL on the host;
+// the fallback is the domain being registered (BL-23) and matches the invite
+// links built in adminController.js. Trailing slash trimmed so `${SITE_URL}/x`
+// never doubles up.
+const SITE_URL = (process.env.FRONTEND_URL || 'https://olanallumint.co.ke').replace(/\/+$/, '');
 
 // Create transporter
 const createTransporter = () => {
@@ -56,7 +65,7 @@ const templates = {
       <p><strong>Status:</strong> ${data.status}</p>
       <p><strong>Payment:</strong> ${data.payment_status}</p>
       ${data.notes ? `<p>${data.notes}</p>` : ''}
-      <p>Track your order at <a href="https://theolan.co.ke/orders/${data.id}">theolan.co.ke</a></p>
+      <p><a href="${SITE_URL}/orders/${data.id}">Track your order</a></p>
     `
   }),
 

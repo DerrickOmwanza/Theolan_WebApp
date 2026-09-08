@@ -6,7 +6,13 @@ const ContactService = {
   createContactMessage: async (contactData) => {
     const message = await ContactModel.create(contactData);
 
-    const businessEmail = process.env.FROM_EMAIL || 'noreply@theolan.co.ke';
+    // Where new enquiries land. A `noreply@` address is a poor default for
+    // something a human must read, and `theolan.co.ke` is not the business's
+    // domain — fall back to the real, monitored inbox (BL-33 / audit #83).
+    const businessEmail =
+      process.env.CONTACT_NOTIFY_EMAIL ||
+      process.env.FROM_EMAIL ||
+      'theolanalumint25@gmail.com';
     EmailService.sendAdminAlert(businessEmail, {
       title: 'New Contact Message',
       message: '<p><strong>Name:</strong> ' + contactData.name + '</p><p><strong>Email:</strong> ' + contactData.email + '</p>' + (contactData.phone ? '<p><strong>Phone:</strong> ' + contactData.phone + '</p>' : '') + '<p><strong>Subject:</strong> ' + contactData.subject + '</p><p><strong>Message:</strong></p><p>' + contactData.message.replace(/\n/g, '<br>') + '</p>',

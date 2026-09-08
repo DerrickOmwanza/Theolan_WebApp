@@ -1853,3 +1853,38 @@ Client asked for the #80 treatment on `GalleryPage.jsx` too — it had the same
 - **Verified in the browser** at desktop and 375 px: clear divider + tone step
   between the hero and Featured Projects, and a matching bottom rule against the
   sticky filter bar. `eslint` + `npm run build` clean.
+
+---
+
+### 83. Emails hard-coded `theolan.co.ke` — a domain the business doesn't own ✅ (BL-33)
+
+Found during BL-01 (audit #76). `theolan.co.ke` is not the company's domain
+(they are registering `olanallumint.co.ke`, and the site is on Vercel today —
+see audit #1).
+
+- **`emailService.js` L59** — the "Order Status Update" email said *"Track your
+  order at `theolan.co.ke`"* linking to `https://theolan.co.ke/orders/${id}`, a
+  **dead link**. Now `<a href="${SITE_URL}/orders/${id}">Track your order</a>`,
+  where `SITE_URL = (process.env.FRONTEND_URL || 'https://olanallumint.co.ke')`
+  with a trailing slash trimmed — the same source `adminController.js` already
+  uses for invite links. `FRONTEND_URL` is set on Render (to the Vercel URL,
+  audit handoff), so the link now actually resolves.
+- **`emailService.js` L13 / `contactService.js` L9** — `FROM_EMAIL` (and the
+  contact-notification recipient) defaulted to `noreply@theolan.co.ke`. Now:
+  - `emailService` `FROM_EMAIL` → `theolanalumint25@gmail.com` (the address that
+    is actually a verified Brevo sender, audit #41).
+  - `contactService` recipient → `CONTACT_NOTIFY_EMAIL || FROM_EMAIL ||
+    theolanalumint25@gmail.com` — a `noreply@` address is a bad default for mail
+    a human must read, and the new env var lets enquiries be routed elsewhere
+    without a code change.
+- These defaults are normally overridden by env vars in production; the point is
+  that the *code* no longer bakes in a domain the business does not control.
+- **Not touched (noted for a cleanup pass):** `emailService.js` still carries
+  SendGrid-era defaults — `SMTP_HOST` `smtp.sendgrid.net`, `SMTP_PORT` `|| 587`
+  (**contradicts hard rule #1** — 587 fails silently on Render), `SMTP_USER`
+  `apikey`, `SENDGRID_API_KEY`. All overridden by Render env vars (Brevo,
+  port 2525), so inert, but the fallbacks are wrong and should be updated to the
+  Brevo values.
+- **Verification:** `node --check` + full backend `npm run lint` (exit 0);
+  grep confirms no functional `theolan.co.ke` left; `SITE_URL` trailing-slash
+  join tested.

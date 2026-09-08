@@ -569,18 +569,22 @@ Behaviourally identical (Joi `convert: true` guarantees number | null | undefine
 by the time the service sees it). `npm run lint` now **exits 0** (18 pre-existing
 `no-unused-vars` warnings remain — cleanup, not blocking).
 
-### BL-33 — `emailService.js` hard-codes the wrong domain  ·  P2  ·  S  ·  TODO
+### BL-33 — `emailService.js` hard-codes the wrong domain  ·  P2  ·  S  ·  DONE
 
-Found during BL-01. `backend/src/services/emailService.js`:
-- L59: order-tracking link is `https://theolan.co.ke/orders/${id}` — a domain
-  the business does not control (see audit #1; the site is on Vercel /
-  `olanallumint.co.ke`).
-- L13: `FROM_EMAIL` defaults to `noreply@theolan.co.ke`.
+`theolan.co.ke` (not the business's domain) was hard-coded in the order-status
+email (a **dead link**) and as the `FROM_EMAIL` / contact-notification default.
 
-Should read `FRONTEND_URL` from the environment for the link, and the `FROM_EMAIL`
-default should be a domain that exists. Ties into BL-23 (domain) and BL-20
-(env-var audit) — do it alongside those, or now as a small self-contained fix
-(use `process.env.FRONTEND_URL` with a Vercel-URL fallback).
+**Fixed** (audit #83): the order link now uses
+`SITE_URL = process.env.FRONTEND_URL || 'https://olanallumint.co.ke'` (matches
+`adminController`'s invite links; `FRONTEND_URL` is set on Render so it resolves
+now). `FROM_EMAIL` default → `theolanalumint25@gmail.com` (the verified Brevo
+sender); contact-notification recipient →
+`CONTACT_NOTIFY_EMAIL || FROM_EMAIL || theolanalumint25@gmail.com`.
+
+**Left for a cleanup pass:** `emailService.js` still has SendGrid-era fallbacks
+(`smtp.sendgrid.net`, `SMTP_PORT || 587` — contradicts hard rule #1, `apikey`,
+`SENDGRID_API_KEY`). Inert (Render env overrides all), but wrong — update to the
+Brevo values. → **BL-38**.
 
 ### BL-34 — Frontend `npm run lint` fails on pre-existing errors  ·  P2  ·  S  ·  DONE
 
@@ -589,6 +593,17 @@ Frontend twin of BL-32. 6 trivial pre-existing errors
 ProfilePage) → fixed with `&apos;` / `!== null && !== undefined` (audit #79).
 `npm run lint` (frontend) now exits 0. Both CI lint jobs green. 3
 `no-unused-vars` warnings remain, non-blocking.
+
+### BL-38 — `emailService.js` SendGrid-era config fallbacks  ·  P3  ·  S  ·  TODO
+
+Found during BL-33. `backend/src/services/emailService.js` lines 9–12 still
+default to SendGrid: `SMTP_HOST` → `smtp.sendgrid.net`, `SMTP_PORT` → `587`
+(**contradicts hard rule #1** — Render blocks 587, silent 120s timeout),
+`SMTP_USER` → `apikey`, `EMAIL_PASS` → `SENDGRID_API_KEY`. All overridden by
+Render env vars (Brevo relay, port 2525), so currently inert — but a wrong
+fallback that could bite in a fresh environment. Update the defaults to the
+Brevo values (`smtp-relay.brevo.com`, `2525`) and drop the `SENDGRID_API_KEY`
+reference. Trivial; bundle with BL-18 doc cleanup or BL-20 env audit.
 
 ---
 
