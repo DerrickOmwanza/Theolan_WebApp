@@ -212,12 +212,14 @@ to email/SMS/Slack.
 project DSN to Vercel. First confirm the backend `SENTRY_DSN` is a real value,
 not the `https://example@sentry.io/12345` placeholder.
 
-### BL-10 — Fix / remove the stale CI deploy job  ·  P2  ·  S  ·  TODO
+### BL-10 — Fix / remove the stale CI deploy job  ·  P2  ·  S  ·  DONE
 
-`.github/workflows/ci-cd.yml` still references Railway for the backend
-(`echo "Configure Railway deployment…"`). Update to reflect the actual Render
-setup (or delete the dead step). Lint + test + build jobs are fine and should
-stay.
+**Fixed** (audit #86): removed the `deploy` job — Vercel and Render both deploy
+natively on push to `main` (the job was a redundant Vercel action + a dead
+Railway `echo`). Restructured to `lint` / `test-backend` (PG service) /
+`frontend` (tests + build). **Frontend tests now run in CI** (28, verified
+passing — they never did before). Triggers narrowed to `main`. Pipeline renamed
+`CI`.
 
 ### BL-30 — Switch the backend from a Docker service to a native Node service on Render  ·  P2  ·  M  ·  TODO (evaluate)
 

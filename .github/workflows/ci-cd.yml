@@ -1,14 +1,22 @@
-name: CI/CD Pipeline
+name: CI
+
+# Deployment is NOT done here. Both platforms deploy natively on push to `main`:
+#   • Vercel  — GitHub integration, builds and deploys the frontend
+#   • Render  — GitHub integration (autoDeploy "On Commit"), builds the Docker
+#               image and runs migrate:deploy then the server (see
+#               Docs/HANDOVER_OPERATIONS.md §9)
+# This workflow is the gate that runs before those: lint, tests, and a
+# production build of the frontend.
 
 on:
     push:
-        branches: [main, develop]
+        branches: [main]
     pull_request:
-        branches: [main, develop]
+        branches: [main]
 
 jobs:
     # ============================================================
-    # LINT
+    # LINT (frontend + backend)
     # ============================================================
 
     lint:
@@ -39,10 +47,10 @@ jobs:
               run: npm run lint
 
     # ============================================================
-    # TEST
+    # BACKEND TESTS (needs a real Postgres)
     # ============================================================
 
-    test:
+    test-backend:
         runs-on: ubuntu-latest
         services:
             postgres:
@@ -84,13 +92,11 @@ jobs:
               run: npm run test:coverage
 
     # ============================================================
-    # BUILD
+    # FRONTEND — tests + production build
     # ============================================================
 
-    build:
-        needs: [lint, test]
+    frontend:
         runs-on: ubuntu-latest
-
         steps:
             - uses: actions/checkout@v4
 
@@ -104,38 +110,10 @@ jobs:
               working-directory: ./frontend
               run: npm ci
 
+            - name: Run Frontend Tests
+              working-directory: ./frontend
+              run: npm run test:coverage
+
             - name: Build Frontend
               working-directory: ./frontend
               run: npm run build
-
-    # ============================================================
-    # DEPLOY
-    # ============================================================
-
-    deploy:
-        needs: build
-        runs-on: ubuntu-latest
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
-
-        steps:
-            - uses: actions/checkout@v4
-
-            # Frontend Deployment
-            - name: Deploy Frontend to Vercel
-              uses: amondnet/vercel-action@v25
-              with:
-                  vercel-token: ${{ secrets.VERCEL_TOKEN }}
-                  vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-                  vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-                  working-directory: ./frontend
-                  vercel-args: "--prod"
-              env:
-                  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-                  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-                  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-
-            # Backend Deployment
-            - name: Deploy Backend to Railway
-              run: echo "Configure Railway deployment via railway.app dashboard or CLI"
-              env:
-                  RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}

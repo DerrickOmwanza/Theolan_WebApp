@@ -1960,3 +1960,35 @@ header pointing at the new docs.
 `ENV_VARS.md` (is `DB_HOST` the `-pooler` host, is `SMTP_PORT` exactly 2525, is
 `AFRICASTALKING_SENDER_ID` still blank, are the Sentry DSNs set, remove the dead
 vars, etc.). These can only be ticked with Render/Vercel access.
+
+**Client cross-checked (10 Sep):** all 6 Render spot-checks correct;
+`DB_HOST` **is** the `-pooler` host. Vercel has only `VITE_API_BASE_URL` —
+**no `VITE_SENTRY_DSN`, so the frontend has no error tracking** (→ BL-09).
+`ADMIN_SEED_PASSWORD` / `ADMIN_SETUP_TOKEN` are still set on Render and are
+dead (the `/admin/setup` endpoint was removed in #31) — to be deleted.
+
+---
+
+### 86. CI workflow — dead deploy job removed, frontend tests added ✅ (BL-10)
+
+`.github/workflows/ci-cd.yml` had a `deploy` job that:
+- ran `amondnet/vercel-action` — **redundant**: Vercel deploys the frontend
+  natively via its own GitHub integration on push to `main`;
+- had a dead `echo "Configure Railway deployment…"` step — the backend is on
+  **Render** (native GitHub integration, autoDeploy "On Commit"), not Railway.
+
+So the workflow was doing CI + a broken/duplicate CD.
+
+- **Removed the `deploy` job entirely.** A header comment now states plainly that
+  deployment is native to Vercel and Render.
+- Triggers narrowed to `main` only (there is no `develop` branch).
+- Renamed the pipeline `CI/CD Pipeline` → `CI`. File kept as `ci-cd.yml` (a
+  rename loses run history and is referenced in old progress docs).
+- Split the old single `test` job's concerns: `lint` (both), `test-backend`
+  (with the Postgres service, unchanged), and a new `frontend` job that runs
+  **`npm run test:coverage`** (28 tests, verified passing locally — the frontend
+  suite was **never run in CI before**) then `npm run build`.
+- Jobs run in parallel now (no `needs`) for faster, clearly-attributed feedback.
+- YAML validated (`yaml.safe_load`). Backend jest sanity-checked locally
+  (pure-unit suites pass); the DB-backed suites run against the CI Postgres
+  service as before.
