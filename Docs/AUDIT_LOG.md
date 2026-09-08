@@ -1490,40 +1490,45 @@ never sending it either.
 
 ---
 
-### 71. Migrations moved out of the server start path ✅ (BL-05)
+### 71. Migrations restructured; separated from `npm start` / server.js 🟡 (BL-05 — partial, blocked on plan)
 
 - **The problem, long-standing:** `backend/package.json`'s `start` script was
   `node scripts/run-migrations.js && node src/server.js`, and `start.sh` and the
-  `Dockerfile` CMD each ran `migrate:latest` before the server too. So a broken
-  migration did not just fail — it **crash-looped the entire backend**, because
-  the platform restarts a process that exits, and it exits again on the same bad
-  migration. This already took production down once (#15), and the risk grows
-  every time a migration is added.
-- **Fix:** migrations are now a **separate deploy step**, `npm run migrate:deploy`
-  (a new script pointing at the existing `run-migrations.js`, which already exits
-  non-zero on failure). Removed from `npm start` (now just `node src/server.js`),
-  from `start.sh` (now a clearly-labelled local-only helper), and from the
-  `Dockerfile` CMD.
-- **Required paired action on Render — a dashboard change, not code.** The
-  service is a **Docker** web service (`srv-d8u472ugvqtc739cckv0`), so there is
-  no "Build Command"; the correct home is the **Pre-Deploy Command**, which is
-  available on the free tier for this service (initial assumption that it was
-  paid-only was wrong — the dashboard shows it editable with no paid lock):
-  - **Pre-Deploy Command** = `npm run migrate:deploy`
-  - **Docker Command** = empty, or exactly `node src/server.js` — it **overrides
-    the Dockerfile CMD**, so if it currently runs a migration it must be cleared.
-  Documented in `HANDOVER_OPERATIONS.md` §9.
-- **Safe to ship now:** there are no pending migrations (DB is at 19/19), so the
-  next deploy applies nothing regardless. **But the Pre-Deploy Command MUST be
-  set before BL-11** (the booking unique-slot index migration) or that migration
-  silently never applies — straight back into the schema-mismatch failure mode
-  that #18, #36, #37 and #38 are all instances of.
-- **Pre-Deploy runs after the image build and before the new container serves
-  traffic**, in the runtime image with the service env vars — a failed migration
-  aborts the deploy with the old container still live. No old-code/new-schema
-  window to worry about.
-- **Verification:** `node --check` on `run-migrations.js` and `server.js`;
-  confirmed `server.js` itself never calls `db.migrate`; `npm start` now starts
-  the server with no migration step; grep confirms no other runtime path invokes
-  `migrate`. Backend lint clean (pre-existing `setSentryUser` unused warning
-  only).
+  `Dockerfile` CMD each ran `migrate:latest` before the server too — three
+  overlapping copies. A broken migration crash-looped the backend (took prod
+  down once, #15), and the risk grows every time a migration is added.
+- **What was done:**
+  - `npm start` is now just `node src/server.js`. `server.js` never touches
+    migrations (confirmed by grep — no `migrate` anywhere in `src/`).
+  - One migration entry point: `npm run migrate:deploy` →
+    `scripts/run-migrations.js` (exits non-zero on failure).
+  - `Dockerfile` CMD: `sh -c "node scripts/run-migrations.js && node src/server.js"`
+    — migration as an explicit first clause, cleaner than the old raw
+    `migrate:latest`.
+  - `start.sh` reduced to a labelled local helper.
+- **What could NOT be done — and why it's only partial.** A clean fix needs
+  migrations in a *separate deploy phase* that fails the deploy without touching
+  the live service. On Render that is the **Pre-Deploy Command** — but it is
+  **paid-instance only** (confirmed in the dashboard: "available for paid
+  instances only"). Docker services have no free Build Command either. So on the
+  current **free Docker** service, migrations still run at container start.
+- **What protects prod now:** `run-migrations.js` exits non-zero → server never
+  starts → new container fails `/health` → Render's zero-downtime deploy keeps
+  the **previous** container live and fails the new deploy.
+- **The remaining hole:** a free service spins down after ~15 min idle. A broken
+  migration deploying while the service is **cold** has no warm container to fall
+  back to → cold start crash-loops on the migration → outage. This is precisely
+  the #15 scenario. **Mitigation for now:** warm `/health` before deploying a
+  migration and watch the deploy log (documented in `HANDOVER_OPERATIONS.md` §9).
+- **The real fix (either):**
+  - **BL-04** — paid Render instance: removes spin-down *and* unlocks the
+    Pre-Deploy Command.
+  - **BL-30** — switch backend to a native Node service (has a free Build
+    Command). Cost: new service URL → update `VITE_API_BASE_URL`, `CORS_ORIGIN`,
+    M-Pesa callback URL.
+- **Safe to ship now:** DB is at 19/19, nothing pending, so the immediate deploy
+  applies nothing. But **before BL-11** the migration path must be exercised on a
+  warm service with the log watched.
+- **Verification:** `node --check` on `run-migrations.js` + `server.js`; no
+  `migrate` refs in `src/`; backend lint clean (pre-existing `setSentryUser`
+  unused warning only).

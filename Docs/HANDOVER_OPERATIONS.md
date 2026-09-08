@@ -273,57 +273,62 @@ advertising script is added. Add one, and a consent banner becomes mandatory.
 
 ## 9. Deploying a schema change (migrations)
 
-**Migrations no longer run when the server starts.** They used to
-(`npm start` → `run-migrations.js` → `node src/server.js`), which meant a broken
-migration crash-looped the whole backend — it took the site down once already
-(audit log #15). As of BL-05 / audit #71, migrations are a **separate deploy
-step** that aborts the deploy on failure and leaves the running service alone.
+**Migrations run as the first step of the container's start command**, via
+`npm run migrate:deploy` (→ `scripts/run-migrations.js`, which applies all
+pending migrations and **exits non-zero on failure** so the server never
+starts). This is a deliberate structure (BL-05 / audit #71), but on the current
+**free Docker** service it is a compromise — see the limitation below.
 
-**The command is `npm run migrate:deploy`** (run from `backend/`). It applies all
-pending migrations and exits non-zero if any fails.
+Nothing in `npm start` / `server.js` touches migrations. The only automatic
+migration entry point is the Dockerfile `CMD`:
+`sh -c "node scripts/run-migrations.js && node src/server.js"`.
 
-### Where it must be wired on Render — REQUIRED
+### The free-tier limitation — and the real fix
 
-The service is a **Docker** web service (`srv-d8u472ugvqtc739cckv0`,
-Dockerfile `/Dockerfile`, context `.`). Render → the service → **Settings**:
+A clean migration story needs migrations to run in a **separate phase** that
+fails the deploy without touching the live service. On Render that is the
+**Pre-Deploy Command** — but it is **paid-instance only**, and this is a free
+Docker service (no Build Command for Docker either). So migrations run at
+container start.
 
-1. **Pre-Deploy Command** → set to:
-   ```
-   npm run migrate:deploy
-   ```
-   Render runs this in the built image (WORKDIR `/app`, where `package.json`
-   lives), with the service's env vars, **after** the image builds and **before**
-   the start command / new container goes live. A non-zero exit aborts the
-   deploy and the currently-running container keeps serving. This field is
-   available on the free tier for this service.
+**What protects you today:** `run-migrations.js` exits non-zero on a bad
+migration, so the server never starts, the new container fails its `/health`
+check, and Render's zero-downtime deploy keeps the **previous** container live
+and marks the new deploy failed.
 
-2. **Docker Command** → must be **empty**, or set to exactly:
-   ```
-   node src/server.js
-   ```
-   If it currently contains anything that runs a migration (e.g.
-   `sh -c "npm run migrate:latest && node src/server.js"`), that **overrides the
-   Dockerfile CMD** and would still migrate on container start — defeating the
-   whole change. Clear it (the Dockerfile's own `CMD` is now `node src/server.js`)
-   or set it to the line above.
+**Where that protection has a hole:** a free service **spins down after ~15 min
+idle**. If a broken migration deploys while the service is already cold, there is
+no warm previous container to fall back to — the next visitor triggers a
+cold start that crash-loops on the migration, and the site is down until it is
+fixed. **This is exactly what happened in audit #15.**
 
-The Dockerfile already `COPY`s `migrations/`, `scripts/`, `knexfile.js` and
-installs `knex` + `pg` (both are runtime `dependencies`), so `migrate:deploy`
-has everything it needs inside the image.
+**The real fix is one of:**
+- **BL-04** — move to a paid Render instance. Removes spin-down *and* unlocks the
+  **Pre-Deploy Command** (`npm run migrate:deploy`) → a true separate phase.
+- **BL-30** — switch the backend from a Docker service to a **native Node**
+  service. Native services get a **Build Command** on the free tier
+  (`npm ci && npm run migrate:deploy`), which runs before the new version goes
+  live. Cost: a new service = new `onrender.com` URL → update `VITE_API_BASE_URL`
+  (Vercel), `CORS_ORIGIN` (Render) and the M-Pesa callback URL.
 
-### ⚠️ Until that Render setting is in place, migrations do not run at all
+Until one of those, treat every migration deploy as needing a **warm service and
+a watch on the deploy log** (see below).
 
-The code change (removing migrations from the container CMD) shipped with **no
-pending migrations**, so the immediate next deploy is safe. **Before the next
-migration is added** (BL-11, the booking unique-slot index, is the first), the
-Pre-Deploy Command above **must** be set, or the new migration will silently
-never apply and you are back in the schema-mismatch failure mode (§ below,
-item 3).
+### Deploying a migration safely on the current setup
+
+1. Make sure the backend is **awake** first — hit
+   `https://olan-backend-alsj.onrender.com/health` and wait for `200`.
+2. Push the migration to `main`. Watch the Render deploy log.
+3. The log shows `Running migrations... / ✓ Migrations complete` before the
+   server boots. If it shows a migration error instead, the deploy fails and the
+   old (warm) container keeps serving — fix the migration and redeploy.
+4. Confirm `/health` reports `database: healthy` and spot-check the feature the
+   migration was for.
 
 ### If a deploy fails on the migration step
 
-The old container keeps serving. Read the Pre-Deploy log for the SQL error, fix
-the migration, and redeploy. Never edit the schema by hand to "unblock" it —
+The old (warm) container keeps serving. Read the deploy log for the SQL error,
+fix the migration, redeploy. **Never** edit the schema by hand to "unblock" it —
 that is exactly the drift that caused audit #18, #36, #37, #38.
 
 ---

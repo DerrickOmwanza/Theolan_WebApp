@@ -1,11 +1,13 @@
 // Deploy-time database migration step. Run as `npm run migrate:deploy`.
 //
-// This is the ONLY place migrations should run automatically. It is invoked as
-// the platform's Build Command (free tier) or Pre-Deploy Command (paid) — NOT
-// from `npm start` / the server process. A failed migration must abort the
-// deploy and leave the currently-running service untouched, never crash-loop it
-// (see audit log #15, #71 and BL-05). Exits non-zero on failure so the platform
-// fails the deploy.
+// This is the ONLY automatic migration entry point. It runs as a distinct step
+// BEFORE the server process — as the container CMD's first `&&` clause on the
+// current free Docker service, or (ideally) as a Render Pre-Deploy Command once
+// on a paid instance. It is deliberately NOT part of `npm start` / server.js.
+//
+// It exits non-zero on failure so the server never starts, the new container
+// fails its /health check, and Render keeps the previous version live. See
+// audit log #15, #71 and BL-05 for the free-tier limitation and the real fix.
 import knex from 'knex';
 import knexfile from '../knexfile.js';
 

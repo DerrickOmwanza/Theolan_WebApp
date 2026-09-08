@@ -170,31 +170,35 @@ change).
 **Depends on:** client approving the monthly cost (see
 `CLIENT_LAUNCH_REQUIREMENTS.md` §4).
 
-### BL-05 — Run DB migrations as a release step, not in the web start command  ·  P0  ·  S  ·  DONE (code) + ⚠️ Render dashboard change REQUIRED
+### BL-05 — Run DB migrations as a release step, not in the web start command  ·  P0  ·  S  ·  PARTIAL (code done; clean fix blocked on plan → BL-04 / BL-30)
 
-Migrations ran at server start in three places (`package.json` `start` →
-`run-migrations.js`, `start.sh`, `Dockerfile` CMD), so a bad migration
+Migrations ran at server start in three overlapping places, so a bad migration
 crash-looped the whole backend (audit #15).
 
-**Code shipped** (audit #71): migrations are now a dedicated step,
-**`npm run migrate:deploy`**. `npm start` is just `node src/server.js`;
-`start.sh` is a labelled local-only helper; `Dockerfile` CMD starts the server
-only. `node --check` + lint clean; confirmed nothing in `src/` calls `migrate`.
+**Code shipped** (audit #71): one entry point, `npm run migrate:deploy` (exits
+non-zero on failure). `npm start` / `server.js` never touch migrations
+(grep-confirmed). `Dockerfile` CMD is now
+`sh -c "node scripts/run-migrations.js && node src/server.js"`. `node --check` +
+lint clean.
 
-**⚠️ REQUIRED paired action — Render dashboard (it is a Docker service, so
-there is no Build Command):**
-- **Settings → Pre-Deploy Command** → `npm run migrate:deploy`
-  (available on free tier for this service)
-- **Settings → Docker Command** → must be empty or exactly `node src/server.js`
-  (it overrides the Dockerfile CMD — clear it if it currently runs a migration)
+**Could not finish it cleanly.** A true separate deploy phase needs Render's
+**Pre-Deploy Command** — which is **paid-only** (confirmed in the dashboard), and
+Docker services have no free Build Command. So on the current free Docker service
+migrations still run at container start. Protection: a failed migration → server
+never starts → `/health` fails → Render keeps the previous container live.
+**Hole:** if the free service has spun down (~15 min idle), there is no warm
+container to fall back to and a broken migration deploying cold causes an outage
+(the #15 scenario).
 
-Until that is set, migrations **do not run**. Safe for now (DB is at 19/19, no
-pending migrations) — **but it MUST be set before BL-11** (first new migration).
-Full detail in `HANDOVER_OPERATIONS.md` §9.
+**Interim procedure** (in `HANDOVER_OPERATIONS.md` §9): warm `/health` before
+deploying any migration, then watch the deploy log.
 
-**Acceptance (once the dashboard is set):** a deliberately-broken migration
-fails the deploy while the running service keeps serving; a good migration
-applies automatically on deploy.
+**Real fix — do one of:**
+- **BL-04** — paid instance (removes spin-down + unlocks Pre-Deploy Command)
+- **BL-30** — switch to a native Node service (free Build Command)
+
+**Before BL-11**, exercise a migration deploy on a warm service with the log
+watched — do not assume it "just works".
 
 ### BL-06 — Move database to a paid Neon plan + use the pooled connection string  ·  P0  ·  S  ·  BLOCKED (cost decision)
 
@@ -238,6 +242,28 @@ and alerting is configured.
 (`echo "Configure Railway deployment…"`). Update to reflect the actual Render
 setup (or delete the dead step). Lint + test + build jobs are fine and should
 stay.
+
+### BL-30 — Switch the backend from a Docker service to a native Node service on Render  ·  P2  ·  M  ·  TODO (evaluate)
+
+Surfaced by BL-05. The backend runs as a **Docker** web service, and the
+Dockerfile does nothing special — `node:20-alpine`, copy `backend/`,
+`npm install --only=production`, run. A **native Node** Render service would be
+simpler *and* gets a **Build Command on the free tier** (`npm ci && npm run
+migrate:deploy`), which is the clean home for migrations that Docker-on-free
+lacks (see BL-05). It also tends to build faster and cold-start faster than a
+container.
+
+**Cost of the switch:** Render can't convert a service in place — you create a
+new one, which gets a **new `*.onrender.com` URL**. That means updating
+`VITE_API_BASE_URL` (Vercel), `CORS_ORIGIN` / `CORS_ORIGIN_PATTERNS` (Render),
+`FRONTEND_URL`, and the **M-Pesa callback URL** (and re-testing payments).
+Manageable, but it is infra churn — best done deliberately, not the week of
+launch, and it may be moot if **BL-04** (paid instance, which unlocks Pre-Deploy
+Command) happens first. Decide BL-04 vs BL-30 together.
+
+**If BL-30:** delete `Dockerfile`, `.dockerignore` (backend), `docker-compose.yml`
+can stay for local dev; set Render Build Command + Start Command (`npm start`);
+revert the `Dockerfile` CMD comment work in BL-05 to a plain Build-Command note.
 
 ---
 
@@ -541,11 +567,14 @@ set in `Docs/DEPLOYMENT_GUIDE.md`.
    ~~**BL-29** — pay on installed-but-unpaid orders.~~ ✅ **DONE** — same commit.
 2. **BL-01 + BL-02 + BL-16** — brand/content/social pass (one coordinated PR;
    needs client copy + social URLs, so start gathering those now).
-3. ~~**BL-05** — migrations as a release step.~~ ✅ **DONE (code)** — ⚠️ still
-   needs the Render **Pre-Deploy Command** = `npm run migrate:deploy` set (and
-   the Docker Command checked). See BL-05 entry. Must happen before BL-11.
-4. **BL-11** — booking unique-index migration. **Blocked on the BL-05 Render
-   Pre-Deploy Command being set first.**
+3. ~~**BL-05** — migrations as a release step.~~ 🟡 **PARTIAL** — code done; a
+   clean separate phase is paid-only on Render Docker (Pre-Deploy Command) — real
+   fix is BL-04 or BL-30. Interim: warm `/health` + watch the log when deploying
+   a migration.
+4. **BL-11** — booking unique-index migration. Do the migration on a **warm**
+   service with the deploy log watched (per BL-05 interim procedure); not hard
+   blocked, but not "fire and forget".
+   Consider **BL-04 / BL-30** first if either is happening soon.
 5. **BL-20** — env-var audit.
 6. **BL-08** — cache-header scoping.
 7. **BL-27 / BL-28** — documents & reporting epic. Start once BL-26a/BL-26b are

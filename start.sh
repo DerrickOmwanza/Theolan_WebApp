@@ -1,12 +1,8 @@
 #!/bin/bash
-# Local / manual convenience only — NOT the production deploy path.
+# Local / manual convenience only — NOT the production deploy path (Render builds
+# the Docker image and runs its CMD).
 #
-# Production runs database migrations as a SEPARATE deploy step (Render Build
-# Command or Pre-Deploy Command: `npm run migrate:deploy`), never on server
-# start, so a bad migration cannot crash-loop the running service. See
-# Docs/HANDOVER_OPERATIONS.md §"Deploying a schema change" and audit log #71.
-#
-# This script just starts the server, matching `npm start`. To apply migrations
-# locally, run `cd backend && npm run migrate:latest` yourself first.
+# Mirrors the container: apply pending migrations, then start the server.
+# See Docs/HANDOVER_OPERATIONS.md §"Deploying a schema change" and audit log #71.
 cd backend
-npm start
+npm run migrate:deploy && npm start
