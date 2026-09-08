@@ -117,7 +117,7 @@ function PhoneChangeSection({ currentPhone }) {
       {stage === "requesting" && (
         <div className="mt-4 p-4 rounded-md bg-charcoal-700/50 border border-charcoal-600 space-y-4">
           <p className="text-sm text-silver-400">
-            We'll send a 6-digit code to the new number to confirm you can
+            We&apos;ll send a 6-digit code to the new number to confirm you can
             receive messages on it.
           </p>
 
@@ -186,8 +186,8 @@ function PhoneChangeSection({ currentPhone }) {
         <div className="mt-4 p-4 rounded-md bg-charcoal-700/50 border border-cobalt/40 space-y-4">
           <p className="text-sm text-silver-400">
             Enter the 6-digit code sent to{" "}
-            <span className="text-warmwhite">{pendingPhone}</span>. You'll be
-            signed out once it's confirmed.
+            <span className="text-warmwhite">{pendingPhone}</span>. You&apos;ll be
+            signed out once it&apos;s confirmed.
           </p>
 
           <div>

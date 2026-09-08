@@ -1765,3 +1765,21 @@ point-in-time snapshot for no real gain.
   "Lint Frontend" job is red, same situation as BL-32 was for the backend.
   Logged as BL-34.
 - **Verification:** `eslint` on both files + `npm run build` clean.
+
+---
+
+### 79. Frontend CI lint gate was red — 6 trivial errors ✅ (BL-34)
+
+Frontend twin of #74/BL-32. `frontend/npm run lint` exited non-zero, so the CI
+"Lint Frontend" step has been failing on every push.
+
+- `hooks/useDocumentTitle.js:40` — `previousDescription != null` →
+  `!== null && !== undefined` (`eqeqeq`; the two hold the same values here).
+- Unescaped `'` in JSX text (`react/no-unescaped-entities`) → `&apos;`:
+  `ContactPage.jsx:170` (done in BL-16), `PrivacyPolicyPage.jsx:85`
+  ("Africa's Talking"), `ProfilePage.jsx:120, 189, 190`.
+- All zero-risk — `&apos;` renders as `'`, and the comparison change is
+  semantically identical.
+- **Verification:** `npm run lint` (frontend) now **exits 0**; `npm run build`
+  clean. Backend lint was already green (#74), so both CI lint jobs now pass.
+- 3 `no-unused-vars` warnings remain (non-blocking).

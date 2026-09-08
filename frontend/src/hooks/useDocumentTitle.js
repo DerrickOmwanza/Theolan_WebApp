@@ -37,7 +37,7 @@ export default function useDocumentTitle(title, description) {
     // previous one.
     return () => {
       document.title = previous;
-      if (metaEl && previousDescription != null) {
+      if (metaEl && previousDescription !== null && previousDescription !== undefined) {
         metaEl.setAttribute("content", previousDescription);
       }
     };

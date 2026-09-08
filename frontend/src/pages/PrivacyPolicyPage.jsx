@@ -82,7 +82,7 @@ export default function PrivacyPolicyPage() {
               <strong>Safaricom</strong> – For M-Pesa payment processing only
             </li>
             <li>
-              <strong>Africa's Talking</strong> – For SMS notification delivery only
+              <strong>Africa&apos;s Talking</strong> – For SMS notification delivery only
             </li>
           </ul>
 

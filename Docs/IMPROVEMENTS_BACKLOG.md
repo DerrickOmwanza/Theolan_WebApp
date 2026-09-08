@@ -558,16 +558,13 @@ default should be a domain that exists. Ties into BL-23 (domain) and BL-20
 (env-var audit) — do it alongside those, or now as a small self-contained fix
 (use `process.env.FRONTEND_URL` with a Vercel-URL fallback).
 
-### BL-34 — Frontend `npm run lint` fails on pre-existing errors  ·  P2  ·  S  ·  TODO
+### BL-34 — Frontend `npm run lint` fails on pre-existing errors  ·  P2  ·  S  ·  DONE
 
-Same situation as BL-32 but for the frontend — CI "Lint Frontend" is red.
-`npm run lint` (frontend) exits non-zero on **6** pre-existing errors:
-- `hooks/useDocumentTitle.js:40` — `eqeqeq` (`previousDescription != null`)
-- `pages/PrivacyPolicyPage.jsx:85` — unescaped `'`
-- `pages/account/ProfilePage.jsx:120, 189, 190` — unescaped `'`
-- (`ContactPage.jsx:170` — fixed in BL-16)
-All trivial (`&apos;` / `!== null && !== undefined`). One small commit; then
-confirm CI "Lint Frontend" goes green. 3 `no-unused-vars` warnings can stay.
+Frontend twin of BL-32. 6 trivial pre-existing errors
+(`useDocumentTitle.js` eqeqeq; unescaped `'` in ContactPage/PrivacyPolicy/
+ProfilePage) → fixed with `&apos;` / `!== null && !== undefined` (audit #79).
+`npm run lint` (frontend) now exits 0. Both CI lint jobs green. 3
+`no-unused-vars` warnings remain, non-blocking.
 
 ---
 
