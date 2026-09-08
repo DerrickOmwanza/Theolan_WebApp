@@ -36,10 +36,13 @@ export default function TermsOfServicePage() {
           </p>
 
           <h2 className="text-2xl font-heading font-bold text-warmwhite mb-4 mt-8">
-            3. Deposits
+            3. Deposits &amp; Payment
           </h2>
           <p className="text-silver-300 leading-relaxed">
-            Deposits paid are non-refundable once fabrication begins.
+            A 40% deposit is required to start work, with the balance paid in
+            stages as the job progresses. Payment is accepted by M-Pesa, bank
+            transfer, cheque or paybill. Deposits paid are non-refundable once
+            work has begun.
           </p>
 
           <h2 className="text-2xl font-heading font-bold text-warmwhite mb-4 mt-8">

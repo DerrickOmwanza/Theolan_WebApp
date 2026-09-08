@@ -458,12 +458,18 @@ test round. Defer until after launch.
 issues"). Either fix and ship offline support, or drop the dependency and the
 commented block.
 
-### BL-16 — Deposit percentage inconsistency in customer-facing copy  ·  P2  ·  S  ·  TODO
+### BL-16 — Deposit percentage inconsistency in customer-facing copy  ·  P2  ·  S  ·  DONE
 
-`ContactPage.jsx:65` FAQ says **"30% deposit"**; the actual model (and audit #47,
-and `OrderDetailPage`) is **40%**. `TermsOfServicePage.jsx` also mentions
-deposits. Sweep all customer copy for the deposit figure and the payment-methods
-list (M-Pesa / bank / cheque / paybill) and make them consistent with the code.
+Deposit is **40%** (client-confirmed 9 Sep; `DEPOSIT_PERCENTAGE = 0.40`),
+balance paid in stages, methods M-Pesa / bank transfer / cheque / paybill.
+
+**Fixed** (audit #78): `ContactPage.jsx` FAQ (was "30% … begin fabrication …
+balance due upon installation" — three errors) and `TermsOfServicePage.jsx` §3
+(retitled "Deposits & Payment", expanded with the 40% / staged balance / methods
+/ non-refundable clause). Swept the rest — `OrderDetailPage` / `AdminOrdersPage`
+were already 40%; nothing else stale. Also fixed a pre-existing unescaped-`'`
+lint error in `ContactPage.jsx:170` while there → the other 5 frontend lint
+errors are **BL-34**.
 
 ### BL-29 — An `installed` order with an outstanding balance offers no way to pay  ·  P2  ·  S  ·  DONE
 
@@ -551,6 +557,17 @@ Should read `FRONTEND_URL` from the environment for the link, and the `FROM_EMAI
 default should be a domain that exists. Ties into BL-23 (domain) and BL-20
 (env-var audit) — do it alongside those, or now as a small self-contained fix
 (use `process.env.FRONTEND_URL` with a Vercel-URL fallback).
+
+### BL-34 — Frontend `npm run lint` fails on pre-existing errors  ·  P2  ·  S  ·  TODO
+
+Same situation as BL-32 but for the frontend — CI "Lint Frontend" is red.
+`npm run lint` (frontend) exits non-zero on **6** pre-existing errors:
+- `hooks/useDocumentTitle.js:40` — `eqeqeq` (`previousDescription != null`)
+- `pages/PrivacyPolicyPage.jsx:85` — unescaped `'`
+- `pages/account/ProfilePage.jsx:120, 189, 190` — unescaped `'`
+- (`ContactPage.jsx:170` — fixed in BL-16)
+All trivial (`&apos;` / `!== null && !== undefined`). One small commit; then
+confirm CI "Lint Frontend" goes green. 3 `no-unused-vars` warnings can stay.
 
 ---
 

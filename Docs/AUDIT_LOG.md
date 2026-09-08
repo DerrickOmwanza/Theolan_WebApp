@@ -1737,3 +1737,31 @@ point-in-time snapshot for no real gain.
 - **Verification:** eslint + `npm run build` clean, JSON-LD parses, **browser-
   checked** — the Facebook mark renders once in the footer, hover state works,
   no console errors, the other five platforms correctly render nothing.
+
+---
+
+### 78. Deposit % and payment methods made consistent in customer copy ✅ (BL-16)
+
+- Backend is the source of truth: `DEPOSIT_PERCENTAGE = 0.40` (client-specified),
+  balance paid in stages (audit #47), methods M-Pesa / bank transfer / cheque /
+  paybill (#47, #65).
+- **`ContactPage.jsx`** FAQ said *"M-Pesa, bank transfer, and cheques. A **30%**
+  deposit … to **begin fabrication**, with the balance **due upon
+  installation**."* — three things wrong at once. → *"M-Pesa, bank transfer,
+  cheque and paybill. A **40%** deposit … to **start work**, and the balance is
+  **paid in stages as the job progresses**."*
+- **`TermsOfServicePage.jsx`** §3 was one line (*"Deposits paid are
+  non-refundable once fabrication begins."*). Retitled *"Deposits & Payment"*
+  and expanded to state the 40%, the staged balance, the accepted methods, and
+  the non-refundable-once-work-has-begun clause — matching the rest of the app
+  and the client's model rather than inventing policy.
+- Swept the rest: `OrderDetailPage` ("A 40% deposit starts the work",
+  "Deposit to start (40%)") and `AdminOrdersPage` ("Deposit (40%)") were already
+  correct. No other `30%` / "begin fabrication" / "due upon installation" copy
+  anywhere; notification/email templates quote computed amounts, not a %.
+- **While in `ContactPage`:** fixed a pre-existing `react/no-unescaped-entities`
+  lint error on line 170 (`We'll` → `We&apos;ll`). The frontend `npm run lint`
+  has **5 more** pre-existing errors of the same class in other files — the CI
+  "Lint Frontend" job is red, same situation as BL-32 was for the backend.
+  Logged as BL-34.
+- **Verification:** `eslint` on both files + `npm run build` clean.
