@@ -284,34 +284,47 @@ pending migrations and exits non-zero if any fails.
 
 ### Where it must be wired on Render — REQUIRED
 
-Pick one, depending on the plan:
+The service is a **Docker** web service (`srv-d8u472ugvqtc739cckv0`,
+Dockerfile `/Dockerfile`, context `.`). Render → the service → **Settings**:
 
-| Plan | Setting to use | Value |
-|---|---|---|
-| **Free / current** | **Build Command** | `npm install && npm run migrate:deploy` |
-| **Paid (after BL-04)** | **Pre-Deploy Command** | `npm run migrate:deploy` (leave Build Command as `npm install`) |
+1. **Pre-Deploy Command** → set to:
+   ```
+   npm run migrate:deploy
+   ```
+   Render runs this in the built image (WORKDIR `/app`, where `package.json`
+   lives), with the service's env vars, **after** the image builds and **before**
+   the start command / new container goes live. A non-zero exit aborts the
+   deploy and the currently-running container keeps serving. This field is
+   available on the free tier for this service.
 
-- **Pre-Deploy** is the better home — it runs after the build, just before the
-  new version goes live, in the runtime environment. It is **not available on
-  the free tier**, which is why the Build Command is used for now.
-- The **Start Command** must be just `npm start` (now `node src/server.js`) — it
-  must **not** run migrations.
-- The build/pre-deploy environment needs the same `DB_*` / `DATABASE_URL` vars as
-  the service. Render exposes service env vars to the build by default.
+2. **Docker Command** → must be **empty**, or set to exactly:
+   ```
+   node src/server.js
+   ```
+   If it currently contains anything that runs a migration (e.g.
+   `sh -c "npm run migrate:latest && node src/server.js"`), that **overrides the
+   Dockerfile CMD** and would still migrate on container start — defeating the
+   whole change. Clear it (the Dockerfile's own `CMD` is now `node src/server.js`)
+   or set it to the line above.
+
+The Dockerfile already `COPY`s `migrations/`, `scripts/`, `knexfile.js` and
+installs `knex` + `pg` (both are runtime `dependencies`), so `migrate:deploy`
+has everything it needs inside the image.
 
 ### ⚠️ Until that Render setting is in place, migrations do not run at all
 
-The code change (removing migrations from `npm start`) shipped with **no pending
-migrations**, so the immediate next deploy is safe. **Before the next migration
-is added** (BL-11, the booking unique-slot index, is the first), the Build
-Command above **must** be set, or the new migration will silently never apply and
-you are back in the schema-mismatch failure mode (§ below, item 3).
+The code change (removing migrations from the container CMD) shipped with **no
+pending migrations**, so the immediate next deploy is safe. **Before the next
+migration is added** (BL-11, the booking unique-slot index, is the first), the
+Pre-Deploy Command above **must** be set, or the new migration will silently
+never apply and you are back in the schema-mismatch failure mode (§ below,
+item 3).
 
 ### If a deploy fails on the migration step
 
-The old version keeps serving. Read the build/pre-deploy log for the SQL error,
-fix the migration on a branch, and redeploy. Never edit the schema by hand to
-"unblock" it — that is exactly the drift that caused audit #18, #36, #37, #38.
+The old container keeps serving. Read the Pre-Deploy log for the SQL error, fix
+the migration, and redeploy. Never edit the schema by hand to "unblock" it —
+that is exactly the drift that caused audit #18, #36, #37, #38.
 
 ---
 

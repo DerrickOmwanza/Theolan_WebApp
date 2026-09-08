@@ -1504,24 +1504,26 @@ never sending it either.
   non-zero on failure). Removed from `npm start` (now just `node src/server.js`),
   from `start.sh` (now a clearly-labelled local-only helper), and from the
   `Dockerfile` CMD.
-- **Required paired action on Render — a dashboard change, not code.** Until it
-  is done, migrations do not run at all:
-  - Free tier → **Build Command** = `npm install && npm run migrate:deploy`
-  - Paid (after BL-04) → **Pre-Deploy Command** = `npm run migrate:deploy`
-  - Start Command stays `npm start`.
+- **Required paired action on Render — a dashboard change, not code.** The
+  service is a **Docker** web service (`srv-d8u472ugvqtc739cckv0`), so there is
+  no "Build Command"; the correct home is the **Pre-Deploy Command**, which is
+  available on the free tier for this service (initial assumption that it was
+  paid-only was wrong — the dashboard shows it editable with no paid lock):
+  - **Pre-Deploy Command** = `npm run migrate:deploy`
+  - **Docker Command** = empty, or exactly `node src/server.js` — it **overrides
+    the Dockerfile CMD**, so if it currently runs a migration it must be cleared.
   Documented in `HANDOVER_OPERATIONS.md` §9.
 - **Safe to ship now:** there are no pending migrations (DB is at 19/19), so the
-  next deploy applies nothing regardless. **But the Render Build Command MUST be
+  next deploy applies nothing regardless. **But the Pre-Deploy Command MUST be
   set before BL-11** (the booking unique-slot index migration) or that migration
   silently never applies — straight back into the schema-mismatch failure mode
   that #18, #36, #37 and #38 are all instances of.
-- **Trade-off accepted:** with migrations in the Build Command (free tier), there
-  is a brief window where the still-live old code runs against the new schema
-  before the new instance takes over. Harmless for this project's additive
-  migrations (new columns with defaults, widened CHECK constraints, new tables);
-  a genuinely breaking change would need expand/contract regardless. The
-  Pre-Deploy Command (paid) closes even that window.
+- **Pre-Deploy runs after the image build and before the new container serves
+  traffic**, in the runtime image with the service env vars — a failed migration
+  aborts the deploy with the old container still live. No old-code/new-schema
+  window to worry about.
 - **Verification:** `node --check` on `run-migrations.js` and `server.js`;
   confirmed `server.js` itself never calls `db.migrate`; `npm start` now starts
   the server with no migration step; grep confirms no other runtime path invokes
-  `migrate`.
+  `migrate`. Backend lint clean (pre-existing `setSentryUser` unused warning
+  only).

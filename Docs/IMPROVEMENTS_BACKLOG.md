@@ -181,10 +181,12 @@ crash-looped the whole backend (audit #15).
 `start.sh` is a labelled local-only helper; `Dockerfile` CMD starts the server
 only. `node --check` + lint clean; confirmed nothing in `src/` calls `migrate`.
 
-**⚠️ REQUIRED paired action — set this in the Render dashboard:**
-- Free tier (now): **Build Command** → `npm install && npm run migrate:deploy`
-- Paid (after BL-04): **Pre-Deploy Command** → `npm run migrate:deploy`
-- Start Command stays `npm start`.
+**⚠️ REQUIRED paired action — Render dashboard (it is a Docker service, so
+there is no Build Command):**
+- **Settings → Pre-Deploy Command** → `npm run migrate:deploy`
+  (available on free tier for this service)
+- **Settings → Docker Command** → must be empty or exactly `node src/server.js`
+  (it overrides the Dockerfile CMD — clear it if it currently runs a migration)
 
 Until that is set, migrations **do not run**. Safe for now (DB is at 19/19, no
 pending migrations) — **but it MUST be set before BL-11** (first new migration).
@@ -540,11 +542,10 @@ set in `Docs/DEPLOYMENT_GUIDE.md`.
 2. **BL-01 + BL-02 + BL-16** — brand/content/social pass (one coordinated PR;
    needs client copy + social URLs, so start gathering those now).
 3. ~~**BL-05** — migrations as a release step.~~ ✅ **DONE (code)** — ⚠️ still
-   needs the Render **Build Command** set to
-   `npm install && npm run migrate:deploy` (see BL-05 entry). Must happen
-   before BL-11.
+   needs the Render **Pre-Deploy Command** = `npm run migrate:deploy` set (and
+   the Docker Command checked). See BL-05 entry. Must happen before BL-11.
 4. **BL-11** — booking unique-index migration. **Blocked on the BL-05 Render
-   Build Command being set first.**
+   Pre-Deploy Command being set first.**
 5. **BL-20** — env-var audit.
 6. **BL-08** — cache-header scoping.
 7. **BL-27 / BL-28** — documents & reporting epic. Start once BL-26a/BL-26b are
