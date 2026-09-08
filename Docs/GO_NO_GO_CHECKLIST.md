@@ -1,3 +1,14 @@
+> ## ⚠️ SUPERSEDED — historical record only (June 2026)
+> This checklist assumed a Railway backend, SendGrid email and a "96 tests
+> passing / ready to launch" state that no longer holds. The real remaining
+> launch blockers (M-Pesa Paybill, branded SMS sender ID, domain/DNS, paid
+> hosting) and the current work list are in:
+> - **[IMPROVEMENTS_BACKLOG.md](IMPROVEMENTS_BACKLOG.md)** — live pre-launch list
+> - **[SYSTEM_ANALYSIS_2026-09.md](SYSTEM_ANALYSIS_2026-09.md)** §9 — path to launch
+> - **[CLIENT_LAUNCH_REQUIREMENTS.md](CLIENT_LAUNCH_REQUIREMENTS.md)** — what the client must provide
+
+---
+
 # Week 12: Go/No-Go Checklist for Production Launch
 
 **Date:** June 20, 2026  

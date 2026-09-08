@@ -1641,3 +1641,32 @@ never sending it either.
   (0 errors, 18 pre-existing `no-unused-vars` warnings left alone). No test
   covers `updatePricing`; the change is provably equivalent for every input Joi
   can produce.
+
+---
+
+### 75. Repo cruft removed; stale analysis docs marked superseded ✅ (BL-17, BL-18)
+
+**BL-17 — deleted (all verified dead first):**
+
+| File | Why it's gone |
+|---|---|
+| `diff_client.txt`, `diff_public.txt` | Stale `git diff` dumps from when `WhatsAppButton` was added to the layouts — the change shipped long ago. |
+| `tmp/admin_login.json`, `tmp/login_test.json` | Ad-hoc login payloads — **and they contained a test credential** (`{"phone":"+254712345679","password":"AdminPass123!"}`) committed to the repo. `tmp/` removed. |
+| `backend/scripts/002_create_products_and_bookings_tables.js` | The **third divergent copy** of the category/finish enums (5 values each, pre-#39). It lives in `backend/scripts/`, not `backend/migrations/`, and `knexfile.js` only runs `./migrations` — so it never executed. Confirmed nothing imports it. |
+| `scripts/import-images.ps1` | A `.ps1` file containing a *bash* script with broken absolute paths (`/images`, `/frontend/public/images`). Superseded by the proper fix in #19. |
+| `admin-final.json`, `admin-upgrade.json`, `run-admin-setup.bat` (local, already git-ignored) | Empty stubs / a script calling the **removed** `/admin/setup` endpoint (#31), with a real-looking phone + email in it. |
+
+`.gitignore` gained `/tmp/`, `diff_*.txt`, `*_test.json`, `*_login.json` so this
+class of artefact can't be committed again.
+
+**Not actioned (noted for a later pass):** `backend/BACKEND_STATUS.md`,
+`backend/SETUP.md`, `backend/QUICK_START.md` are all "Week 1" (June 2026) docs
+and reference the old `002_...` migration numbering. Stale but harmless and
+internal — left for a future BL-18 expansion rather than deleted here.
+
+**BL-18 — stale analysis docs.** `Docs/FULL_SYSTEM_ANALYSIS_REPORT.md` and
+`Docs/GO_NO_GO_CHECKLIST.md` (both June 2026, both naming Railway/SendGrid and a
+"ready to launch" verdict) were **kept as historical record** but now open with a
+prominent `⚠️ SUPERSEDED` block linking to `SYSTEM_ANALYSIS_2026-09.md`,
+`IMPROVEMENTS_BACKLOG.md` and `AUDIT_LOG.md`. Deleting them would lose a
+point-in-time snapshot for no real gain.

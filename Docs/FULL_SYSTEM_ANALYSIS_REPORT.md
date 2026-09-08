@@ -1,3 +1,18 @@
+> ## ⚠️ SUPERSEDED — historical record only (June 2026)
+> This report predates the ~30-bug functional audit, the Render→Neon database
+> move, the payments/orders build-out and the M-Pesa/SMS/domain findings. It
+> still names Railway, SendGrid and an active Redis tier that no longer reflect
+> reality, and its "production ready" verdict is out of date.
+>
+> **Current documents:**
+> - **[SYSTEM_ANALYSIS_2026-09.md](SYSTEM_ANALYSIS_2026-09.md)** — the current
+>   analysis and production-readiness review
+> - **[IMPROVEMENTS_BACKLOG.md](IMPROVEMENTS_BACKLOG.md)** — the live pre-launch
+>   work list
+> - **[AUDIT_LOG.md](AUDIT_LOG.md)** — the project's running memory (74 items)
+
+---
+
 # 📊 COMPREHENSIVE SYSTEM ANALYSIS REPORT
 ## OlanAlumint.web - Theolan Aluminium International Ltd
 

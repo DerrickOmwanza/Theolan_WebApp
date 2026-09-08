@@ -527,19 +527,22 @@ separate policy decision — logged here, not actioned.
 
 ## E. Housekeeping & documentation
 
-### BL-17 — Remove repo cruft  ·  P3  ·  S  ·  TODO
+### BL-17 — Remove repo cruft  ·  P3  ·  S  ·  DONE
 
-Empty/placeholder files at repo root: `admin-final.json`, `admin-upgrade.json`,
-`diff_client.txt`, `diff_public.txt`, `run-admin-setup.bat`, `tmp/`. Confirm
-unused, then delete. `scripts/002_create_products_and_bookings_tables.js` holds a
-third stale copy of the category/service enums (audit note) — delete or clearly
-mark dead.
+Deleted (all verified dead — audit #75): `diff_client.txt`, `diff_public.txt`,
+`tmp/` (held a committed test credential), `backend/scripts/002_create_products_and_bookings_tables.js`
+(third stale enum copy, never ran), `scripts/import-images.ps1` (broken),
+plus local `admin-final.json` / `admin-upgrade.json` / `run-admin-setup.bat`.
+`.gitignore` extended (`/tmp/`, `diff_*.txt`, `*_test.json`, `*_login.json`).
+Left: `backend/BACKEND_STATUS.md` / `SETUP.md` / `QUICK_START.md` (Week-1 docs,
+stale but harmless) — future BL-18 expansion.
 
-### BL-18 — Retire stale analysis docs  ·  P3  ·  S  ·  TODO
+### BL-18 — Retire stale analysis docs  ·  P3  ·  S  ·  DONE
 
-`Docs/FULL_SYSTEM_ANALYSIS_REPORT.md` and `Docs/GO_NO_GO_CHECKLIST.md` reference
-Railway, SendGrid, June dates and "96 tests" — all superseded. Either delete or
-add a header pointing to `SYSTEM_ANALYSIS_2026-09.md` and this backlog.
+`Docs/FULL_SYSTEM_ANALYSIS_REPORT.md` and `Docs/GO_NO_GO_CHECKLIST.md` now open
+with a `⚠️ SUPERSEDED` block linking to `SYSTEM_ANALYSIS_2026-09.md`,
+`IMPROVEMENTS_BACKLOG.md` and `AUDIT_LOG.md`. Kept as historical record rather
+than deleted. Audit #75.
 
 ### BL-19 — `.env.backup` remains in git history  ·  P3  ·  S  ·  TODO
 
@@ -617,5 +620,5 @@ by the time the service sees it). `npm run lint` now **exits 0** (18 pre-existin
    hosting chain, not before the P0 items.
 8. On client cost approval: **BL-04 → BL-06 → BL-07 → BL-09 → BL-12** (the
    hosting/scaling chain, roughly in that order).
-9. Post-launch: **BL-10, BL-13, BL-14, BL-15, BL-17, BL-18, BL-19**, and
-   **BL-28a** (scheduled auto-reports).
+9. Post-launch: **BL-10, BL-13, BL-14, BL-15, BL-19**, and **BL-28a**
+   (scheduled auto-reports). ~~BL-17, BL-18~~ ✅ done.

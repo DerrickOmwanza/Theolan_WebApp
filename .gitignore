@@ -35,6 +35,14 @@ payload.json
 run-admin-setup.bat
 
 # ============================================================
+# Local scratch / ad-hoc test artefacts (never commit)
+# ============================================================
+/tmp/
+diff_*.txt
+*_test.json
+*_login.json
+
+# ============================================================
 # Render Environment Files (production secrets)
 # ============================================================
 backend/.env.render
