@@ -178,19 +178,39 @@ takes precedence over env).
 | **`ADMIN_SEED_PASSWORD`, `ADMIN_SETUP_TOKEN`** | ❌ **dead — delete** (see table above) |
 | Redis | correctly absent |
 
-**Values still to eyeball in the dashboard (yes/no, don't paste secrets):**
+**Values eyeballed in the dashboard (client, 10 Sep):**
 
-- [ ] `SMTP_PORT` = `2525` (not 587)
-- [ ] `AFRICASTALKING_SENDER_ID` = *empty*
-- [ ] `SAFARICOM_ENV` = `sandbox`
-- [ ] `DB_HOST` contains **`-pooler`** (BL-06)
-- [ ] `FRONTEND_URL` = `https://theolan-web-app-qour.vercel.app`
-- [ ] `CORS_ORIGIN_PATTERNS` = `https://*.vercel.app` (or empty)
-- [ ] delete `ADMIN_SEED_PASSWORD` + `ADMIN_SETUP_TOKEN`
-- [ ] expand "Show more" — check for other dead vars (`SENDGRID_API_KEY`, `NGROK_AUTHTOKEN`, `FRONTEND_URL_PROD`)
+- [x] `SMTP_PORT` = `2525` ✅ (not 587)
+- [x] `AFRICASTALKING_SENDER_ID` = *empty* ✅
+- [x] `SAFARICOM_ENV` = `sandbox` ✅
+- [x] `DB_HOST` contains **`-pooler`** ✅ — the pooled Neon host is already in
+      use, so BL-06's connection-string half is done; only the paid-plan +
+      `DB_POOL_MAX` sizing remains
+- [x] `FRONTEND_URL` = `https://theolan-web-app-qour.vercel.app` ✅
+- [x] `CORS_ORIGIN_PATTERNS` = `https://theolan-web-app-*.vercel.app` ✅ — a
+      project-scoped wildcard, better than a blanket `https://*.vercel.app`
 
-**Vercel (frontend) — not yet checked:** confirm `VITE_API_BASE_URL`
-= `https://olan-backend-alsj.onrender.com/api/v1`, plus `VITE_SENTRY_DSN`.
+**Still open (dashboard actions):**
+
+- [ ] **delete `ADMIN_SEED_PASSWORD` + `ADMIN_SETUP_TOKEN`** from Render (dead)
+- [ ] expand "Show more" in the Render list — check for `SENDGRID_API_KEY`,
+      `NGROK_AUTHTOKEN`, `FRONTEND_URL_PROD` and delete any that are there
+
+### Vercel (frontend) — checked 10 Sep
+
+Only **one** var is set: `VITE_API_BASE_URL` (Production + Preview, value
+hidden). The live app makes successful API calls, so it is correct — but it is
+now defined in **two** places (this dashboard var *and* the committed
+`frontend/.env.production`); the dashboard value wins at build, so keep them in
+step.
+
+- [ ] **`VITE_SENTRY_DSN` is NOT set → the frontend has no error tracking.**
+  Backend has `SENTRY_DSN`; the frontend needs its own DSN from a Sentry
+  *React* project. Add it (ties into BL-09). First confirm the backend
+  `SENTRY_DSN` is a real DSN and not the `https://example@sentry.io/12345`
+  placeholder.
+- `VITE_PAYBILL_NUMBER` / `VITE_PAYBILL_ACCOUNT` absent → the paybill panel is
+  correctly hidden (waiting on the bank, BL-21 / audit #65).
 
 ---
 

@@ -165,8 +165,9 @@ watched — do not assume it "just works".
 
 Free Neon autosuspends (~5 min idle → cold first query), has a low connection
 ceiling and only limited restore history. Target: Neon paid plan (warm compute,
-autoscaling, point-in-time restore). **Critically:** confirm `DATABASE_URL`
-uses the **`-pooler`** host, and set `DB_POOL_MAX` so
+autoscaling, point-in-time restore). ✅ **`DB_HOST` is already the `-pooler`
+host** (confirmed 10 Sep, BL-20) — the connection-string half is done. What
+remains: the paid plan, and setting `DB_POOL_MAX` so
 `DB_POOL_MAX × instance_count` stays well under Neon's connection limit
 (e.g. `max: 10` with 2 instances).
 **Depends on:** client cost approval.
@@ -204,8 +205,12 @@ CDN/Redis (BL-04 / BL-07).
 
 Add UptimeRobot / Better Stack hitting `/health` every 1–5 min. On the free tier
 it doubles as a keep-warm ping; after BL-04 it is the outage alarm. Wire alerts
-to email/SMS/Slack. Confirm Sentry production DSNs (backend + frontend) are set
-and alerting is configured.
+to email/SMS/Slack.
+
+**Sentry (from BL-20, 10 Sep):** backend has `SENTRY_DSN` set; **Vercel has no
+`VITE_SENTRY_DSN` → the frontend reports errors nowhere.** Add a Sentry React
+project DSN to Vercel. First confirm the backend `SENTRY_DSN` is a real value,
+not the `https://example@sentry.io/12345` placeholder.
 
 ### BL-10 — Fix / remove the stale CI deploy job  ·  P2  ·  S  ·  TODO
 
@@ -556,9 +561,19 @@ never `.config()`'d) → rewritten; removed dead vars from both `.env.example`
 (`FRONTEND_URL_PROD`, `NGROK_AUTHTOKEN`, `SENDGRID_API_KEY`, `VITE_APP_NAME`);
 added `DATABASE_URL` / `CORS_ORIGIN_PATTERNS`; fixed stale example URLs.
 
-**Still needs Render/Vercel dashboard access** — the checklist at the end of
-`ENV_VARS.md` (`-pooler` host, `SMTP_PORT=2525`, `AFRICASTALKING_SENDER_ID`
-blank, Sentry DSNs, remove dead vars).
+**Client cross-checked the dashboards (10 Sep):** all 6 spot-checked values
+correct (`SMTP_PORT=2525`, sender ID blank, `SAFARICOM_ENV=sandbox`, `DB_HOST`
+is the **`-pooler`** host, `FRONTEND_URL` right, `CORS_ORIGIN_PATTERNS` is a
+project-scoped wildcard). Vercel has only `VITE_API_BASE_URL` (app works →
+correct).
+
+**Two dashboard actions remain:**
+- delete `ADMIN_SEED_PASSWORD` + `ADMIN_SETUP_TOKEN` from Render (dead — the
+  `/admin/setup` endpoint was removed in #31); check "Show more" for other dead
+  vars.
+- **`VITE_SENTRY_DSN` is not set on Vercel → no frontend error tracking.** Add
+  it (folds into BL-09); first confirm the backend `SENTRY_DSN` isn't a
+  placeholder.
 
 ### BL-31 — Set Render Build Filters so docs/frontend commits don't redeploy the backend  ·  P3  ·  S  ·  TODO
 
