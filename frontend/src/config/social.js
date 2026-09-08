@@ -13,11 +13,12 @@
  */
 export const SOCIAL_LINKS = [
   { key: "facebook", label: "Facebook", url: "https://www.facebook.com/Theolanalumintltd" },
-  { key: "instagram", label: "Instagram", url: "" },
-  { key: "x", label: "X (Twitter)", url: "" },
-  { key: "tiktok", label: "TikTok", url: "" },
+  { key: "instagram", label: "Instagram", url: "https://www.instagram.com/theolanalumint" },
+  { key: "x", label: "X (Twitter)", url: "https://x.com/theolanalumint" },
+  { key: "tiktok", label: "TikTok", url: "https://www.tiktok.com/@the.olan.alumint" },
   { key: "youtube", label: "YouTube", url: "" },
-  { key: "linkedin", label: "LinkedIn", url: "" },
+  // Founder / director's personal profile — the business has no company page.
+  { key: "linkedin", label: "LinkedIn", url: "https://www.linkedin.com/in/fredrick-omondi-b653a6419" },
 ];
 
 const clean = (value) => {

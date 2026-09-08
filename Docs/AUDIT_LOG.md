@@ -1737,10 +1737,14 @@ point-in-time snapshot for no real gain.
 - **Verification:** eslint + `npm run build` clean, JSON-LD parses, **browser-
   checked** — the Facebook mark renders once in the footer, hover state works,
   no console errors, the other five platforms correctly render nothing.
-
----
-
-### 78. Deposit % and payment methods made consistent in customer copy ✅ (BL-16)
+- **Update (10 Sep):** client supplied Instagram, X, TikTok and LinkedIn. Added
+  to `config/social.js` and the `sameAs` array. The URLs came as mobile share
+  links with tracking/session params (`utm_*`, `stkn`, `_r`, `_t`) — **stripped
+  to canonical profile URLs** (the session tokens in particular should not be
+  published). LinkedIn is the **founder's personal profile**
+  (`/in/fredrick-omondi-…`), not a company page — the business has none;
+  used as given, noted in the config. YouTube still unset. Browser-verified:
+  5 icons render as a clean 40 px row (351 px wide at 375 vp, no wrap).
 
 - Backend is the source of truth: `DEPOSIT_PERCENTAGE = 0.40` (client-specified),
   balance paid in stages (audit #47), methods M-Pesa / bank transfer / cheque /

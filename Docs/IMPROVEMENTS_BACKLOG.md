@@ -42,7 +42,7 @@ the headlines/titles/meta said "aluminium".
   Home (desktop + mobile) and Products — headline wraps cleanly, no layout
   break. Found + logged BL-33 (emailService hard-codes `theolan.co.ke`).
 
-### BL-02 — No social media links anywhere on the site  ·  P1  ·  S  ·  DONE (infra + Facebook; add remaining URLs as they arrive)
+### BL-02 — No social media links anywhere on the site  ·  P1  ·  S  ·  DONE
 
 **Shipped** (audit #77):
 - `frontend/src/config/social.js` — one list `{ key, label, url }` for facebook /
@@ -54,15 +54,15 @@ the headlines/titles/meta said "aluminium".
   per-link `aria-label`. Renders nothing when nothing is configured.
 - `index.html` JSON-LD gained `"sameAs": ["https://www.facebook.com/Theolanalumintltd"]`.
 
-**Live now:** Facebook (`https://www.facebook.com/Theolanalumintltd`, from the
-client 9 Sep).
+**Live:** Facebook, Instagram, X, TikTok, LinkedIn (client supplied 10 Sep;
+mobile share links were stripped to canonical URLs). YouTube not set (none).
+LinkedIn is the founder's personal profile — business has no company page.
 
-**To add each remaining platform:** put the URL in `config/social.js` AND in the
-`sameAs` array in `index.html`. No component change. Client still to provide:
-Instagram, X, TikTok, YouTube, LinkedIn (whichever exist).
+**To add YouTube (or change any):** put the URL in `config/social.js` AND the
+`sameAs` array in `index.html`. No component change.
 
-Browser-verified: Facebook mark renders once, hover works, no console errors,
-other five render nothing.
+Browser-verified: 5 icons render as a clean 40px row, no wrap at 375px, no
+console errors.
 
 ---
 
