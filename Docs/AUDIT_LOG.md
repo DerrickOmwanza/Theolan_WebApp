@@ -1487,3 +1487,41 @@ parse on QuotePage; and the product_id chain confirmed present at all three
 layers — frontend send, schema accept, service persist. The earlier fix would
 have been half-done had only the backend been changed, since the frontend was
 never sending it either.
+
+---
+
+### 71. Migrations moved out of the server start path ✅ (BL-05)
+
+- **The problem, long-standing:** `backend/package.json`'s `start` script was
+  `node scripts/run-migrations.js && node src/server.js`, and `start.sh` and the
+  `Dockerfile` CMD each ran `migrate:latest` before the server too. So a broken
+  migration did not just fail — it **crash-looped the entire backend**, because
+  the platform restarts a process that exits, and it exits again on the same bad
+  migration. This already took production down once (#15), and the risk grows
+  every time a migration is added.
+- **Fix:** migrations are now a **separate deploy step**, `npm run migrate:deploy`
+  (a new script pointing at the existing `run-migrations.js`, which already exits
+  non-zero on failure). Removed from `npm start` (now just `node src/server.js`),
+  from `start.sh` (now a clearly-labelled local-only helper), and from the
+  `Dockerfile` CMD.
+- **Required paired action on Render — a dashboard change, not code.** Until it
+  is done, migrations do not run at all:
+  - Free tier → **Build Command** = `npm install && npm run migrate:deploy`
+  - Paid (after BL-04) → **Pre-Deploy Command** = `npm run migrate:deploy`
+  - Start Command stays `npm start`.
+  Documented in `HANDOVER_OPERATIONS.md` §9.
+- **Safe to ship now:** there are no pending migrations (DB is at 19/19), so the
+  next deploy applies nothing regardless. **But the Render Build Command MUST be
+  set before BL-11** (the booking unique-slot index migration) or that migration
+  silently never applies — straight back into the schema-mismatch failure mode
+  that #18, #36, #37 and #38 are all instances of.
+- **Trade-off accepted:** with migrations in the Build Command (free tier), there
+  is a brief window where the still-live old code runs against the new schema
+  before the new instance takes over. Harmless for this project's additive
+  migrations (new columns with defaults, widened CHECK constraints, new tables);
+  a genuinely breaking change would need expand/contract regardless. The
+  Pre-Deploy Command (paid) closes even that window.
+- **Verification:** `node --check` on `run-migrations.js` and `server.js`;
+  confirmed `server.js` itself never calls `db.migrate`; `npm start` now starts
+  the server with no migration step; grep confirms no other runtime path invokes
+  `migrate`.

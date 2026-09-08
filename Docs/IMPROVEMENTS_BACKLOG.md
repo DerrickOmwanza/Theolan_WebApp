@@ -170,15 +170,29 @@ change).
 **Depends on:** client approving the monthly cost (see
 `CLIENT_LAUNCH_REQUIREMENTS.md` §4).
 
-### BL-05 — Run DB migrations as a release step, not in the web start command  ·  P0  ·  S  ·  TODO
+### BL-05 — Run DB migrations as a release step, not in the web start command  ·  P0  ·  S  ·  DONE (code) + ⚠️ Render dashboard change REQUIRED
 
-`start.sh` / `Dockerfile` run `knex migrate:latest` before starting the server,
-so a bad migration **crash-loops the web process** (has already taken the
-backend down — audit #15). Move migrations to a Render **pre-deploy command**
-(or a one-off release job) so a failed migration fails the deploy while the
-running instances keep serving.
-**Acceptance:** a deliberately-broken migration on a test branch fails the
-deploy without downtime; successful migrations still apply automatically.
+Migrations ran at server start in three places (`package.json` `start` →
+`run-migrations.js`, `start.sh`, `Dockerfile` CMD), so a bad migration
+crash-looped the whole backend (audit #15).
+
+**Code shipped** (audit #71): migrations are now a dedicated step,
+**`npm run migrate:deploy`**. `npm start` is just `node src/server.js`;
+`start.sh` is a labelled local-only helper; `Dockerfile` CMD starts the server
+only. `node --check` + lint clean; confirmed nothing in `src/` calls `migrate`.
+
+**⚠️ REQUIRED paired action — set this in the Render dashboard:**
+- Free tier (now): **Build Command** → `npm install && npm run migrate:deploy`
+- Paid (after BL-04): **Pre-Deploy Command** → `npm run migrate:deploy`
+- Start Command stays `npm start`.
+
+Until that is set, migrations **do not run**. Safe for now (DB is at 19/19, no
+pending migrations) — **but it MUST be set before BL-11** (first new migration).
+Full detail in `HANDOVER_OPERATIONS.md` §9.
+
+**Acceptance (once the dashboard is set):** a deliberately-broken migration
+fails the deploy while the running service keeps serving; a good migration
+applies automatically on deploy.
 
 ### BL-06 — Move database to a paid Neon plan + use the pooled connection string  ·  P0  ·  S  ·  BLOCKED (cost decision)
 
@@ -525,8 +539,12 @@ set in `Docs/DEPLOYMENT_GUIDE.md`.
    ~~**BL-29** — pay on installed-but-unpaid orders.~~ ✅ **DONE** — same commit.
 2. **BL-01 + BL-02 + BL-16** — brand/content/social pass (one coordinated PR;
    needs client copy + social URLs, so start gathering those now).
-3. **BL-05** — migrations as a release step (safe, no cost, de-risks everything).
-4. **BL-11** — booking unique-index migration.
+3. ~~**BL-05** — migrations as a release step.~~ ✅ **DONE (code)** — ⚠️ still
+   needs the Render **Build Command** set to
+   `npm install && npm run migrate:deploy` (see BL-05 entry). Must happen
+   before BL-11.
+4. **BL-11** — booking unique-index migration. **Blocked on the BL-05 Render
+   Build Command being set first.**
 5. **BL-20** — env-var audit.
 6. **BL-08** — cache-header scoping.
 7. **BL-27 / BL-28** — documents & reporting epic. Start once BL-26a/BL-26b are

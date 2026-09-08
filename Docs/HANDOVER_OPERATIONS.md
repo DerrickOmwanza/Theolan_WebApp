@@ -271,7 +271,51 @@ which is strictly necessary to keep someone signed in. **This is why the site ha
 no cookie banner**, and that position holds only while no analytics or
 advertising script is added. Add one, and a consent banner becomes mandatory.
 
-## 9. When something breaks, check in this order
+## 9. Deploying a schema change (migrations)
+
+**Migrations no longer run when the server starts.** They used to
+(`npm start` → `run-migrations.js` → `node src/server.js`), which meant a broken
+migration crash-looped the whole backend — it took the site down once already
+(audit log #15). As of BL-05 / audit #71, migrations are a **separate deploy
+step** that aborts the deploy on failure and leaves the running service alone.
+
+**The command is `npm run migrate:deploy`** (run from `backend/`). It applies all
+pending migrations and exits non-zero if any fails.
+
+### Where it must be wired on Render — REQUIRED
+
+Pick one, depending on the plan:
+
+| Plan | Setting to use | Value |
+|---|---|---|
+| **Free / current** | **Build Command** | `npm install && npm run migrate:deploy` |
+| **Paid (after BL-04)** | **Pre-Deploy Command** | `npm run migrate:deploy` (leave Build Command as `npm install`) |
+
+- **Pre-Deploy** is the better home — it runs after the build, just before the
+  new version goes live, in the runtime environment. It is **not available on
+  the free tier**, which is why the Build Command is used for now.
+- The **Start Command** must be just `npm start` (now `node src/server.js`) — it
+  must **not** run migrations.
+- The build/pre-deploy environment needs the same `DB_*` / `DATABASE_URL` vars as
+  the service. Render exposes service env vars to the build by default.
+
+### ⚠️ Until that Render setting is in place, migrations do not run at all
+
+The code change (removing migrations from `npm start`) shipped with **no pending
+migrations**, so the immediate next deploy is safe. **Before the next migration
+is added** (BL-11, the booking unique-slot index, is the first), the Build
+Command above **must** be set, or the new migration will silently never apply and
+you are back in the schema-mismatch failure mode (§ below, item 3).
+
+### If a deploy fails on the migration step
+
+The old version keeps serving. Read the build/pre-deploy log for the SQL error,
+fix the migration on a branch, and redeploy. Never edit the schema by hand to
+"unblock" it — that is exactly the drift that caused audit #18, #36, #37, #38.
+
+---
+
+## 10. When something breaks, check in this order
 
 1. **Is it the platform?** Render logs, Render status, Neon status.
 2. **Has something run out?** Africa's Talking balance, Brevo daily quota,

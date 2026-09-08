@@ -17,5 +17,8 @@ COPY backend/scripts ./scripts
 COPY backend/knexfile.js ./
 COPY backend/jest.config.js ./
 
-# Run migrations, then start server (seeds run once manually)
-CMD ["sh", "-c", "npm run migrate:latest && node src/server.js"]
+# Start the server ONLY. Database migrations run as a separate deploy step
+# (Render Pre-Deploy Command / Build Command: `npm run migrate:deploy`), never
+# on container start, so a bad migration aborts the deploy instead of
+# crash-looping the service. See Docs/HANDOVER_OPERATIONS.md and audit log #71.
+CMD ["node", "src/server.js"]
