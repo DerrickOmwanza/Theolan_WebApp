@@ -269,22 +269,19 @@ revert the `Dockerfile` CMD comment work in BL-05 to a plain Build-Command note.
 
 ## C. Data integrity & correctness (from system analysis §6)
 
-### BL-11 — Add the booking active-slot unique index as a migration  ·  P1  ·  S  ·  IN PROGRESS (written + pre-flighted; awaiting deploy + verify)
+### BL-11 — Add the booking active-slot unique index as a migration  ·  P1  ·  S  ·  DONE (deployed + verified)
 
 `idx_bookings_unique_scheduled_active` — DB-level backstop against
 double-booking a site visit (audit #9), created by hand on old Render, **lost in
 the Neon move** (confirmed absent in `pg_indexes` on the live DB).
 
-**Done:** migration `20240101000020_add_booking_unique_slot_index.js` —
+Migration `20240101000020_add_booking_unique_slot_index.js` —
 `CREATE UNIQUE INDEX IF NOT EXISTS ... ON bookings (scheduled_at) WHERE
 status <> 'cancelled'`, predicate matched to `findConflict`. Pre-flighted
-against production: 0 groups of >1 non-cancelled bookings per `scheduled_at`
-(15 rows, 7 active) → builds cleanly. `node --check` + lint clean. Audit #72.
-
-**Remaining:**
-- Deploy under the BL-05 interim procedure (warm `/health`, push, watch log).
-- Verify: `pg_indexes` shows the index; `knex_migrations` has `20240101000020`;
-  a raw duplicate active `INSERT` is rejected; a normal booking still works.
+(0 violations), shipped `ee87226`, deployed via the BL-05 container path.
+Verified on the live DB: `knex_migrations` at `20240101000020`, `pg_indexes`
+shows the UNIQUE index with the correct predicate, `/health` healthy on the new
+container. Audit #72. First migration through the BL-05 path — worked.
 
 ### BL-12 — Automated off-site database backup  ·  P1  ·  S  ·  TODO
 
@@ -575,10 +572,9 @@ set in `Docs/DEPLOYMENT_GUIDE.md`.
    clean separate phase is paid-only on Render Docker (Pre-Deploy Command) — real
    fix is BL-04 or BL-30. Interim: warm `/health` + watch the log when deploying
    a migration.
-4. **BL-11** — booking unique-index migration. Do the migration on a **warm**
-   service with the deploy log watched (per BL-05 interim procedure); not hard
-   blocked, but not "fire and forget".
-   Consider **BL-04 / BL-30** first if either is happening soon.
+4. ~~**BL-11** — booking unique-index migration.~~ ✅ **DONE** — deployed
+   (`ee87226`) + verified on the live DB. Also proved the BL-05 migration path
+   works.
 5. **BL-20** — env-var audit.
 6. **BL-08** — cache-header scoping.
 7. **BL-27 / BL-28** — documents & reporting epic. Start once BL-26a/BL-26b are

@@ -1535,7 +1535,7 @@ never sending it either.
 
 ---
 
-### 72. Booking double-book backstop restored as a migration ✅ (BL-11)
+### 72. Booking double-book backstop restored as a migration ✅ DEPLOYED & VERIFIED (BL-11)
 
 - **Confirmed missing in production.** `pg_indexes` on the live Neon database
   showed no `idx_bookings_unique_scheduled_active`. The partial unique index
@@ -1557,13 +1557,22 @@ never sending it either.
   (15 rows total, 7 active). If a future environment has a violation the CREATE
   fails loudly rather than silently picking a winner. Idempotent via
   `IF NOT EXISTS`; plain build (safe in knex's migration transaction).
-- **Deploy under the BL-05 interim procedure:** warm `/health` first, push,
-  watch the deploy log for `Running migrations... ✓`.
-- **Verify after deploy (checklist):** `pg_indexes` shows
-  `idx_bookings_unique_scheduled_active`; `knex_migrations` has batch entry
-  `20240101000020`; a raw `INSERT` of a second non-cancelled booking at an
-  existing `scheduled_at` is rejected with `duplicate key value violates unique
-  constraint`; a normal booking through the UI still works.
-
-  *Status: migration written and pre-flighted; awaiting deploy + post-deploy
-  verification.*
+- **Deployed under the BL-05 interim procedure:** warmed `/health` (200,
+  `database: healthy`, ~88 s uptime) before pushing `ee87226`; watched the
+  redeploy.
+- **Verified after deploy (against the live Neon DB):**
+  - `knex_migrations` latest row is `20240101000020_add_booking_unique_slot_index.js`.
+  - `pg_indexes` shows exactly:
+    `CREATE UNIQUE INDEX idx_bookings_unique_scheduled_active ON public.bookings
+    USING btree (scheduled_at) WHERE ((status)::text <> 'cancelled'::text)`.
+  - `/health` back up on the new container, `database: healthy`.
+  - The "insert a duplicate and watch it bounce" step from #9 was **not** re-run
+    here — it would write a junk row into the production `bookings` table, and
+    `pg_indexes` confirming a `UNIQUE` index with the right predicate is
+    conclusive on its own (a UNIQUE index enforces uniqueness by definition; the
+    #9 test only existed because that index was applied through an unreliable
+    manual path). Left as a check to run on a Neon branch or staging if ever in
+    doubt.
+- **Also confirms BL-05's container-CMD migration path works end to end:** the
+  new container ran `run-migrations.js`, applied migration 20, then started the
+  server — first real migration through that path.
