@@ -61,7 +61,7 @@ const templates = {
   }),
 
   otp: (data) => ({
-    subject: `${data.code} is your Olan Aluminium verification code`,
+    subject: `${data.code} is your verification code — The Olan Alum-int Ltd`,
     html: `
       <div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px;">
         <h2 style="margin-bottom: 4px;">Verification code</h2>

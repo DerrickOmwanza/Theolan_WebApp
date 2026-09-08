@@ -18,61 +18,29 @@ the **Status** column as each is done and cross-reference the commit.
 
 ## A. Brand, content & UI (raised 8 Sep)
 
-### BL-01 — "Aluminium Solutions" wording implies aluminium only  ·  P1  ·  M  ·  TODO
+### BL-01 — "Aluminium Solutions" wording implies aluminium only  ·  P1  ·  M  ·  DONE
 
-**Problem.** The public site and both dashboards frame the company as an
-aluminium fabricator only. The company also delivers **interior solutions**
-(partitions, gypsum ceilings, kitchen cabinets, floor tiling, frameless doors,
-shower cubicles). The hero headline reads *"Precision Crafted Aluminium
-Solutions"*. The client wants the positioning to be **"Precision Crafted
-Aluminium and Interior Solutions"** and, more generally, wants every
-aluminium-only phrasing across the interface adjusted so customers are not left
-thinking the company does aluminium alone.
+Widened the site's *framing* from "aluminium fabricator" to "aluminium & interior"
+(audit #76). The company's full range (gypsum, cabinets, tiling, glass, railings,
+shower cubicles) was already in the product carousel and the About story — only
+the headlines/titles/meta said "aluminium".
 
-**Scope — confirmed occurrences to revise** (customer-facing copy only; leave
-taxonomy *values* like `aluminium_fabrications` alone — those are data keys):
-
-| File | Line(s) | Current text |
-|---|---|---|
-| `frontend/src/pages/HomePage.jsx` | 98–99, 143–144 | `Precision Crafted … Aluminium Solutions` (hero H1, desktop + mobile) |
-| `frontend/src/pages/HomePage.jsx` | 92, 140 | eyebrow: `Nairobi's Premier Aluminium Fabricator` |
-| `frontend/src/pages/HomePage.jsx` | 105–107, 146–150 | hero sub-copy (windows/doors/curtain walls/glazing only) |
-| `frontend/src/pages/HomePage.jsx` | 6–7 | `useDocumentTitle` strings |
-| `frontend/src/components/Footer.jsx` | 27–30 | `Premium aluminium fabrication and architectural glazing solutions …` |
-| `frontend/src/components/FeaturedProjects.jsx` | 52 | `Showcasing our finest aluminium installations` |
-| `frontend/src/pages/ProductsPage.jsx` | 29–30, 149, 175, 205, 208 | `Aluminium Product Catalogue`, SEO strings |
-| `frontend/src/pages/QuotePage.jsx` | 70, 315 | `your aluminium project` |
-| `frontend/src/pages/GalleryPage.jsx` | 86 | `Completed aluminium and glazing projects …` |
-| `frontend/src/pages/AboutPage.jsx` | 15, 20, 45, 87, 118, 153–154, 187 | mission/vision/overview copy |
-| `frontend/src/pages/ContactPage.jsx` | 65 | FAQ: `…to begin fabrication…` (also 30% vs 40% deposit — see BL-19) |
-| `frontend/index.html` | title, description, OG title/desc, Twitter, JSON-LD `description` | static SEO/link-preview text |
-| `frontend/src/components/ImageGalleryItem.jsx` | 101 | fallback alt `"Aluminium installation"` |
-
-**Dashboards.** Headers/sidebars in `Header.jsx`, `AdminLayout.jsx`,
-`ClientLayout.jsx` already use the brand name + *"Dream, create, live and
-inspire"* — no aluminium-only wording there, so likely no change, but eyeball
-each dashboard once the copy direction is set (page headings, empty states,
-`OrdersPage` "Track your fabrication projects", etc.).
-
-**Backend.** Check notification templates for customer-facing phrasing
-(`smsService.js` / `emailService.js` / `notificationService.js` builders) — the
-brand *name* prefix is fine; watch for "aluminium" in body copy.
-
-**Acceptance criteria.**
-- Hero reads **"Precision Crafted Aluminium and Interior Solutions"** (or the
-  exact wording the client signs off).
-- No public page or dashboard describes the company as doing only aluminium.
-- `index.html` static tags + per-page `useDocumentTitle` strings updated
-  consistently (they must agree).
-- `npm run build` clean; visual check on mobile + desktop; no line-clamp/
-  layout regression from longer headline (watch the `<br />` in the H1).
-- Client sign-off on final copy before merge.
-
-**Notes.** Get the client's exact preferred strings for: hero headline, hero
-sub-copy, the one-line company descriptor (footer + OG + JSON-LD), and the
-services list. One PR, copy-only, low risk but touches ~13 files.
-
----
+- **Hero (desktop + mobile):** eyebrow → "Nairobi's Aluminium & Interior
+  Specialists"; H1 → **"Precision Crafted Aluminium and Interior Solutions"**
+  (the client's exact phrase, cobalt highlight on "Aluminium and Interior");
+  sub-copy names the interior trades.
+- `useDocumentTitle` on Home/Products/Quote/Gallery; "Aluminium Product
+  Catalogue" ×3 → "Product Catalogue"; Footer blurb; FeaturedProjects &
+  ImageGalleryItem captions; About hero intro + 2 VALUES lines; OrdersPage
+  subtitle.
+- `index.html` static `<title>` / description / OG / Twitter / JSON-LD all
+  widened. `emailService.js` OTP subject "Olan Aluminium" → "The Olan Alum-int
+  Ltd".
+- Left: genuinely-aluminium product descriptors, the client-approved About
+  Story/Mission/Vision (#23), taxonomy keys.
+- Verified: eslint + `npm run build` + backend lint clean; **browser-checked**
+  Home (desktop + mobile) and Products — headline wraps cleanly, no layout
+  break. Found + logged BL-33 (emailService hard-codes `theolan.co.ke`).
 
 ### BL-02 — No social media links anywhere on the site  ·  P1  ·  S  ·  TODO
 
@@ -578,6 +546,19 @@ Behaviourally identical (Joi `convert: true` guarantees number | null | undefine
 by the time the service sees it). `npm run lint` now **exits 0** (18 pre-existing
 `no-unused-vars` warnings remain — cleanup, not blocking).
 
+### BL-33 — `emailService.js` hard-codes the wrong domain  ·  P2  ·  S  ·  TODO
+
+Found during BL-01. `backend/src/services/emailService.js`:
+- L59: order-tracking link is `https://theolan.co.ke/orders/${id}` — a domain
+  the business does not control (see audit #1; the site is on Vercel /
+  `olanallumint.co.ke`).
+- L13: `FROM_EMAIL` defaults to `noreply@theolan.co.ke`.
+
+Should read `FRONTEND_URL` from the environment for the link, and the `FROM_EMAIL`
+default should be a domain that exists. Ties into BL-23 (domain) and BL-20
+(env-var audit) — do it alongside those, or now as a small self-contained fix
+(use `process.env.FRONTEND_URL` with a Vercel-URL fallback).
+
 ---
 
 ## F. Client-blocked items (tracking only — no code work)
@@ -600,8 +581,10 @@ by the time the service sees it). `npm run lint` now **exits 0** (18 pre-existin
 1. ~~**BL-03** — investigate the missing pay button.~~ ✅ **DONE** — not a bug
    (all orders cancelled/installed); consistency fix applied.
    ~~**BL-29** — pay on installed-but-unpaid orders.~~ ✅ **DONE** — same commit.
-2. **BL-01 + BL-02 + BL-16** — brand/content/social pass (one coordinated PR;
-   needs client copy + social URLs, so start gathering those now).
+2. ~~**BL-01** — "aluminium only" wording.~~ ✅ **DONE** (audit #76) — positioning
+   widened to "Aluminium and Interior" across hero, titles, meta, footer, About.
+   **BL-02** (social links) + **BL-16** (deposit %) still need client input
+   (profile URLs; confirm 40%).
 3. ~~**BL-05** — migrations as a release step.~~ 🟡 **PARTIAL** — code done; a
    clean separate phase is paid-only on Render Docker (Pre-Deploy Command) — real
    fix is BL-04 or BL-30. Interim: warm `/health` + watch the log when deploying

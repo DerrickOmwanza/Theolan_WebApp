@@ -49,7 +49,7 @@ export default function FeaturedProjects() {
             Featured Projects
           </h2>
           <p className="text-silver-400 max-w-2xl mx-auto">
-            Showcasing our finest aluminium installations
+            Showcasing our finest aluminium, glass and interior work
           </p>
         </div>
 
@@ -120,7 +120,7 @@ export default function FeaturedProjects() {
                   <p className="text-silver-500 text-xs mb-2 italic">
                     {photo.finish
                       ? `${photo.finish} finish`
-                      : "Aluminium installation"}
+                      : "Completed project"}
                   </p>
                 )}
                 {photo.finish && (

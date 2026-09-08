@@ -26,8 +26,8 @@ const PLACEHOLDER_IMAGE = "/placeholder.svg";
 
 export default function ProductsPage() {
   useDocumentTitle(
-    "Aluminium Products & Prices",
-    "Browse aluminium windows, doors, curtain walls, partitions, balustrades and shower cubicles with prices per square metre.",
+    "Products & Prices",
+    "Browse windows, doors, curtain walls, partitions, balustrades, shower cubicles, gypsum ceilings, cabinets and floor tiling with prices per square metre.",
   );
 
   const navigate = useNavigate();
@@ -146,7 +146,7 @@ export default function ProductsPage() {
               Our Products
             </p>
             <h1 className="text-4xl md:text-5xl font-heading font-bold text-warmwhite mb-4">
-              Aluminium Product Catalogue
+              Product Catalogue
             </h1>
           </div>
         </section>
@@ -172,7 +172,7 @@ export default function ProductsPage() {
               Our Products
             </p>
             <h1 className="text-4xl md:text-5xl font-heading font-bold text-warmwhite mb-4">
-              Aluminium Product Catalogue
+              Product Catalogue
             </h1>
           </div>
         </section>
@@ -202,12 +202,12 @@ export default function ProductsPage() {
             Our Products
           </p>
           <h1 className="text-4xl md:text-5xl font-heading font-bold text-warmwhite mb-4">
-            Aluminium Product Catalogue
+            Product Catalogue
           </h1>
           <p className="text-silver-300 max-w-2xl">
-            Browse our full range of precision-crafted aluminium products. Each
-            item displays high-quality visuals — filter by category and finish
-            to find exactly what you need.
+            Browse our full range of precision-crafted aluminium, glass and
+            interior products. Each item displays high-quality visuals — filter
+            by category and finish to find exactly what you need.
           </p>
         </div>
       </section>

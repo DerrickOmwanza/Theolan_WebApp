@@ -25,8 +25,9 @@ export default function Footer() {
               </div>
             </Link>
             <p className="text-sm text-silver-500 leading-relaxed">
-              Premium aluminium fabrication and architectural glazing solutions
-              in Umoja 2, Embakasi West, Nairobi, Kenya.
+              Aluminium, glass and interior solutions — windows, doors,
+              partitions, ceilings, cabinets, railings and tiling — in Umoja 2,
+              Embakasi West, Nairobi, Kenya.
             </p>
           </div>
 

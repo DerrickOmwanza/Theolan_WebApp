@@ -1670,3 +1670,45 @@ internal — left for a future BL-18 expansion rather than deleted here.
 prominent `⚠️ SUPERSEDED` block linking to `SYSTEM_ANALYSIS_2026-09.md`,
 `IMPROVEMENTS_BACKLOG.md` and `AUDIT_LOG.md`. Deleting them would lose a
 point-in-time snapshot for no real gain.
+
+---
+
+### 76. Positioning widened from "aluminium only" to "aluminium & interior" ✅ (BL-01)
+
+- **The client's point:** the site framed the company as an aluminium fabricator
+  only, while it also does interior work — gypsum walls/ceilings, kitchen &
+  wardrobe cabinets, floor tiling, frameless glass, stainless steel railings,
+  shower cubicles. The product carousel and the About "Our Story" copy already
+  listed all of it; the **framing** — headline, eyebrow, page titles, meta —
+  said "aluminium".
+- **Hero (both desktop and mobile blocks):**
+  - eyebrow `Nairobi's Premier Aluminium Fabricator` →
+    `Nairobi's Aluminium & Interior Specialists`
+  - H1 `Precision Crafted / Aluminium Solutions` →
+    `Precision Crafted / Aluminium and Interior Solutions` (cobalt highlight now
+    spans "Aluminium and Interior"), the exact phrase the client asked for
+  - sub-copy rewritten to name the interior trades explicitly
+- **Other surfaces:** `useDocumentTitle` on Home / Products / Quote / Gallery;
+  the 3× "Aluminium Product Catalogue" → "Product Catalogue" + its intro; Footer
+  blurb; `FeaturedProjects` + `ImageGalleryItem` fallback captions; About hero
+  intro and two VALUES lines; `OrdersPage` "Track your fabrication projects" →
+  "Track your projects and installations".
+- **Static SEO in `index.html`:** `<title>`, meta description, OG + Twitter
+  title/description, and the `LocalBusiness` JSON-LD `description` — all widened.
+  These are what WhatsApp/Google actually read (client-rendered SPA).
+- **Backend:** `emailService.js` OTP subject said `Olan Aluminium` (wrong brand
+  *and* aluminium-only) → `The Olan Alum-int Ltd`.
+- **Left alone deliberately:** product-specific descriptors that are genuinely
+  aluminium ("aluminium windows", "Hinged Aluminium Door", "source premium-grade
+  aluminium"), the client-approved About "Our Story" / Mission / Vision text
+  (audit #23), and taxonomy data keys.
+- **Verification:** frontend `eslint` + `npm run build` clean; backend
+  `node --check` + `npm run lint` clean; **checked in the browser** — Home hero
+  (desktop + mobile) and Products page render correctly, headline wraps cleanly
+  as a 3-line designed heading, no layout break. A first `replace_all` missed
+  the 3rd "Aluminium Product Catalogue" (different indent) — caught in the
+  browser check, then fixed.
+- **Found on the way, logged not fixed:** `emailService.js` hard-codes
+  `https://theolan.co.ke/orders/...` as the order-tracking link and
+  `FROM_EMAIL` defaults to `noreply@theolan.co.ke` — a domain the business does
+  not control (see #1). BL-33.

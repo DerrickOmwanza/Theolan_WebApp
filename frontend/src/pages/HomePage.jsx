@@ -3,8 +3,8 @@ import useDocumentTitle from "../hooks/useDocumentTitle.js";
 
 export default function HomePage() {
   useDocumentTitle(
-    "Aluminium Fabrication & Glazing in Nairobi",
-    "Aluminium windows, doors, curtain walls, partitions and glazing in Nairobi. Free site visits, instant online quotes, and order tracking.",
+    "Aluminium & Interior Solutions in Nairobi",
+    "Aluminium windows, doors, curtain walls and partitions, plus glazing, gypsum ceilings, cabinets, railings and floor tiling in Nairobi. Free site visits, instant online quotes, and order tracking.",
   );
 
   const products = [
@@ -89,22 +89,23 @@ export default function HomePage() {
                 className="text-gold-400 text-sm font-medium uppercase tracking-widest mb-4 animate-fade-in"
                 style={{ animationDelay: "0.1s" }}
               >
-                Nairobi&apos;s Premier Aluminium Fabricator
+                Nairobi&apos;s Aluminium &amp; Interior Specialists
               </p>
               <h1
                 className="text-4xl md:text-5xl lg:text-6xl font-heading font-bold text-warmwhite leading-tight mb-6 animate-fade-in"
                 style={{ animationDelay: "0.2s" }}
               >
                 Precision Crafted <br />
-                <span className="text-cobalt-400">Aluminium</span> Solutions
+                <span className="text-cobalt-400">Aluminium and Interior</span>{" "}
+                Solutions
               </h1>
               <p
                 className="text-lg text-silver-300 leading-relaxed mb-8 max-w-lg animate-fade-in"
                 style={{ animationDelay: "0.3s" }}
               >
-                Custom windows, doors, curtain walls, partitions, and
-                architectural glazing systems. From design to installation —
-                built to last.
+                Custom windows, doors, curtain walls and partitions — plus
+                glazing, gypsum ceilings, cabinets, railings and floor tiling.
+                From design to installation, built to last.
               </p>
               <div
                 className="flex flex-wrap gap-4 animate-fade-in"
@@ -137,16 +138,17 @@ export default function HomePage() {
             {/* CTA Content */}
             <div className="text-left mb-8 animate-fade-in">
               <p className="text-gold-400 text-sm font-medium uppercase tracking-widest mb-4">
-                Nairobi&apos;s Premier Aluminium Fabricator
+                Nairobi&apos;s Aluminium &amp; Interior Specialists
               </p>
               <h1 className="text-4xl md:text-5xl lg:text-6xl font-heading font-bold text-warmwhite leading-tight mb-6">
                 Precision Crafted <br />
-                <span className="text-cobalt-400">Aluminium</span> Solutions
+                <span className="text-cobalt-400">Aluminium and Interior</span>{" "}
+                Solutions
               </h1>
               <p className="text-lg text-silver-300 leading-relaxed mb-8 max-w-lg">
-                Custom windows, doors, curtain walls, partitions, and
-                architectural glazing systems. From design to installation —
-                built to last.
+                Custom windows, doors, curtain walls and partitions — plus
+                glazing, gypsum ceilings, cabinets, railings and floor tiling.
+                From design to installation, built to last.
               </p>
               <div className="flex flex-wrap gap-4">
                 <Link to="/booking" className="btn-primary">

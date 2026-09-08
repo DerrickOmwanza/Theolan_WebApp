@@ -98,7 +98,7 @@ export default function ImageGalleryItem({ photo, onClick }) {
           <p className="text-silver-400 text-xs mb-2">{photo.location}</p>
         ) : (
           <p className="text-silver-500 text-xs mb-2 italic">
-            {photo.finish ? `${photo.finish} finish` : "Aluminium installation"}
+            {photo.finish ? `${photo.finish} finish` : "Completed project"}
           </p>
         )}
         {photo.finish && (

@@ -134,7 +134,7 @@ export default function OrdersPage() {
           <h2 className="text-3xl font-heading font-bold text-warmwhite mb-2">
             My Orders
           </h2>
-          <p className="text-silver-400">Track your fabrication projects</p>
+          <p className="text-silver-400">Track your projects and installations</p>
         </div>
         <div className="text-sm text-silver-500">
           {totalOrders} order{totalOrders !== 1 ? "s" : ""}

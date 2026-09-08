@@ -12,7 +12,7 @@ const VALUES = [
   {
     title: "Creativity",
     description:
-      "We innovate and design unique aluminium solutions that inspire and transform spaces.",
+      "We innovate and design unique aluminium and interior solutions that inspire and transform spaces.",
   },
   {
     title: "Quality",
@@ -42,7 +42,7 @@ const VALUES = [
   {
     title: "Sustainability",
     description:
-      "We champion eco-friendly aluminium solutions that reduce environmental impact.",
+      "We champion eco-friendly materials and methods that reduce environmental impact.",
   },
   {
     title: "Excellence",
@@ -115,7 +115,7 @@ export default function AboutPage() {
           </div>
           <p className="text-silver-300 max-w-2xl">
             Founded in 2018, based in Umoja 2, Embakasi West (Nairobi), Kenya.
-            We provide premium aluminium and architectural glazing solutions with
+            We provide premium aluminium, glass and interior solutions with
             a focus on quality, innovation, and customer satisfaction.
           </p>
         </div>

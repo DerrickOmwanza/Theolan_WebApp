@@ -67,7 +67,7 @@ const LOCAL_PRODUCTS = [
 export default function QuotePage() {
   useDocumentTitle(
     "Instant Quote Estimator",
-    "Get an instant estimated price for your aluminium project. Enter your dimensions and finish for a costed range.",
+    "Get an instant estimated price for your project. Enter your dimensions and finish for a costed range.",
   );
 
   const [searchParams] = useSearchParams();
@@ -216,7 +216,7 @@ export default function QuotePage() {
 
     return {
       product_summary: [
-        selectedProduct?.name || 'Aluminium project',
+        selectedProduct?.name || 'Custom project',
         `${form.width_meters}m x ${form.height_meters}m`,
         finishLabel,
         form.double_glazing ? 'double glazed' : null,
@@ -312,7 +312,7 @@ export default function QuotePage() {
             Quote Estimator
           </h1>
           <p className="text-silver-300 max-w-2xl">
-            Get an instant estimated price range for your aluminium project. Select a product, enter dimensions, and choose your finish.
+            Get an instant estimated price range for your project. Select a product, enter dimensions, and choose your finish.
           </p>
         </div>
       </section>

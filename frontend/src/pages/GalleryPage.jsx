@@ -83,7 +83,7 @@ const generateLocalGalleryData = () => {
 export default function GalleryPage() {
   useDocumentTitle(
     "Project Gallery",
-    "Completed aluminium and glazing projects across Nairobi — windows, doors, curtain walls, partitions and balustrades.",
+    "Completed projects across Nairobi — aluminium, glass and interior work: windows, doors, curtain walls, partitions, balustrades, ceilings, cabinets and more.",
   );
 
   const [searchParams, setSearchParams] = useSearchParams();
