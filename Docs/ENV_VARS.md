@@ -150,11 +150,47 @@ takes precedence over env).
 
 | Var | Why it's dead |
 |---|---|
+| `ADMIN_SEED_PASSWORD` | Bootstrapped the removed `/admin/setup` endpoint. **Set on Render — delete it.** Not read anywhere (invite system replaced it, audit #31). A leftover admin-bootstrap secret is a security-review flag. |
+| `ADMIN_SETUP_TOKEN` | Same — the shared setup token from audit #29. **Set on Render — delete it.** |
 | `SENDGRID_API_KEY` | Project moved to Brevo (audit #41); no longer read (BL-38) |
 | `FRONTEND_URL_PROD` | In `.env.example` only; code reads `FRONTEND_URL`, never this |
 | `NGROK_AUTHTOKEN` | Leftover local-tunnel var; not read anywhere |
 | `CLOUDINARY_KEY` / `CLOUDINARY_SECRET` | The service reads `CLOUDINARY_API_KEY` / `_API_SECRET`; these were only in the (now-fixed) verify script |
 | `VITE_APP_NAME` | In `.env.example` only; not read |
+
+---
+
+## Render env cross-check (10 Sep — against the keys the client listed)
+
+**Every required var is present** — nothing missing that would break a feature.
+
+| Category | Status |
+|---|---|
+| DB (`DB_HOST/PORT/NAME/USER/PASSWORD`, `DB_POOL_MIN/MAX`, `DATABASE_URL`) | ✅ all set |
+| Auth (`JWT_SECRET`, `JWT_REFRESH_SECRET`) | ✅ set (`JWT_EXPIRE`/`REFRESH_EXPIRE` absent → defaults, fine) |
+| CORS (`CORS_ORIGIN`, `CORS_ORIGIN_PATTERNS`), `FRONTEND_URL` | ✅ set — CORS enforcement verified live |
+| Email (`SMTP_HOST/PORT/USER/PASS`, `FROM_EMAIL`) | ✅ set — **confirm `SMTP_PORT` value is `2525`** |
+| SMS (`AFRICASTALKING_*` ×4) | ✅ set — **confirm `AFRICASTALKING_SENDER_ID` is empty** |
+| M-Pesa (`SAFARICOM_*` ×6) | ✅ set — **confirm `SAFARICOM_ENV` is `sandbox`** |
+| Cloudinary (`CLOUDINARY_NAME/API_KEY/API_SECRET`) | ✅ correct names, all set |
+| `SENTRY_DSN` (backend) | ✅ set |
+| `NODE_ENV`, `PORT` | ✅ `NODE_ENV=production` verified via /health |
+| **`ADMIN_SEED_PASSWORD`, `ADMIN_SETUP_TOKEN`** | ❌ **dead — delete** (see table above) |
+| Redis | correctly absent |
+
+**Values still to eyeball in the dashboard (yes/no, don't paste secrets):**
+
+- [ ] `SMTP_PORT` = `2525` (not 587)
+- [ ] `AFRICASTALKING_SENDER_ID` = *empty*
+- [ ] `SAFARICOM_ENV` = `sandbox`
+- [ ] `DB_HOST` contains **`-pooler`** (BL-06)
+- [ ] `FRONTEND_URL` = `https://theolan-web-app-qour.vercel.app`
+- [ ] `CORS_ORIGIN_PATTERNS` = `https://*.vercel.app` (or empty)
+- [ ] delete `ADMIN_SEED_PASSWORD` + `ADMIN_SETUP_TOKEN`
+- [ ] expand "Show more" — check for other dead vars (`SENDGRID_API_KEY`, `NGROK_AUTHTOKEN`, `FRONTEND_URL_PROD`)
+
+**Vercel (frontend) — not yet checked:** confirm `VITE_API_BASE_URL`
+= `https://olan-backend-alsj.onrender.com/api/v1`, plus `VITE_SENTRY_DSN`.
 
 ---
 
