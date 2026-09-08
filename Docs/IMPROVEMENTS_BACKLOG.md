@@ -1,0 +1,540 @@
+# Improvements & Changes Backlog
+
+**Created:** 8 September 2026
+**Owner:** delivery team
+**Purpose:** single working list of every change we intend to make before (and
+shortly after) launch. Combines the findings from
+[`SYSTEM_ANALYSIS_2026-09.md`](SYSTEM_ANALYSIS_2026-09.md) with new items raised
+by the project manager on 8 Sep. We work through these **one at a time**; update
+the **Status** column as each is done and cross-reference the commit.
+
+**Status key:** `TODO` · `IN PROGRESS` · `DONE` · `BLOCKED` (waiting on client) ·
+`WONTFIX`
+**Priority:** `P0` launch blocker · `P1` before launch · `P2` soon after ·
+`P3` nice to have
+**Effort:** `S` < half a day · `M` ~1–2 days · `L` > 2 days
+
+---
+
+## A. Brand, content & UI (raised 8 Sep)
+
+### BL-01 — "Aluminium Solutions" wording implies aluminium only  ·  P1  ·  M  ·  TODO
+
+**Problem.** The public site and both dashboards frame the company as an
+aluminium fabricator only. The company also delivers **interior solutions**
+(partitions, gypsum ceilings, kitchen cabinets, floor tiling, frameless doors,
+shower cubicles). The hero headline reads *"Precision Crafted Aluminium
+Solutions"*. The client wants the positioning to be **"Precision Crafted
+Aluminium and Interior Solutions"** and, more generally, wants every
+aluminium-only phrasing across the interface adjusted so customers are not left
+thinking the company does aluminium alone.
+
+**Scope — confirmed occurrences to revise** (customer-facing copy only; leave
+taxonomy *values* like `aluminium_fabrications` alone — those are data keys):
+
+| File | Line(s) | Current text |
+|---|---|---|
+| `frontend/src/pages/HomePage.jsx` | 98–99, 143–144 | `Precision Crafted … Aluminium Solutions` (hero H1, desktop + mobile) |
+| `frontend/src/pages/HomePage.jsx` | 92, 140 | eyebrow: `Nairobi's Premier Aluminium Fabricator` |
+| `frontend/src/pages/HomePage.jsx` | 105–107, 146–150 | hero sub-copy (windows/doors/curtain walls/glazing only) |
+| `frontend/src/pages/HomePage.jsx` | 6–7 | `useDocumentTitle` strings |
+| `frontend/src/components/Footer.jsx` | 27–30 | `Premium aluminium fabrication and architectural glazing solutions …` |
+| `frontend/src/components/FeaturedProjects.jsx` | 52 | `Showcasing our finest aluminium installations` |
+| `frontend/src/pages/ProductsPage.jsx` | 29–30, 149, 175, 205, 208 | `Aluminium Product Catalogue`, SEO strings |
+| `frontend/src/pages/QuotePage.jsx` | 70, 315 | `your aluminium project` |
+| `frontend/src/pages/GalleryPage.jsx` | 86 | `Completed aluminium and glazing projects …` |
+| `frontend/src/pages/AboutPage.jsx` | 15, 20, 45, 87, 118, 153–154, 187 | mission/vision/overview copy |
+| `frontend/src/pages/ContactPage.jsx` | 65 | FAQ: `…to begin fabrication…` (also 30% vs 40% deposit — see BL-19) |
+| `frontend/index.html` | title, description, OG title/desc, Twitter, JSON-LD `description` | static SEO/link-preview text |
+| `frontend/src/components/ImageGalleryItem.jsx` | 101 | fallback alt `"Aluminium installation"` |
+
+**Dashboards.** Headers/sidebars in `Header.jsx`, `AdminLayout.jsx`,
+`ClientLayout.jsx` already use the brand name + *"Dream, create, live and
+inspire"* — no aluminium-only wording there, so likely no change, but eyeball
+each dashboard once the copy direction is set (page headings, empty states,
+`OrdersPage` "Track your fabrication projects", etc.).
+
+**Backend.** Check notification templates for customer-facing phrasing
+(`smsService.js` / `emailService.js` / `notificationService.js` builders) — the
+brand *name* prefix is fine; watch for "aluminium" in body copy.
+
+**Acceptance criteria.**
+- Hero reads **"Precision Crafted Aluminium and Interior Solutions"** (or the
+  exact wording the client signs off).
+- No public page or dashboard describes the company as doing only aluminium.
+- `index.html` static tags + per-page `useDocumentTitle` strings updated
+  consistently (they must agree).
+- `npm run build` clean; visual check on mobile + desktop; no line-clamp/
+  layout regression from longer headline (watch the `<br />` in the H1).
+- Client sign-off on final copy before merge.
+
+**Notes.** Get the client's exact preferred strings for: hero headline, hero
+sub-copy, the one-line company descriptor (footer + OG + JSON-LD), and the
+services list. One PR, copy-only, low risk but touches ~13 files.
+
+---
+
+### BL-02 — No social media links anywhere on the site  ·  P1  ·  S  ·  TODO
+
+**Problem.** The company's social accounts (X/Twitter, Facebook, Instagram, and
+any others — TikTok, LinkedIn, YouTube) are not linked from the site. Customers
+have no path from the website to the company's social presence.
+
+**Scope.**
+- Add a social-links row to `frontend/src/components/Footer.jsx` (primary
+  location — new column or under the brand blurb).
+- Consider also: `ContactPage.jsx` (contact methods section), and possibly the
+  public `Header.jsx` on desktop.
+- Add `sameAs` array to the `LocalBusiness` JSON-LD in `index.html` (Google uses
+  this to connect the business to its verified social profiles).
+- Icons: inline SVG (CSP blocks external icon fonts/CDNs — see
+  `frontend/SECURITY_HEADERS.md`). Keep them monochrome to match the theme;
+  44px touch targets; `target="_blank" rel="noopener noreferrer"`.
+- Make the URL list a single config array so it is edited in one place.
+
+**Blocked on client:** the actual profile URLs / handles. Add the component with
+a documented placeholder array and only render links that are configured
+(same pattern as `PaybillInstructions` — render nothing if unset).
+
+**Acceptance criteria.**
+- Footer shows social icons linking out to each configured account, new tab,
+  `rel="noopener"`.
+- Unconfigured platforms render nothing (no dead links).
+- JSON-LD `sameAs` includes the same URLs.
+- Passes CSP (no external requests for icons).
+
+---
+
+### BL-03 — M-Pesa "Pay" button missing from the customer order page  ·  P0  ·  S  ·  DONE (not a bug) + 1 small fix applied
+
+**Report (PM, 8 Sep).** On a recent visit to the customer dashboard, the M-Pesa
+pay button — the one that triggers the STK push — was not showing.
+
+**Investigation (8 Sep, against the live Neon DB `olan-alumint` / `holy-sky-80796999`).**
+
+The Pay button and the `PaybillInstructions` panel both live only on
+`frontend/src/pages/OrderDetailPage.jsx` (there is no pay button on the orders
+list), gated by `canPay`:
+
+```js
+const canPay =
+  order && !isCancelled && remaining > 0 && order.status !== "installed";
+```
+
+**Every order in production is in a terminal, non-payable state** — so `canPay`
+is correctly `false` for all of them and the button correctly does not render:
+
+| Ref | status | total | paid | canPay | why hidden |
+|---|---|---|---|---|---|
+| ORD004 | `cancelled` | 30 | 12 | false | cancelled |
+| ORD003 | `installed` | 30,000 | 0 | false | installed (see BL-29) |
+| ORD002 | `cancelled` | 50 | 50 | false | cancelled + fully paid |
+| ORD001 | `cancelled` | 45,000 | 0 | false | cancelled |
+
+No order has been created since 11 Aug; the three most recent were cancelled and
+one was marched to `installed` during testing. **This is not a regression** —
+`canPay` and `remaining` are unchanged since the first commit; the backend
+response still returns numeric `total_price_kes` / `paid_amount_kes` at
+`data.data.*`; nothing in the recent analytics/order commits touched
+`getOrderDetail`.
+
+**Verification path (for the team):** as a customer, request a quote (creates a
+`quoted` order); as admin, set the official price; reopen the order as the
+customer → the Pay button and paybill panel now appear and the STK flow can be
+tested. Follow `Docs/CUSTOMER_JOURNEY_TEST.md` §5–6.
+
+**Small fix applied while here** (`OrderDetailPage.jsx`, commit pending): the
+button *did* show for a `quoted` order that had **not yet been priced**, asking
+for the full calculator **estimate** — contradicting the "Estimate only" banner
+next to it and the client's deposit-after-pricing model. `updatePricing` leaves
+the order at `status: 'quoted'` and only fills in `deposit_amount`, so `canPay`
+now also requires *"priced"* — `deposit_amount_kes` is set — before offering
+payment on a `quoted` order. Balance payments on `confirmed`/`fabrication`/
+`ready` orders are unaffected. Build + lint clean.
+
+**Outcome:** no defect; behaviour is correct for the current data. One
+consistency fix applied. Spawned **BL-29** for the `installed`-but-unpaid edge.
+
+---
+
+## B. Infrastructure, hosting & scaling (from system analysis §7–§8)
+
+### BL-04 — Move backend off Render free tier; run ≥2 instances  ·  P0  ·  M  ·  BLOCKED (cost decision)
+
+Free tier → ~50 s cold starts, missed M-Pesa callbacks, single point of failure,
+SMTP port-587 block. Target: Render paid plan, **2 instances behind the
+load balancer with a `/health` health check**, autoscaling if available. Gives
+zero-downtime rolling deploys and redundancy. Est. US $25–50/mo for 2 small
+instances. Also removes the need for the port-2525 SMTP workaround (optional to
+change).
+**Depends on:** client approving the monthly cost (see
+`CLIENT_LAUNCH_REQUIREMENTS.md` §4).
+
+### BL-05 — Run DB migrations as a release step, not in the web start command  ·  P0  ·  S  ·  TODO
+
+`start.sh` / `Dockerfile` run `knex migrate:latest` before starting the server,
+so a bad migration **crash-loops the web process** (has already taken the
+backend down — audit #15). Move migrations to a Render **pre-deploy command**
+(or a one-off release job) so a failed migration fails the deploy while the
+running instances keep serving.
+**Acceptance:** a deliberately-broken migration on a test branch fails the
+deploy without downtime; successful migrations still apply automatically.
+
+### BL-06 — Move database to a paid Neon plan + use the pooled connection string  ·  P0  ·  S  ·  BLOCKED (cost decision)
+
+Free Neon autosuspends (~5 min idle → cold first query), has a low connection
+ceiling and only limited restore history. Target: Neon paid plan (warm compute,
+autoscaling, point-in-time restore). **Critically:** confirm `DATABASE_URL`
+uses the **`-pooler`** host, and set `DB_POOL_MAX` so
+`DB_POOL_MAX × instance_count` stays well under Neon's connection limit
+(e.g. `max: 10` with 2 instances).
+**Depends on:** client cost approval.
+
+### BL-07 — Enable Redis for the rate limiter (required before multi-instance)  ·  P1  ·  M  ·  TODO
+
+`express-rate-limit` currently uses the in-memory store → per-instance counters,
+reset on every deploy/restart. With 2+ instances the limits are effectively
+multiplied and inconsistent. `config/redis.js` is already written and no-ops
+safely when `REDIS_HOST` is unset. Provision Redis (Render Key Value / Upstash),
+set `REDIS_HOST`, and point both rate limiters at a Redis store.
+Optional follow-on: cache `GET /products` and `GET /products/gallery`
+(highest-volume public reads, change rarely).
+**Depends on:** BL-04 landing first is ideal but not required.
+
+### BL-08 — Scope the `Cache-Control: no-store` header off public GET routes  ·  P1  ·  S  ·  TODO
+
+`server.js` sets `Cache-Control: no-cache, no-store, must-revalidate` on **all**
+`/api/*` responses (added to fix an axios 304 bug). This blocks any CDN/browser
+caching of the public catalogue and gallery. Scope it to authenticated/mutable
+routes; allow a short TTL + `ETag` on public product/gallery GETs. Verify the
+original 304/empty-data bug does not return (audit note in `server.js:162`).
+
+### BL-09 — External uptime monitoring on `/health`  ·  P1  ·  S  ·  TODO
+
+Add UptimeRobot / Better Stack hitting `/health` every 1–5 min. On the free tier
+it doubles as a keep-warm ping; after BL-04 it is the outage alarm. Wire alerts
+to email/SMS/Slack. Confirm Sentry production DSNs (backend + frontend) are set
+and alerting is configured.
+
+### BL-10 — Fix / remove the stale CI deploy job  ·  P2  ·  S  ·  TODO
+
+`.github/workflows/ci-cd.yml` still references Railway for the backend
+(`echo "Configure Railway deployment…"`). Update to reflect the actual Render
+setup (or delete the dead step). Lint + test + build jobs are fine and should
+stay.
+
+---
+
+## C. Data integrity & correctness (from system analysis §6)
+
+### BL-11 — Add the booking active-slot unique index as a migration  ·  P1  ·  S  ·  TODO
+
+`idx_bookings_unique_scheduled_active` (partial unique index on
+`bookings(scheduled_at) WHERE status != 'cancelled'`) is the DB-level backstop
+against double-booking a site visit (audit #9). It was created by hand on the
+**old Render** database and exists in **no migration** — so it was very likely
+lost in the Neon move, like the service-type constraint (#18) and `media_type`
+column (#38). Write migration `202401010000XX_add_booking_unique_slot_index.js`,
+pre-flight for existing duplicate active rows, apply, and verify
+`pg_indexes` in production shows it.
+**Acceptance:** inserting a second active booking for the same `scheduled_at`
+via raw SQL is rejected by the DB.
+
+### BL-12 — Automated off-site database backup  ·  P1  ·  S  ·  TODO
+
+Neon free retention is limited; `backend/backups/` is manual CSV that drifts.
+Once on a paid Neon plan (BL-06) enable PITR; regardless, add a scheduled
+logical dump (`pg_dump`) to object storage (or a GitHub Actions cron committing
+an encrypted dump). Document restore order in `backend/backups/README.md`.
+The `gallery_photos` table has been lost once already — it must be in the backup.
+
+---
+
+## G. Document generation & reporting (raised 8 Sep)
+
+Both of these are **already spec'd by the client** in `Docs/`:
+`Quotation PDF Generator Specification.docx` and
+`Admin Analytics Dashboard Specification.docx` (which asks for "Export as CSV or
+PDF" and scheduled email reports). Nothing has been built yet — there is **no
+PDF/Excel tooling anywhere in the codebase**. BL-27 and BL-28 should be treated
+as one epic ("customer & business documents") because they share the same
+rendering, storage and delivery plumbing.
+
+### BL-27 — Customer invoice (+ quotation PDF) generation & delivery  ·  P1  ·  L  ·  TODO
+
+**What the client wants.** A formal invoice generated and delivered to the
+customer. The existing `Quotation PDF Generator Specification.docx` covers the
+sibling document (the formal quote); build the shared foundation once and
+produce both.
+
+**Where it fits in the current flow.**
+
+```
+quote request → order at 'quoted' (customer estimate)
+        │
+   admin sets official price (PATCH /orders/:id/pricing) ──▶ GENERATE:
+        │                                                    • Quotation PDF (the formal offer)
+        │                                                    • Proforma invoice for the 40% deposit
+        ▼
+   customer receives it (email attachment + download button on the order page)
+        │
+   deposit paid ──▶ (optional) issue updated invoice / deposit receipt
+        │
+   balance paid in stages ──▶ receipt per payment
+        │
+   installed ──▶ (optional) final tax invoice / completion note
+```
+
+The natural trigger is **"admin sets the official price"** — that is the moment a
+priceable, sendable document exists. A "Generate / Re-generate document" button
+on the admin order panel (matching the spec), plus automatic generation on
+pricing, plus a customer-side download button on `OrderDetailPage`.
+
+**Open questions for the client (these change the design materially):**
+1. **Is the business VAT-registered?** If yes, KRA requires tax invoices to go
+   through **eTIMS/TIMS** (electronic Tax Invoice Management System). A PDF the
+   app generates is then a *proforma / commercial* invoice only; the official
+   tax invoice still comes from their ETR/eTIMS. If they want the app to be the
+   tax-invoice system of record, that means an eTIMS integration (a compliant
+   third-party provider) — a much bigger piece of work. **The quotation spec
+   assumes 16% VAT — confirm whether VAT applies at all.**
+2. **Proforma vs invoice vs receipt** — which documents do they actually want?
+   Recommend: quotation → proforma invoice (deposit) → payment receipts →
+   final invoice. Confirm.
+3. **Delivery channel** — email attachment (works today via Brevo, but 300
+   emails/day cap and attachment size limits), and/or a download link, and/or a
+   WhatsApp-shareable link. Recommend email + in-app download to start.
+4. **Do they need past documents stored/re-viewable**, or is regenerate-on-
+   demand (always current) acceptable? Recommend regenerate-on-demand + store
+   only metadata; keep a copy of anything actually emailed.
+
+**Technical approach (fits the constrained hosting).**
+- **Renderer: `@react-pdf/renderer`** (React components → PDF, no headless
+  browser). **Do NOT use Puppeteer/headless Chrome** — ~300 MB+ memory, slow
+  cold start, fragile on a small Render instance. The quotation spec lists
+  Puppeteer as an option; PDFKit or `@react-pdf/renderer` are the safe choices,
+  and `@react-pdf/renderer` gives far cleaner layout for a branded document.
+- **Storage:** do **not** put PDF bytes in Neon (tight storage). Regenerate on
+  demand from order + line-item data; store only invoice metadata. Persist a
+  copy to Cloudinary (`resource_type: raw`) only for documents that were emailed
+  (an immutable record of what the customer received).
+- **Invoice numbering must be gapless and sequential** for tax purposes — use a
+  locked counter table (`SELECT … FOR UPDATE`, same pattern as the payment
+  concurrency work), not a bare Postgres sequence (sequences gap on rollback).
+- **Delivery:** existing `nodemailer`/Brevo with an attachment; reuse
+  `notificationService` so the channel choice + email-rescue logic is shared.
+- **Line items:** the quote calculator already has product, dimensions, finish,
+  multipliers and subtotal — capture these onto the order at creation (some are
+  in `product_summary` / `dimensions_notes` as free text today; a structured
+  `order_line_items` table or JSON column would make a clean itemised table
+  possible). Decide: parse the existing text, or add structure.
+
+**New data model (draft).**
+- `invoices`: `id`, `order_id`, `invoice_number` (unique, gapless),
+  `type` (`quotation` | `proforma` | `invoice` | `receipt`), `issued_at`,
+  `currency`, `subtotal_kes`, `vat_kes`, `total_kes`, `status`
+  (`draft` | `sent` | `paid` | `void`), `notes`, `pdf_url` (nullable),
+  `created_by`.
+- `invoice_counters` (or reuse a `settings` row) — the locked sequential counter.
+- Optionally `order_line_items` for a proper itemised table.
+- Timeline entries via existing `order_events` ("Quotation QT-0007 issued",
+  "Invoice sent to customer").
+
+**API (mirrors the client spec).**
+- `POST /api/v1/admin/orders/:orderId/documents` — generate (type in body)
+- `GET  /api/v1/orders/:orderId/documents/:id` — download (owner or admin)
+- `POST /api/v1/admin/documents/:id/send` — email/deliver
+- `PATCH /api/v1/admin/documents/:id` — status (accepted/void)
+
+**Acceptance criteria.**
+- Admin can generate a branded quotation + invoice from a priced order.
+- Customer sees a **Download** button on their order page and receives the
+  document by email.
+- Invoice numbers are sequential with no gaps under concurrent generation.
+- VAT handling matches the client's registration status (confirmed in writing).
+- Documents render correctly (logo, itemised table, totals, notes, disclaimer,
+  payment details) — visual review, not just "200 OK".
+- Generation does not block the event loop noticeably on the Render instance
+  (measure; cap complexity).
+
+**Effort:** L. Split into: (a) renderer + template + numbering + one document
+type end-to-end; (b) remaining document types; (c) email delivery + storage of
+sent copies; (d) admin UI button + customer download button.
+
+---
+
+### BL-28 — Admin downloadable reports (Excel / PDF / CSV)  ·  P1  ·  M–L  ·  TODO
+
+**What the client wants.** A **Reports** section in the admin dashboard where an
+admin picks a dataset (site-visit bookings, orders, payments, quotes, customers,
+technician activity …), a date range and filters, and downloads it as **Excel or
+PDF** (CSV as a lightweight extra). Also flagged in the Analytics Dashboard spec
+("Export as CSV or PDF", "scheduled auto-report weekly/monthly email").
+
+**Scope.**
+- New route/page `frontend/src/pages/admin/ReportsPage.jsx` + sidebar entry
+  (lazy-loaded like the other admin pages).
+- Controls: dataset select, date-range picker, status/other filters per dataset,
+  format (Excel / PDF / CSV).
+- Backend: `GET /api/v1/admin/reports/:dataset?from=&to=&status=&format=` →
+  streams the file with `Content-Disposition: attachment; filename=…`.
+  Admin-only (`protect` + `authorize('admin')`).
+- Datasets, each reusing existing model queries where possible:
+  - **Bookings** — ref, customer, service type, location, scheduled_at,
+    status, technician
+  - **Orders** — ref, customer, product, total, paid, balance, payment status,
+    order status, created, installed
+  - **Payments** — order ref, customer, method, amount, status, paid_at,
+    M-Pesa receipt / manual reference
+  - **Quotes/estimates** — from `quote` submissions / `quoted` orders
+  - **Customers** — name, phone, email, orders count, lifetime paid, joined
+  - **Analytics summary** — the KPI set from the Analytics page as a one-page PDF
+- Libraries: **`exceljs`** for real formatted Excel (headers, column widths,
+  number formats, totals row, logo); a tiny CSV writer (zero deps) for CSV; the
+  same `@react-pdf/renderer` foundation from BL-27 for PDF (tabular layout +
+  branded header/footer + logo watermark per the spec).
+
+**Constraints & decisions.**
+- **Load / event-loop:** building a large `.xlsx` in memory on a small single
+  instance can stall the event loop. For launch scale (tens–hundreds of rows)
+  a synchronous streamed response is fine. **Cap the row count** (e.g. 10 000)
+  and, past that, switch the design to "generate in the background → email a
+  link". Note this ceiling in `HANDOVER_OPERATIONS.md`.
+- **Scheduled auto-reports** (weekly/monthly email from the spec): **defer** —
+  there is no cron (Render free tier sleeps). If wanted, drive it from an
+  external scheduler (GitHub Actions / cron-job.org) hitting a protected
+  endpoint, or bundle into the paid-hosting move. Track as a sub-item BL-28a.
+- Date handling: reports filter on real timestamps (`created_at`, `paid_at`,
+  `scheduled_at`) — mind the booking wall-clock vs instant distinction when
+  showing `scheduled_at` (format UTC, per `CLAUDE.md` rule 3).
+- Money columns: reconcile with the audit #68/#70 rule — "revenue" = successful
+  payments, not order value. A report headed "Revenue" must not repeat that bug.
+
+**Acceptance criteria.**
+- Admin can download each dataset as Excel, PDF and CSV for a chosen date range.
+- Files open cleanly in Excel / a PDF viewer; numbers match the dashboard and
+  the database; `Content-Disposition` triggers a real download.
+- Non-admins get 403; the endpoint is not reachable unauthenticated.
+- A report with no rows produces a valid empty file with headers, not an error.
+
+**Effort:** M for CSV + Excel across the core datasets; +M for the PDF variants
+and the UI polish. Do CSV + Excel first (fastest value), PDF second.
+
+---
+
+## D. Bugs & UX issues to investigate/fix
+
+### BL-13 — Link previews (WhatsApp/Facebook/LinkedIn) show a generic card for every page  ·  P2  ·  L  ·  TODO
+
+Client-rendered SPA: social scrapers read only static `index.html`, so every
+shared link shows the same preview regardless of page. Most Kenyan customers
+share over WhatsApp, so this matters for marketing. Proper fix = prerendering
+(e.g. `vite-plugin-prerender` / a prerender service) or SSR. **Product decision
+needed** on whether to invest now.
+
+### BL-14 — 48-hour booking cancellation window fires at ~45 hours  ·  P3  ·  M  ·  TODO
+
+Known artefact of the two coexisting time models (audit #44). Small edge; the
+fix touches the highest-regression area (booking time chain) and needs its own
+test round. Defer until after launch.
+
+### BL-15 — Finish or remove the PWA  ·  P3  ·  S  ·  TODO
+
+`vite-plugin-pwa` is a dependency but disabled in `vite.config.js` ("MIME type
+issues"). Either fix and ship offline support, or drop the dependency and the
+commented block.
+
+### BL-16 — Deposit percentage inconsistency in customer-facing copy  ·  P2  ·  S  ·  TODO
+
+`ContactPage.jsx:65` FAQ says **"30% deposit"**; the actual model (and audit #47,
+and `OrderDetailPage`) is **40%**. `TermsOfServicePage.jsx` also mentions
+deposits. Sweep all customer copy for the deposit figure and the payment-methods
+list (M-Pesa / bank / cheque / paybill) and make them consistent with the code.
+
+### BL-29 — An `installed` order with an outstanding balance offers no way to pay  ·  P2  ·  S  ·  DONE
+
+Found during BL-03. `canPay` excluded `order.status === "installed"`, so once an
+order was marked installed the customer had no Pay button and no paybill panel
+even if money was still owed. ORD003 is exactly this today: `installed`, KES
+30,000 total, KES 0 paid.
+
+**Fix applied** (`OrderDetailPage.jsx`, same commit as the BL-03 fix): dropped
+the `status !== "installed"` exclusion from `canPay`. Payment now stays
+available on an installed order while `remaining > 0`. Only a cancelled order,
+or an unpriced quote, has nothing to pay. The Pay button label is now
+`"Pay Deposit"` only while `status === "quoted"`, `"Pay Balance"` otherwise
+(previously it keyed off `remaining === total`, which read "Deposit" on an
+unpaid installed job). Build + lint clean.
+
+**Still open for the client (not blocking):** should the status transition to
+`installed` be *blocked* while `payment_status !== 'paid_in_full'`? That is a
+separate policy decision — logged here, not actioned.
+
+---
+
+## E. Housekeeping & documentation
+
+### BL-17 — Remove repo cruft  ·  P3  ·  S  ·  TODO
+
+Empty/placeholder files at repo root: `admin-final.json`, `admin-upgrade.json`,
+`diff_client.txt`, `diff_public.txt`, `run-admin-setup.bat`, `tmp/`. Confirm
+unused, then delete. `scripts/002_create_products_and_bookings_tables.js` holds a
+third stale copy of the category/service enums (audit note) — delete or clearly
+mark dead.
+
+### BL-18 — Retire stale analysis docs  ·  P3  ·  S  ·  TODO
+
+`Docs/FULL_SYSTEM_ANALYSIS_REPORT.md` and `Docs/GO_NO_GO_CHECKLIST.md` reference
+Railway, SendGrid, June dates and "96 tests" — all superseded. Either delete or
+add a header pointing to `SYSTEM_ANALYSIS_2026-09.md` and this backlog.
+
+### BL-19 — `.env.backup` remains in git history  ·  P3  ·  S  ·  TODO
+
+Credential was for the dead Render DB (audit #59), so low risk, but the rule is
+rotate-not-delete. Decide whether a history rewrite (`git filter-repo` +
+force-push) is worth it or whether to just document it as accepted.
+
+### BL-20 — Verify production environment variables against dashboards  ·  P1  ·  S  ·  TODO
+
+Long-standing open item (audit #3): `VITE_API_BASE_URL` (Vercel), `CORS_ORIGIN`
+/ `CORS_ORIGIN_PATTERNS` (Render) have never been confirmed against the actual
+dashboard values. Do a full env-var audit before launch; document the canonical
+set in `Docs/DEPLOYMENT_GUIDE.md`.
+
+---
+
+## F. Client-blocked items (tracking only — no code work)
+
+| ID | Item | Needed from client | Our switch-over |
+|---|---|---|---|
+| BL-21 | M-Pesa Paybill + Daraja go-live | Company docs, Paybill application, Daraja app live & linked | Swap sandbox creds for production (see `Docs/MPESA_GO_LIVE_CHECKLIST.md`) |
+| BL-22 | Branded SMS sender ID | KES 8,700, signed letter to Africa's Talking | Set `AFRICASTALKING_SENDER_ID` on Render |
+| BL-23 | Domain `olanallumint.co.ke` + DNS access | Domain registration, DNS control | Point DNS at Vercel/Render, Brevo domain auth, update `VITE_API_BASE_URL` / `CORS_ORIGIN` / `FRONTEND_URL` / M-Pesa callback URL |
+| BL-24 | Real technician names + phone numbers | The three technicians' details + consent to share | Update `technicians` rows via admin UI |
+| BL-25 | Social profile URLs | Links/handles for X, Facebook, Instagram, etc. | Feeds BL-02 |
+| BL-26 | Product decisions | (a) online orders vs quote-only; (b) collect visitor analytics? (needs cookie banner); (c) invest in SSR/prerender for link previews (BL-13) | Depends on answer |
+| BL-26a | Invoice / tax questions (feeds BL-27) | Is the business **VAT-registered**? Does 16% VAT apply? Do they need **eTIMS**-compliant tax invoices, or is an app-generated proforma/commercial invoice enough? Which documents do they want (quotation / proforma / receipt / final invoice)? | Sets the whole BL-27 design |
+| BL-26b | Report priorities (feeds BL-28) | Which datasets matter most (bookings / orders / payments / customers …), Excel vs PDF priority, and whether scheduled email reports are needed at launch | Sets BL-28 scope + order |
+
+---
+
+## Suggested working order
+
+1. ~~**BL-03** — investigate the missing pay button.~~ ✅ **DONE** — not a bug
+   (all orders cancelled/installed); consistency fix applied.
+   ~~**BL-29** — pay on installed-but-unpaid orders.~~ ✅ **DONE** — same commit.
+2. **BL-01 + BL-02 + BL-16** — brand/content/social pass (one coordinated PR;
+   needs client copy + social URLs, so start gathering those now).
+3. **BL-05** — migrations as a release step (safe, no cost, de-risks everything).
+4. **BL-11** — booking unique-index migration.
+5. **BL-20** — env-var audit.
+6. **BL-08** — cache-header scoping.
+7. **BL-27 / BL-28** — documents & reporting epic. Start once BL-26a/BL-26b are
+   answered. Build the shared PDF/Excel foundation once: do **BL-28** CSV+Excel
+   first (fastest value, low risk), then **BL-27** one document type end-to-end,
+   then fill out both. These are P1 features but large — schedule alongside the
+   hosting chain, not before the P0 items.
+8. On client cost approval: **BL-04 → BL-06 → BL-07 → BL-09 → BL-12** (the
+   hosting/scaling chain, roughly in that order).
+9. Post-launch: **BL-10, BL-13, BL-14, BL-15, BL-17, BL-18, BL-19**, and
+   **BL-28a** (scheduled auto-reports).
