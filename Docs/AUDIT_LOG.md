@@ -1712,3 +1712,28 @@ point-in-time snapshot for no real gain.
   `https://theolan.co.ke/orders/...` as the order-tracking link and
   `FROM_EMAIL` defaults to `noreply@theolan.co.ke` — a domain the business does
   not control (see #1). BL-33.
+
+---
+
+### 77. Social media links added to the footer ✅ (BL-02)
+
+- The site linked to none of the company's social profiles.
+- **`config/social.js`** — single list of `{ key, label, url }`. A platform is
+  rendered only if its `url` starts with `https://`; an empty or placeholder
+  value is skipped, so a platform can be listed before its URL is known and no
+  dead link ever ships. `facebook`, `instagram`, `x`, `tiktok`, `youtube`,
+  `linkedin` are declared; **only Facebook has a URL so far**
+  (`https://www.facebook.com/Theolanalumintltd`, supplied by the client 9 Sep).
+- **`components/SocialLinks.jsx`** — icon row, inline single-path brand marks
+  (CSP blocks external icon CDNs — `SECURITY_HEADERS.md`). 40 px targets,
+  `target="_blank" rel="noopener noreferrer"`, per-link `aria-label`. Renders
+  nothing when nothing is configured. Placed in the footer under the brand
+  blurb.
+- **`index.html`** — added `"sameAs": ["https://www.facebook.com/Theolanalumintltd"]`
+  to the `LocalBusiness` JSON-LD so Google ties the business to the same
+  profile. Keep this array in step with `config/social.js` as URLs are added.
+- **To add the rest:** put the URL in `config/social.js` and in the `sameAs`
+  array — that is the whole change, no component edit.
+- **Verification:** eslint + `npm run build` clean, JSON-LD parses, **browser-
+  checked** — the Facebook mark renders once in the footer, hover state works,
+  no console errors, the other five platforms correctly render nothing.

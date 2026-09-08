@@ -42,34 +42,27 @@ the headlines/titles/meta said "aluminium".
   Home (desktop + mobile) and Products — headline wraps cleanly, no layout
   break. Found + logged BL-33 (emailService hard-codes `theolan.co.ke`).
 
-### BL-02 — No social media links anywhere on the site  ·  P1  ·  S  ·  TODO
+### BL-02 — No social media links anywhere on the site  ·  P1  ·  S  ·  DONE (infra + Facebook; add remaining URLs as they arrive)
 
-**Problem.** The company's social accounts (X/Twitter, Facebook, Instagram, and
-any others — TikTok, LinkedIn, YouTube) are not linked from the site. Customers
-have no path from the website to the company's social presence.
+**Shipped** (audit #77):
+- `frontend/src/config/social.js` — one list `{ key, label, url }` for facebook /
+  instagram / x / tiktok / youtube / linkedin. A platform renders only if its
+  `url` starts with `https://` (empty/placeholder skipped) — safe to list before
+  the URL is known.
+- `frontend/src/components/SocialLinks.jsx` — footer icon row, inline brand SVGs
+  (CSP-safe), 40px targets, `target="_blank" rel="noopener noreferrer"`,
+  per-link `aria-label`. Renders nothing when nothing is configured.
+- `index.html` JSON-LD gained `"sameAs": ["https://www.facebook.com/Theolanalumintltd"]`.
 
-**Scope.**
-- Add a social-links row to `frontend/src/components/Footer.jsx` (primary
-  location — new column or under the brand blurb).
-- Consider also: `ContactPage.jsx` (contact methods section), and possibly the
-  public `Header.jsx` on desktop.
-- Add `sameAs` array to the `LocalBusiness` JSON-LD in `index.html` (Google uses
-  this to connect the business to its verified social profiles).
-- Icons: inline SVG (CSP blocks external icon fonts/CDNs — see
-  `frontend/SECURITY_HEADERS.md`). Keep them monochrome to match the theme;
-  44px touch targets; `target="_blank" rel="noopener noreferrer"`.
-- Make the URL list a single config array so it is edited in one place.
+**Live now:** Facebook (`https://www.facebook.com/Theolanalumintltd`, from the
+client 9 Sep).
 
-**Blocked on client:** the actual profile URLs / handles. Add the component with
-a documented placeholder array and only render links that are configured
-(same pattern as `PaybillInstructions` — render nothing if unset).
+**To add each remaining platform:** put the URL in `config/social.js` AND in the
+`sameAs` array in `index.html`. No component change. Client still to provide:
+Instagram, X, TikTok, YouTube, LinkedIn (whichever exist).
 
-**Acceptance criteria.**
-- Footer shows social icons linking out to each configured account, new tab,
-  `rel="noopener"`.
-- Unconfigured platforms render nothing (no dead links).
-- JSON-LD `sameAs` includes the same URLs.
-- Passes CSP (no external requests for icons).
+Browser-verified: Facebook mark renders once, hover works, no console errors,
+other five render nothing.
 
 ---
 
@@ -581,10 +574,10 @@ default should be a domain that exists. Ties into BL-23 (domain) and BL-20
 1. ~~**BL-03** — investigate the missing pay button.~~ ✅ **DONE** — not a bug
    (all orders cancelled/installed); consistency fix applied.
    ~~**BL-29** — pay on installed-but-unpaid orders.~~ ✅ **DONE** — same commit.
-2. ~~**BL-01** — "aluminium only" wording.~~ ✅ **DONE** (audit #76) — positioning
-   widened to "Aluminium and Interior" across hero, titles, meta, footer, About.
-   **BL-02** (social links) + **BL-16** (deposit %) still need client input
-   (profile URLs; confirm 40%).
+2. ~~**BL-01** — "aluminium only" wording.~~ ✅ **DONE** (audit #76).
+   ~~**BL-02** — social links.~~ ✅ **DONE** (audit #77) — infra + Facebook live;
+   add remaining platform URLs to `config/social.js` + `sameAs` as the client
+   provides them. **BL-16** (deposit %) still needs the client to confirm 40%.
 3. ~~**BL-05** — migrations as a release step.~~ 🟡 **PARTIAL** — code done; a
    clean separate phase is paid-only on Render Docker (Pre-Deploy Command) — real
    fix is BL-04 or BL-30. Interim: warm `/health` + watch the log when deploying

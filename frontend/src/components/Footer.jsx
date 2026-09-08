@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import SocialLinks from "./SocialLinks.jsx";
 
 export default function Footer() {
   const year = new Date().getFullYear();
@@ -29,6 +30,8 @@ export default function Footer() {
               partitions, ceilings, cabinets, railings and tiling — in Umoja 2,
               Embakasi West, Nairobi, Kenya.
             </p>
+            {/* Renders nothing until a profile URL is set in config/social.js */}
+            <SocialLinks className="mt-4 -ml-2" />
           </div>
 
           {/* Quick Links */}
