@@ -1992,3 +1992,21 @@ So the workflow was doing CI + a broken/duplicate CD.
 - YAML validated (`yaml.safe_load`). Backend jest sanity-checked locally
   (pure-unit suites pass); the DB-backed suites run against the CI Postgres
   service as before.
+
+---
+
+### 87. Products page hero was taller than every other page ✅ (BL-39)
+
+Client-reported: the Products page hero banner had noticeably more vertical
+height than Gallery, About, Contact, Quote, Booking, etc.
+
+- **Cause:** the hero's inner `<div>` carried `py-20 w-full` on top of the
+  `<section className="bg-charcoal-900 py-16">` wrapper — an extra 5rem top and
+  bottom that no other page's hero has. Every other page uses a bare
+  `max-w-7xl mx-auto px-4 sm:px-6 lg:px-8` inner div with the section's `py-16`
+  as the only vertical padding.
+- **Fix:** dropped `py-20 w-full` from the inner div in all three copies of the
+  hero in `ProductsPage.jsx` (main return, loading state, error state). Now
+  byte-identical to the Gallery hero markup.
+- Browser-verified at desktop width: Products and Gallery heroes now end at the
+  same y-offset. `npm run build` passes.

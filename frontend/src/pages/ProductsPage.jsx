@@ -150,7 +150,7 @@ export default function ProductsPage() {
       <div>
         {/* Hero Banner */}
         <section className="bg-charcoal-900 py-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 w-full">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <p className="text-gold-400 text-sm font-medium uppercase tracking-widest mb-3">
               Our Products
             </p>
@@ -176,7 +176,7 @@ export default function ProductsPage() {
       <div>
         {/* Hero Banner */}
         <section className="bg-charcoal-900 py-16">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 w-full">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <p className="text-gold-400 text-sm font-medium uppercase tracking-widest mb-3">
               Our Products
             </p>
@@ -206,7 +206,7 @@ export default function ProductsPage() {
     <div>
       {/* Hero Banner */}
       <section className="bg-charcoal-900 py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 w-full">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <p className="text-gold-400 text-sm font-medium uppercase tracking-widest mb-3">
             Our Products
           </p>

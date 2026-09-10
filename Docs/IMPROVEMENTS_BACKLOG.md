@@ -634,6 +634,17 @@ silent-failure trap for the next fresh environment. `node --check` + lint clean.
 
 ---
 
+### BL-39 — Products page hero taller than every other page  ·  P3  ·  S  ·  DONE
+
+**Fixed** (audit #87): client-reported — the Products hero banner sat visibly
+taller than Gallery/About/Contact/Quote/Booking. The inner `<div>` had an extra
+`py-20 w-full` on top of the `bg-charcoal-900 py-16` section (5rem of padding no
+other page's hero carries). Removed it from all three hero copies in
+`ProductsPage.jsx` (main / loading / error). Now byte-identical to the Gallery
+hero. Browser-verified; `npm run build` passes.
+
+---
+
 ## F. Client-blocked items (tracking only — no code work)
 
 | ID | Item | Needed from client | Our switch-over |
