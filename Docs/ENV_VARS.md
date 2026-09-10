@@ -61,9 +61,9 @@ Both are set on Render as belt-and-braces, but only the `DB_*` set matters.
 
 | Var | Required | Value / source | If wrong or missing |
 |---|---|---|---|
-| `CORS_ORIGIN` | **required** | comma-separated exact origins — must include the frontend URL `https://theolan-web-app-qour.vercel.app` (and `https://olanallumint.co.ke` once live) | Wrong → browser blocks every API call with a CORS error; API returns `403 CORS_FORBIDDEN`. **Verified working** (Vercel origin allowed, others 403). |
+| `CORS_ORIGIN` | **required** | comma-separated exact origins — must include the frontend URL `https://theolan-web-app-qour.vercel.app` (and `https://theolanalumint.co.ke` once live) | Wrong → browser blocks every API call with a CORS error; API returns `403 CORS_FORBIDDEN`. **Verified working** (Vercel origin allowed, others 403). |
 | `CORS_ORIGIN_PATTERNS` | no | optional wildcard list, e.g. `https://*.vercel.app` (covers Vercel preview deploys) | Without it, Vercel *preview* URLs are blocked; production URL still works if it's in `CORS_ORIGIN` |
-| `FRONTEND_URL` | **required** | `https://theolan-web-app-qour.vercel.app` (→ `https://olanallumint.co.ke` once live) | Used to build admin-invite links **and** the "Track your order" link in status emails (BL-33). Wrong → those links point to the wrong place. |
+| `FRONTEND_URL` | **required** | `https://theolan-web-app-qour.vercel.app` (→ `https://theolanalumint.co.ke` once live) | Used to build admin-invite links **and** the "Track your order" link in status emails (BL-33). Wrong → those links point to the wrong place. |
 
 ### Email (Brevo SMTP — audit #41)
 

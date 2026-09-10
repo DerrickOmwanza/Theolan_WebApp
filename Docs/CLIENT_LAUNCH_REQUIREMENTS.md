@@ -107,7 +107,7 @@ their phone number**, because that process must send a code to the new number.
 `.vercel.app`. It works, but it is not your brand, and search engines give it no
 standing.
 
-**What is needed:** registration and DNS access for **olanallumint.co.ke**.
+**What is needed:** registration and DNS access for **theolanalumint.co.ke**.
 
 **Cost:** approximately **KES 950 – 1,500 per year** from a KeNIC-accredited
 registrar. This is the smallest cost on this list and the one with the widest

@@ -169,17 +169,27 @@ once a day, keeping 7 days for audit. No action needed.
 
 ---
 
-## 7. Domain — `olanallumint.co.ke` 🔴 OPEN
+## 7. Domain — `theolanalumint.co.ke` 🟡 REGISTERED, DNS NOT POINTED
 
-The domain does not resolve. Consequences:
+**Registered** at HostAfrica on 10 Sep 2026 (renews 10 Sep 2027 — enable
+auto-renew). DNS is managed in the HostAfrica client area. The domain does not
+yet point at the site. Consequences until it does:
 
 - the site is only reachable at the Vercel URL
 - Brevo cannot authenticate the sending domain, so OTP emails show a
   `brevosend.com` sender address instead of the company's own
 
-**Domain authentication only needs DNS records at the registrar — the website
-does not need to be working first.** Whoever registered the domain needs to
-provide DNS access.
+**Two things to do now, both DNS-only (the website does not need to be working
+first):**
+
+1. **Brevo domain authentication** — add the SPF / DKIM / DMARC records Brevo
+   provides, in HostAfrica → client area → DNS. Fixes the `brevosend.com` sender.
+2. **Point the domain** once hosting is chosen — `A` / `CNAME` for the apex and
+   `api.` subdomain. Then update `VITE_API_BASE_URL`, `FRONTEND_URL`,
+   `CORS_ORIGIN` and the M-Pesa callback URL, and re-test payments.
+
+The code already uses `theolanalumint.co.ke` as the fallback everywhere (BL-41),
+so the cutover is env-var + DNS only.
 
 ---
 

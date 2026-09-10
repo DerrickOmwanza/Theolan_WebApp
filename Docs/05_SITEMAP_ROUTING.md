@@ -444,23 +444,23 @@ Homepage [Book Site Visit CTA]
 ### Client-Facing
 
 ```
-https://olanallumint.co.ke/orders/ORD001
+https://theolanalumint.co.ke/orders/ORD001
 → Direct link to order tracking page (shareable with family)
 
-https://olanallumint.co.ke/gallery?category=windows&finish=black
+https://theolanalumint.co.ke/gallery?category=windows&finish=black
 → Direct link to filtered gallery (shareable for inspiration)
 
-https://olanallumint.co.ke/quote?product_id=uuid
+https://theolanalumint.co.ke/quote?product_id=uuid
 → Direct link to quote calculator for specific product
 ```
 
 ### Admin-Facing
 
 ```
-https://admin.olanallumint.co.ke/admin/orders?status=fabrication&sort=created_at
+https://admin.theolanalumint.co.ke/admin/orders?status=fabrication&sort=created_at
 → Pre-filtered order queue (bookmarkable)
 
-https://admin.olanallumint.co.ke/admin/clients/uuid
+https://admin.theolanalumint.co.ke/admin/clients/uuid
 → Direct client CRM record link (for team chat sharing)
 ```
 

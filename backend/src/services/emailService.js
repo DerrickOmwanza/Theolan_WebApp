@@ -19,10 +19,10 @@ const EMAIL_PASS = process.env.SMTP_PASS; // Brevo SMTP key — NOT the v3 API k
 const FROM_EMAIL = process.env.FROM_EMAIL || 'theolanalumint25@gmail.com';
 
 // Public site base URL for links inside emails. Set FRONTEND_URL on the host;
-// the fallback is the domain being registered (BL-23) and matches the invite
-// links built in adminController.js. Trailing slash trimmed so `${SITE_URL}/x`
-// never doubles up.
-const SITE_URL = (process.env.FRONTEND_URL || 'https://olanallumint.co.ke').replace(/\/+$/, '');
+// the fallback is the registered brand domain (theolanalumint.co.ke, HostAfrica
+// 10 Sep 2026) and matches the invite links built in adminController.js.
+// Trailing slash trimmed so `${SITE_URL}/x` never doubles up.
+const SITE_URL = (process.env.FRONTEND_URL || 'https://theolanalumint.co.ke').replace(/\/+$/, '');
 
 // Create transporter
 const createTransporter = () => {

@@ -370,7 +370,7 @@ backend/src/
 **Frontend (Vercel):**
 | Variable | Value |
 |----------|-------|
-| `VITE_API_BASE_URL` | `https://api.olanallumint.co.ke/api/v1` |
+| `VITE_API_BASE_URL` | `https://api.theolanalumint.co.ke/api/v1` |
 | `VITE_SENTRY_DSN` | Frontend error tracking |
 
 ### 6.3 Docker & Containerization
@@ -492,8 +492,8 @@ Frontend: 28/28 Tests PASSING ✅
    - Configure environment variables
 
 4. **DNS Configuration**
-   - Point `olanallumint.co.ke` to Vercel
-   - Point `api.olanallumint.co.ke` to Railway
+   - Point `theolanalumint.co.ke` to Vercel
+   - Point `api.theolanalumint.co.ke` to Railway
 
 5. **Post-Deployment Verification**
    | Endpoint | Expected |

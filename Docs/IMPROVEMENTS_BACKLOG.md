@@ -604,7 +604,7 @@ by the time the service sees it). `npm run lint` now **exits 0** (18 pre-existin
 email (a **dead link**) and as the `FROM_EMAIL` / contact-notification default.
 
 **Fixed** (audit #83): the order link now uses
-`SITE_URL = process.env.FRONTEND_URL || 'https://olanallumint.co.ke'` (matches
+`SITE_URL = process.env.FRONTEND_URL || 'https://theolanalumint.co.ke'` (matches
 `adminController`'s invite links; `FRONTEND_URL` is set on Render so it resolves
 now). `FROM_EMAIL` default → `theolanalumint25@gmail.com` (the verified Brevo
 sender); contact-notification recipient →
@@ -656,13 +656,39 @@ uses it in place of the static value. Browser-verified; lint + build clean.
 
 ---
 
+### BL-41 — Codebase used the wrong brand domain (`olanallumint.co.ke`)  ·  P1  ·  S  ·  DONE
+
+The domain the client actually registered is **`theolanalumint.co.ke`**
+(HostAfrica, 10 Sep 2026) — matching the existing `theolanalumint25@gmail.com`.
+Every domain reference in the code was a pre-registration guess,
+`olanallumint.co.ke` (double-L, no "the").
+
+**Fixed** (audit #89): swept `olanallumint.co.ke` / `olanalumint.co.ke` →
+`theolanalumint.co.ke` across:
+- **Functional:** `smsService.js` (the booking-cancellation SMS text — was
+  live-wrong), `emailService.js` `SITE_URL` fallback, `adminController.js` invite
+  link fallback, `frontend/index.html` (canonical / OG / Twitter / JSON-LD
+  `url`+`logo`+`image`), `backend/.env.example` `CORS_ORIGIN`,
+  `setup-production-db.js` seed admin email, `routes/admin.js` doc comment.
+- **Docs:** all live + historical `.md` except `AUDIT_LOG.md` (history is
+  preserved; a new entry #89 records the change).
+- **Deleted `railway.json`** — dead config for a platform we don't deploy to
+  (backend is on Render); it carried a stale `api.olanalumint.co.ke`.
+
+Left as-is: npm package names (`olanallumint-backend/-frontend` — internal ids,
+not URLs); `backend/coverage/` (regenerated). Prod env vars still point at the
+Vercel URL — the fallbacks only bite if those are unset. `npm run build` +
+lint clean; browser-checked the built `index.html` (8 correct refs, 0 old).
+
+---
+
 ## F. Client-blocked items (tracking only — no code work)
 
 | ID | Item | Needed from client | Our switch-over |
 |---|---|---|---|
 | BL-21 | M-Pesa Paybill + Daraja go-live | Company docs, Paybill application, Daraja app live & linked | Swap sandbox creds for production (see `Docs/MPESA_GO_LIVE_CHECKLIST.md`) |
 | BL-22 | Branded SMS sender ID | KES 8,700, signed letter to Africa's Talking | Set `AFRICASTALKING_SENDER_ID` on Render |
-| BL-23 | Domain `olanallumint.co.ke` + DNS access | Domain registration, DNS control | Point DNS at Vercel/Render, Brevo domain auth, update `VITE_API_BASE_URL` / `CORS_ORIGIN` / `FRONTEND_URL` / M-Pesa callback URL |
+| BL-23 | Domain `theolanalumint.co.ke` — DNS cutover | ✅ **Registered** (HostAfrica, 10 Sep 2026). Remaining: (1) add Brevo SPF/DKIM/DMARC records in HostAfrica DNS **now**; (2) after hosting is chosen, point apex + `api.` and update `VITE_API_BASE_URL` / `CORS_ORIGIN` / `FRONTEND_URL` / M-Pesa callback URL, re-test payments | Code fallbacks already say `theolanalumint.co.ke` (BL-41) — cutover is env + DNS only |
 | BL-24 | Real technician names + phone numbers | The three technicians' details + consent to share | Update `technicians` rows via admin UI |
 | BL-25 | Social profile URLs | Links/handles for X, Facebook, Instagram, etc. | Feeds BL-02 |
 | BL-26 | Product decisions | (a) online orders vs quote-only; (b) collect visitor analytics? (needs cookie banner); (c) invest in SSR/prerender for link previews (BL-13) | Depends on answer |

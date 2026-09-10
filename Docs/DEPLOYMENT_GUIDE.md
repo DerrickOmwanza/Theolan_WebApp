@@ -50,7 +50,7 @@
 ### 2. Environment Variables (Vercel Dashboard)
 | Key | Value |
 |-----|-------|
-| VITE_API_BASE_URL | https://api.olanallumint.co.ke/api/v1 |
+| VITE_API_BASE_URL | https://api.theolanalumint.co.ke/api/v1 |
 | VITE_SENTRY_DSN | Your Sentry DSN |
 
 ### 3. Deploy
@@ -117,9 +117,9 @@ npm run seed:run
 
 | Record | Type | Value |
 |--------|------|-------|
-| olanallumint.co.ke | A | Vercel IPs |
-| www.olanallumint.co.ke | CNAME | olanallumint.co.ke |
-| api.olanallumint.co.ke | CNAME | Railway service |
+| theolanalumint.co.ke | A | Vercel IPs |
+| www.theolanalumint.co.ke | CNAME | theolanalumint.co.ke |
+| api.theolanalumint.co.ke | CNAME | Railway service |
 
 ---
 

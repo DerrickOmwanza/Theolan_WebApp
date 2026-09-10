@@ -96,7 +96,7 @@ const AdminController = {
     });
 
     // Construct invite link (frontend URL + token)
-    const inviteLink = `${process.env.FRONTEND_URL || 'https://olanallumint.co.ke'}/admin/activate/${invite.token}`;
+    const inviteLink = `${process.env.FRONTEND_URL || 'https://theolanalumint.co.ke'}/admin/activate/${invite.token}`;
 
     logger.info('Admin invite created', {
       invited_email,

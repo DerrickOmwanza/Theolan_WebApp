@@ -15,8 +15,8 @@ The Olan Alum-int Ltd — a Kenya-based aluminium fabrication company's booking/
 - **Database: Neon** (migrated from Render's free Postgres, which expired and was suspended). Render backend env vars (DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD, DATABASE_URL) all point to Neon.
 - **Backend:** `https://olan-backend-alsj.onrender.com` (Render, on Neon DB)
 - **Frontend:** `https://theolan-web-app-qour.vercel.app` — confirmed live and serving the app.
-- **`FRONTEND_URL` on Render: FIXED** — now set to the Vercel URL. Previously pointed at `olanallumint.co.ke`, which does not resolve and returns an empty document. Invite links are generated from this variable, so it must stay correct.
-- **`olanallumint.co.ke` custom domain still does NOT serve the site.** Open issue, unresolved.
+- **`FRONTEND_URL` on Render: FIXED** — now set to the Vercel URL. Previously pointed at a domain that does not resolve. Invite links are generated from this variable, so it must stay correct.
+- **Brand domain: `theolanalumint.co.ke`** — registered at HostAfrica 10 Sep 2026 (renews 10 Sep 2027). DNS not yet pointed at the site; the code fallbacks all use it (BL-41 / audit #89). Earlier docs/code guessed `olanallumint.co.ke` (double-L) — that name is wrong and now swept out.
 
 ### Working methodology — CONTINUE USING THIS
 
@@ -2029,3 +2029,36 @@ animate from zero on page load and on every revisit.
   `<CountUpStat value={stat.value} … />`.
 - Browser-verified (caught mid-count at `257+` / `50%`, settled on the exact
   `500+` / `98%`). Lint + `npm run build` clean.
+
+---
+
+### 89. Wrong brand domain throughout the codebase ✅ (BL-41)
+
+The client registered **`theolanalumint.co.ke`** (HostAfrica, 10 Sep 2026,
+renews 10 Sep 2027, KSh 346.84). It matches the existing
+`theolanalumint25@gmail.com`. Every domain reference in the repo was an earlier
+guess — **`olanallumint.co.ke`** (double-L, no "the") — including one that was
+live-wrong: the booking-cancellation SMS told customers to *"Book a new visit at
+olanallumint.co.ke/booking"*.
+
+- Swept `olanallumint.co.ke` / `olanalumint.co.ke` → `theolanalumint.co.ke`:
+  - **Code:** `smsService.js`, `emailService.js` (`SITE_URL` fallback),
+    `adminController.js` (invite-link fallback), `routes/admin.js` (comment),
+    `frontend/index.html` (canonical, `og:url`, `og:image`, `twitter:image`,
+    JSON-LD `url` / `logo` / `image`), `backend/.env.example` (`CORS_ORIGIN`),
+    `scripts/setup-production-db.js` (seed admin email).
+  - **Docs:** every live + historical `.md` **except this file** — the audit log
+    keeps its history; earlier entries still read `olanallumint.co.ke` as they
+    were written. The handoff summary at the top was updated (current state).
+- **Deleted `railway.json`** — dead deploy config (backend is on Render, never
+  Railway; BL-10 already removed the dead Railway CI step). It carried a stale
+  `api.olanalumint.co.ke`.
+- Not changed: npm package names (`olanallumint-backend` / `-frontend` — internal
+  identifiers, not URLs); `backend/coverage/` (regenerated output).
+- Production `FRONTEND_URL` / `CORS_ORIGIN` on Render still point at the Vercel
+  URL, so the corrected fallbacks are latent until the DNS cutover (BL-23). The
+  `index.html` canonical/OG now point at `theolanalumint.co.ke` before it
+  resolves — deliberate: it was already pointing at a non-resolving domain, and
+  this one is correct for the cutover.
+- Verified: `npm run build` + frontend/backend lint clean; built `dist/index.html`
+  has 8 correct refs and 0 old ones; `node --check` on every touched backend file.

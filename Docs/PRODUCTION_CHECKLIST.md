@@ -50,9 +50,9 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 
 | Record | Type | Value |
 |--------|------|-------|
-| olanallumint.co.ke | A | Vercel IPs |
-| www.olanalumint.co.ke | CNAME | olanallumint.co.ke |
-| api.olanalumint.co.ke | CNAME | Railway service |
+| theolanalumint.co.ke | A | Vercel IPs |
+| www.theolanalumint.co.ke | CNAME | theolanalumint.co.ke |
+| api.theolanalumint.co.ke | CNAME | Railway service |
 
 ---
 
@@ -75,13 +75,13 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 | REDIS_HOST | [From Railway Redis] |
 | REDIS_PORT | 6379 |
 | REDIS_PASSWORD | [Your password] |
-| CORS_ORIGIN | https://olanallumint.co.ke |
+| CORS_ORIGIN | https://theolanalumint.co.ke |
 
 ### Frontend (Vercel)
 
 | Variable | Value |
 |----------|-------|
-| VITE_API_BASE_URL | https://api.olanallumint.co.ke/api/v1 |
+| VITE_API_BASE_URL | https://api.theolanalumint.co.ke/api/v1 |
 | VITE_SENTRY_DSN | [From Sentry] |
 
 ---

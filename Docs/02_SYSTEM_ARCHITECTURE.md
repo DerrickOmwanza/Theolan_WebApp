@@ -715,9 +715,9 @@ AFRICASTALKING_API_KEY=***
 AFRICASTALKING_USERNAME=Theolan
 
 SENDGRID_API_KEY=***
-SENDGRID_FROM_EMAIL=noreply@olanallumint.co.ke
+SENDGRID_FROM_EMAIL=noreply@theolanalumint.co.ke
 
-FRONTEND_URL=https://olanallumint.co.ke
+FRONTEND_URL=https://theolanalumint.co.ke
 ```
 
 ---
@@ -784,7 +784,7 @@ logger.info('Order transitioned', {
 
 ### CSRF Protection
 
-- CORS restricted to frontend domain (`https://olanallumint.co.ke`)
+- CORS restricted to frontend domain (`https://theolanalumint.co.ke`)
 - SameSite cookie attribute: `SameSite=Strict`
 - State tokens for sensitive operations (future phase)
 

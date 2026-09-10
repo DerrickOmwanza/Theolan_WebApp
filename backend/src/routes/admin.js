@@ -17,7 +17,7 @@ const router = express.Router();
  *   "invited_phone": "+254712345678",
  *   "invited_email": "newadmin@example.com"
  * }
- * Response: { invite_link: "https://olanallumint.co.ke/admin/activate/<token>" }
+ * Response: { invite_link: "https://theolanalumint.co.ke/admin/activate/<token>" }
  */
 router.post('/invite', protect, authorize('admin'), AdminController.inviteAdmin);
 

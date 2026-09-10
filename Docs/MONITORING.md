@@ -17,7 +17,7 @@
 The `/health` endpoint provides comprehensive system status:
 
 ```bash
-curl https://api.olanallumint.co.ke/health
+curl https://api.theolanalumint.co.ke/health
 ```
 
 Response:
@@ -69,7 +69,7 @@ Response:
 ### UptimeRobot (Free)
 1. Sign up at https://uptimerobot.com
 2. Add HTTP(s) monitor
-3. URL: `https://api.olanallumint.co.ke/health`
+3. URL: `https://api.theolanalumint.co.ke/health`
 4. Set alert contacts
 
 ### Sentry (Error Tracking)

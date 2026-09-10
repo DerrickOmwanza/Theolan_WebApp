@@ -1,7 +1,7 @@
 # API Contract — Theolan Aluminium International Ltd
 
 **Version:** 1.0  
-**Base URL:** `https://api.olanallumint.co.ke` (production)  
+**Base URL:** `https://api.theolanalumint.co.ke` (production)  
 **Base URL (Dev):** `http://localhost:3000`  
 **Spec Format:** REST + JSON  
 **Authentication:** JWT (Bearer token)

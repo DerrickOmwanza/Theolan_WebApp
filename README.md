@@ -109,8 +109,8 @@ cd frontend && npm run dev
 
 | Service | Platform | URL |
 |---------|----------|-----|
-| Frontend | Vercel | https://olanallumint.co.ke |
-| Backend | Railway | https://api.olanalumint.co.ke |
+| Frontend | Vercel | https://theolanalumint.co.ke |
+| Backend | Railway | https://api.theolanalumint.co.ke |
 | Database | Railway PostgreSQL | Managed |
 
 See [Docs/DEPLOYMENT_GUIDE.md](Docs/DEPLOYMENT_GUIDE.md) for details.
@@ -154,7 +154,7 @@ cd frontend && npm test
 ## 📞 Support
 
 - Issues: GitHub Issues
-- Email: security@olanallumint.co.ke
+- Email: security@theolanalumint.co.ke
 - M-Pesa: Integrated support
 
 ## 🔒 License

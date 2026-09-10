@@ -33,7 +33,7 @@ async function setupProductionDatabase() {
       await db('users').insert({
         id: uuidv4(),
         phone: '+254712345679',
-        email: 'admin@olanallumint.co.ke',
+        email: 'admin@theolanalumint.co.ke',
         name: 'System Administrator',
         password_hash: passwordHash,
         role: 'admin',

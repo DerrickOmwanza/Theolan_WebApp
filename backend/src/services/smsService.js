@@ -190,7 +190,7 @@ export const buildBookingCancellationText = (referenceNumber, reason) => {
   if (reason) {
     message += ` Reason: ${reason}.`;
   }
-  message += ' Book a new visit at olanallumint.co.ke/booking';
+  message += ' Book a new visit at theolanalumint.co.ke/booking';
 
   return message;
 };

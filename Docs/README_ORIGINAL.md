@@ -152,8 +152,8 @@ npm run dev
 ### Production Stack
 | Service | Platform | URL |
 |---------|----------|-----|
-| Frontend | Vercel | https://olanallumint.co.ke |
-| Backend API | Railway | https://api.olanalumint.co.ke |
+| Frontend | Vercel | https://theolanalumint.co.ke |
+| Backend API | Railway | https://api.theolanalumint.co.ke |
 | Database | Railway PostgreSQL | Managed |
 | File Storage | Cloudinary | Images |
 | SMS | Africa's Talking | Notifications |

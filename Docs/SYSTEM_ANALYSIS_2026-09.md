@@ -36,7 +36,7 @@ company documents, bank details and DNS access:
 | Blocker | Owner | Effect until resolved |
 |---|---|---|
 | Backend + DB on **free tiers** | us + client (cost decision) | ~50 s cold starts, missed payment callbacks, no redundancy |
-| **Domain** `olanallumint.co.ke` not live | client (DNS) | No brand address; SEO/link-previews/branded email all dormant |
+| **Domain** `theolanalumint.co.ke` not live | client (DNS) | No brand address; SEO/link-previews/branded email all dormant |
 | **M-Pesa Paybill + Daraja go-live** | client | Real deposits cannot be taken (sandbox only) |
 | **Branded SMS sender ID** | client (KES 8,700) | SMS never reaches Safaricom (~⅔ of market); email rescue mitigates |
 | Real **technician phone numbers** | client | Customers see placeholder numbers |
@@ -320,7 +320,7 @@ migration, no exceptions** (`CLAUDE.md` rule 8).
    `info@africastalking.com`. Code switch is already in place: set
    `AFRICASTALKING_SENDER_ID` on approval. Until then, **phone-number changes are
    impossible for Safaricom users** by design.
-3. **DNS for `olanallumint.co.ke`** — blocks the custom domain *and* Brevo
+3. **DNS for `theolanalumint.co.ke`** — blocks the custom domain *and* Brevo
    domain authentication (emails currently show a `brevosend.com` sender).
 4. **Real technician names + phone numbers** — currently placeholders, and they
    now appear in customer-facing SMS/email.
@@ -411,7 +411,7 @@ Budget for the paid tier if the gallery leans on video.
 
 ### 7.5 Domain & DNS (client-blocked)
 
-Register `olanallumint.co.ke` (KeNIC registrar, ~KES 950–1,500/yr) and get DNS
+Register `theolanalumint.co.ke` (KeNIC registrar, ~KES 950–1,500/yr) and get DNS
 access. Then: point the apex/`www` at Vercel, point an `api.` subdomain at
 Render, add Brevo's DNS records for domain authentication, and update
 `VITE_API_BASE_URL`, `CORS_ORIGIN`, `FRONTEND_URL` and the M-Pesa callback URL.
@@ -510,7 +510,7 @@ system downtime in the future." Where the app stands:
 **In parallel — client actions (start this week, longest lead times):**
 9. M-Pesa Paybill application + Daraja go-live.
 10. Africa's Talking branded sender ID (KES 8,700).
-11. Register `olanallumint.co.ke` + grant DNS access.
+11. Register `theolanalumint.co.ke` + grant DNS access.
 12. Provide real technician names + numbers.
 
 **On receipt of each client item — config only, minutes each:**
