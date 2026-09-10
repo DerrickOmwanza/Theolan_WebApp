@@ -2010,3 +2010,22 @@ height than Gallery, About, Contact, Quote, Booking, etc.
   byte-identical to the Gallery hero markup.
 - Browser-verified at desktop width: Products and Gallery heroes now end at the
   same y-offset. `npm run build` passes.
+
+---
+
+### 88. About page stats now count up on every visit ✅ (BL-40)
+
+Client asked for the four About-page stats (`8+`, `500+`, `98%`, `24/7`) to
+animate from zero on page load and on every revisit.
+
+- New `frontend/src/components/CountUpStat.jsx` — parses a stat into
+  `prefix / number / suffix` (`"500+"` → `0…500` + `"+"`; `"24/7"` → `0…24` +
+  `"/7"`; a value with no leading digit renders unchanged), then animates the
+  number with `requestAnimationFrame` + an ease-out curve over 1.4s.
+- Honours `prefers-reduced-motion: reduce` — jumps straight to the final value.
+- `tabular-nums` on the number so the layout does not jitter as digits change.
+- Replays on every mount, so it fires on client-side navigation to `/about` and
+  on a hard refresh. `AboutPage.jsx` swaps the static `<p>{stat.value}</p>` for
+  `<CountUpStat value={stat.value} … />`.
+- Browser-verified (caught mid-count at `257+` / `50%`, settled on the exact
+  `500+` / `98%`). Lint + `npm run build` clean.

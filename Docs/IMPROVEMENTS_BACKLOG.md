@@ -645,6 +645,17 @@ hero. Browser-verified; `npm run build` passes.
 
 ---
 
+### BL-40 — About page stats should count up on load / revisit  ·  P3  ·  S  ·  DONE
+
+**Fixed** (audit #88): client asked the four About stats (`8+`, `500+`, `98%`,
+`24/7`) to animate from zero on every page visit and refresh. New
+`components/CountUpStat.jsx` splits a stat into prefix/number/suffix and tweens
+the number with `requestAnimationFrame` + ease-out over 1.4s; respects
+`prefers-reduced-motion`; `tabular-nums` prevents width jitter. `AboutPage.jsx`
+uses it in place of the static value. Browser-verified; lint + build clean.
+
+---
+
 ## F. Client-blocked items (tracking only — no code work)
 
 | ID | Item | Needed from client | Our switch-over |

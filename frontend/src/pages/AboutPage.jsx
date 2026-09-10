@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import useDocumentTitle from "../hooks/useDocumentTitle.js";
+import CountUpStat from "../components/CountUpStat.jsx";
 
 const STATS = [
   { value: "8+", label: "Years Experience" },
@@ -127,9 +128,10 @@ export default function AboutPage() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {STATS.map((stat) => (
               <div key={stat.label} className="text-center">
-                <p className="text-3xl md:text-4xl font-heading font-bold text-gold-400">
-                  {stat.value}
-                </p>
+                <CountUpStat
+                  value={stat.value}
+                  className="block text-3xl md:text-4xl font-heading font-bold text-gold-400 tabular-nums"
+                />
                 <p className="text-sm text-silver-400 mt-1">{stat.label}</p>
               </div>
             ))}
