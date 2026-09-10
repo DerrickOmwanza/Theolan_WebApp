@@ -2115,3 +2115,16 @@ currently depends on that personal account. Noted in `HANDOVER_OPERATIONS.md` §
 **Optional later:** `p=none` DMARC can tighten to `p=quarantine` after a few
 weeks of clean sending; a "Send mail as `info@`" identity in Gmail needs
 ImprovMX's paid SMTP (replies currently go out from the raw Gmail address).
+
+---
+
+### 91. Service-account ownership documented ✅ (BL-43 opened)
+
+Every third-party account (GitHub, Vercel, Render, Neon, Cloudinary, Brevo,
+ImprovMX, Africa's Talking, HostAfrica, Sentry, Daraja) is under the developer's
+personal email — a handover risk (billing continuity, recovery, asset ownership).
+New doc **`Docs/SERVICE_ACCOUNTS.md`**: per-service purpose / plan / cost / what
+breaks if lost / transfer method, plus a prioritised transfer checklist, a cost
+summary, and credentials-vault guidance. Target: consolidate under
+`theolanalumint25@gmail.com`, billing on the client's card, developer re-added as
+team member. Tracked as **BL-43** (pre-handover). No code change.

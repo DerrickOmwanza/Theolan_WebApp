@@ -3,6 +3,11 @@
 Everything that could stop working over time, what it looks like when it does,
 and what to do about it. Written so the next person doesn't have to phone anyone.
 
+**See also [`SERVICE_ACCOUNTS.md`](SERVICE_ACCOUNTS.md)** — every third-party
+account, its cost, and how to transfer it from the developer's personal login to
+the business. All accounts are currently under the developer's personal email;
+moving them to the client is a pre-handover task (BL-43).
+
 ---
 
 ## 1. Third-party accounts — the things that run out

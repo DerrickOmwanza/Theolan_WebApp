@@ -709,6 +709,26 @@ under a business account before handover (see `HANDOVER_OPERATIONS.md` §7).
 
 ---
 
+### BL-43 — Transfer service accounts from developer's personal logins to the business  ·  P1  ·  M  ·  TODO (pre-handover)
+
+Every third-party account (GitHub, Vercel, Render, Neon, Cloudinary, Brevo,
+ImprovMX, Africa's Talking, HostAfrica, Sentry) is under Derrick's personal
+email. A non-technical client won't operate these, but they must **own** them —
+for billing continuity, recovery if the developer is unreachable, and to hand
+future work to any developer.
+
+Full inventory + per-service transfer method + checklist + cost summary:
+**`Docs/SERVICE_ACCOUNTS.md`**.
+
+Key points: consolidate every account under `theolanalumint25@gmail.com`; billing
+on the client's card; developer re-added as team member to keep working; 2FA
+recovery codes + all logins into a client-owned password vault. Do the ImprovMX
+move first (it's on a *separate* personal Gmail). Create the future VPS account
+under the business email from the start so Render's transfer isn't done twice.
+M-Pesa production is a separate track (`MPESA_GO_LIVE_CHECKLIST.md`).
+
+---
+
 ## F. Client-blocked items (tracking only — no code work)
 
 | ID | Item | Needed from client | Our switch-over |
