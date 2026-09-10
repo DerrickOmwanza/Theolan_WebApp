@@ -73,8 +73,10 @@ Both are set on Render as belt-and-braces, but only the `DB_*` set matters.
 | `SMTP_PORT` | **required** | **`2525`** — **NOT 587** (hard rule #1: Render blocks 587, silent 120 s timeout) | `587` → every email is a silent 120 s timeout with nothing useful logged |
 | `SMTP_USER` | **required** | Brevo SMTP login, `8xxxxxx@smtp-brevo.com` | Missing/wrong → auth fails, no email sends |
 | `SMTP_PASS` | **required** | Brevo **SMTP key** (not the v3 API key) | Missing → `createTransporter` returns null and **every send silently no-ops** |
-| `FROM_EMAIL` | **required** | `theolanalumint25@gmail.com` — must match a **verified Brevo sender** exactly | Unverified → Brevo rejects the send |
-| `CONTACT_NOTIFY_EMAIL` | no | unset (contact-form enquiries then go to `FROM_EMAIL`) | Set it to route enquiries to a different inbox |
+| `FROM_EMAIL` | **required** | prod: `noreply@theolanalumint.co.ke` (the domain is DKIM/DMARC-authenticated in Brevo — audit #90). Any address on that domain sends aligned; no per-address verification needed. Fallback `theolanalumint25@gmail.com` | On an unauthenticated domain / unverified single sender → Brevo rejects the send |
+| `FROM_NAME` | no | `The Olan Alum-int Ltd` (default) — inbox display name | Unset → still defaults to the business name |
+| `REPLY_TO_EMAIL` | no | a **monitored** inbox (`FROM_EMAIL` is noreply). Defaults to `CONTACT_NOTIFY_EMAIL` then the business Gmail | Unset is safe (falls through); set it so customer replies land where the client actually reads |
+| `CONTACT_NOTIFY_EMAIL` | no | where contact-form enquiries + admin alerts go. Defaults to the business Gmail — **never** `FROM_EMAIL` (would black-hole enquiries at the noreply address) | Set to route enquiries to a specific inbox |
 
 ### SMS (Africa's Talking — audit #34)
 
@@ -195,6 +197,11 @@ takes precedence over env).
 - [ ] **delete `ADMIN_SEED_PASSWORD` + `ADMIN_SETUP_TOKEN`** from Render (dead)
 - [ ] expand "Show more" in the Render list — check for `SENDGRID_API_KEY`,
       `NGROK_AUTHTOKEN`, `FRONTEND_URL_PROD` and delete any that are there
+- [ ] **branded email sender (BL-42 / audit #90)** — add sender
+      `noreply@theolanalumint.co.ke` in Brevo (auto-validates, domain is
+      authenticated), then on Render set `FROM_EMAIL=noreply@theolanalumint.co.ke`,
+      `REPLY_TO_EMAIL=<monitored inbox>`, `CONTACT_NOTIFY_EMAIL=<monitored inbox>`.
+      Until then the Gmail fallback keeps sending.
 
 ### Vercel (frontend) — checked 10 Sep
 

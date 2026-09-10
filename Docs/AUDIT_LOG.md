@@ -2062,3 +2062,36 @@ olanallumint.co.ke/booking"*.
   this one is correct for the cutover.
 - Verified: `npm run build` + frontend/backend lint clean; built `dist/index.html`
   has 8 correct refs and 0 old ones; `node --check` on every touched backend file.
+
+---
+
+### 90. Branded email sender — display name + Reply-To + safe notify inbox ✅ (BL-42)
+
+`theolanalumint.co.ke` is now **authenticated in Brevo** (DKIM `brevo1`/`brevo2`
+`_domainkey` CNAMEs, DMARC `p=none`, branded `send.` subdomain — all verified
+green, 11 Sep 2026, records live in HostAfrica DNS). Prep for sending
+transactional mail from the brand domain instead of `theolanalumint25@gmail.com`.
+
+**Code (`emailService.js`):**
+- `from` was a bare address on all 5 sends → now `{ name: FROM_NAME, address:
+  FROM_EMAIL }`, so the inbox shows **"The Olan Alum-int Ltd"**, not a raw
+  address. `FROM_NAME` env, default `The Olan Alum-int Ltd`.
+- **`replyTo` added to every send.** These emails send from a noreply address, so
+  a reply must go somewhere real: `REPLY_TO_EMAIL` → `CONTACT_NOTIFY_EMAIL` →
+  the business Gmail. Never the noreply address itself.
+- `FROM_EMAIL` fallback stays the Gmail so a fresh/local environment still sends.
+
+**Code (`contactService.js`):** the enquiry-notification recipient no longer
+falls back to `FROM_EMAIL`. In production that becomes
+`noreply@theolanalumint.co.ke` and contact-form messages routed there would be
+lost. Now `CONTACT_NOTIFY_EMAIL || <business Gmail>` only.
+
+**Not a behaviour change yet** — Render still has `FROM_EMAIL` = the Gmail. Goes
+live when the dashboard vars are set (checklist in `ENV_VARS.md`):
+add `noreply@theolanalumint.co.ke` as a Brevo sender (auto-validates — domain is
+authenticated), then set `FROM_EMAIL`, `REPLY_TO_EMAIL`, `CONTACT_NOTIFY_EMAIL`
+on Render.
+
+`node --check` + backend lint clean (0 errors); nodemailer accepts the
+`{name,address}` + `replyTo` shape (smoke-tested). No test asserts on the `from`
+header.

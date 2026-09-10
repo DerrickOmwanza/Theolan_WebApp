@@ -13,10 +13,29 @@ const EMAIL_HOST = process.env.SMTP_HOST || 'smtp-relay.brevo.com';
 const EMAIL_PORT = parseInt(process.env.SMTP_PORT) || 2525;
 const EMAIL_USER = process.env.SMTP_USER; // Brevo SMTP login, e.g. 8xxxxxx@smtp-brevo.com
 const EMAIL_PASS = process.env.SMTP_PASS; // Brevo SMTP key — NOT the v3 API key
-// FROM_EMAIL is set on the host and must match a verified Brevo sender (audit
-// log #41). The fallback is the address that is actually verified today, not a
-// domain the business does not own (was `noreply@theolan.co.ke`).
+// FROM_EMAIL is set on the host. The brand domain theolanalumint.co.ke is
+// authenticated in Brevo (DKIM + DMARC + branded `send.` subdomain, 11 Sep
+// 2026), so any address on it sends aligned — in production this is
+// `noreply@theolanalumint.co.ke`. The fallback is the Gmail sender that is
+// verified regardless, so a fresh environment still sends.
 const FROM_EMAIL = process.env.FROM_EMAIL || 'theolanalumint25@gmail.com';
+
+// Display name shown in the recipient's inbox — "The Olan Alum-int Ltd" rather
+// than a bare address.
+const FROM_NAME = process.env.FROM_NAME || 'The Olan Alum-int Ltd';
+
+// Where a customer who hits "reply" actually lands. These emails send from a
+// noreply address, so Reply-To must point at a monitored inbox. Falls through
+// to the contact-notification inbox, then the known-good Gmail — never the
+// noreply address itself.
+const REPLY_TO =
+  process.env.REPLY_TO_EMAIL ||
+  process.env.CONTACT_NOTIFY_EMAIL ||
+  'theolanalumint25@gmail.com';
+
+// Assembled once. nodemailer turns { name, address } into a correctly-encoded
+// `From: "The Olan Alum-int Ltd" <noreply@theolanalumint.co.ke>` header.
+const MAIL_FROM = { name: FROM_NAME, address: FROM_EMAIL };
 
 // Public site base URL for links inside emails. Set FRONTEND_URL on the host;
 // the fallback is the registered brand domain (theolanalumint.co.ke, HostAfrica
@@ -150,7 +169,7 @@ const EmailService = {
     });
 
     try {
-      const result = await transporter.sendMail({ from: FROM_EMAIL, to, subject, html });
+      const result = await transporter.sendMail({ from: MAIL_FROM, replyTo: REPLY_TO, to, subject, html });
       logger.info('OTP email sent', { to: maskEmail(to), purpose, messageId: result.messageId });
       return { success: true, messageId: result.messageId };
     } catch (error) {
@@ -179,7 +198,8 @@ const EmailService = {
 
     try {
       const result = await transporter.sendMail({
-        from: FROM_EMAIL,
+        from: MAIL_FROM,
+        replyTo: REPLY_TO,
         to,
         subject: tpl.subject,
         html: tpl.html
@@ -206,7 +226,8 @@ const EmailService = {
 
     try {
       const result = await transporter.sendMail({
-        from: FROM_EMAIL,
+        from: MAIL_FROM,
+        replyTo: REPLY_TO,
         to,
         subject,
         html
@@ -234,7 +255,8 @@ const EmailService = {
 
     try {
       const result = await transporter.sendMail({
-        from: FROM_EMAIL,
+        from: MAIL_FROM,
+        replyTo: REPLY_TO,
         to,
         subject,
         html
@@ -262,7 +284,8 @@ const EmailService = {
 
     try {
       const result = await transporter.sendMail({
-        from: FROM_EMAIL,
+        from: MAIL_FROM,
+        replyTo: REPLY_TO,
         to,
         subject,
         html
