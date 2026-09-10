@@ -2095,3 +2095,23 @@ on Render.
 `node --check` + backend lint clean (0 errors); nodemailer accepts the
 `{name,address}` + `replyTo` shape (smoke-tested). No test asserts on the `from`
 header.
+
+**Live and verified (11 Sep 2026).** Brevo sender `noreply@theolanalumint.co.ke`
+added; Render env set (`FROM_EMAIL` / `REPLY_TO_EMAIL` / `CONTACT_NOTIFY_EMAIL`).
+Receiving side: `info@theolanalumint.co.ke` forwards to the business Gmail via
+**ImprovMX** (free) — MX `mx1`/`mx2.improvmx.com` + a merged SPF
+`v=spf1 include:spf.brevo.com include:spf.improvmx.com ~all` in HostAfrica DNS.
+A real Contact-form submission arrived in the **Gmail inbox** (not spam) with:
+`From: "The Olan Alum-int Ltd" <noreply@theolanalumint.co.ke>`,
+`Reply-To: info@theolanalumint.co.ke`, `signed-by: theolanalumint.co.ke` (DKIM
+passes). Every transactional email shares this send path, so OTP / order-status /
+quotation / booking emails inherit the same branding and auth.
+
+**Handover risk:** the ImprovMX account is under a personal Gmail
+(`janganyaderrick@gmail.com`). Before final handover, transfer it to a business
+account or recreate the forwarding under one — email receiving on the domain
+currently depends on that personal account. Noted in `HANDOVER_OPERATIONS.md` §7.
+
+**Optional later:** `p=none` DMARC can tighten to `p=quarantine` after a few
+weeks of clean sending; a "Send mail as `info@`" identity in Gmail needs
+ImprovMX's paid SMTP (replies currently go out from the raw Gmail address).

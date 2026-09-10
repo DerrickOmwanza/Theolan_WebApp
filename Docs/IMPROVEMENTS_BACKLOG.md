@@ -682,28 +682,30 @@ lint clean; browser-checked the built `index.html` (8 correct refs, 0 old).
 
 ---
 
-### BL-42 — Branded email sender (own domain, display name, Reply-To)  ·  P2  ·  S  ·  DONE (code) + Brevo/Render steps
+### BL-42 — Branded email sender (own domain, display name, Reply-To)  ·  P2  ·  S  ·  DONE + LIVE
 
 `theolanalumint.co.ke` authenticated in Brevo 11 Sep 2026 (DKIM + DMARC +
-branded `send.` subdomain, records in HostAfrica DNS, all verified green).
+branded `send.` subdomain). Live and verified same day.
 
-**Code done** (audit #90): `emailService.js` — `from` is now
-`"The Olan Alum-int Ltd" <address>` (display name via `FROM_NAME`), and every
-send carries a `replyTo` (`REPLY_TO_EMAIL` → `CONTACT_NOTIFY_EMAIL` → business
-Gmail) because the production sender is a noreply address.
-`contactService.js` — enquiry notifications no longer fall back to `FROM_EMAIL`
-(would black-hole them at noreply). `.env.example` + `ENV_VARS.md` updated.
-Gmail fallback retained, so no behaviour change until the dashboard is set.
+**Code** (audit #90): `emailService.js` — `from` is now
+`"The Olan Alum-int Ltd" <address>` (`FROM_NAME`), every send carries a `replyTo`
+(`REPLY_TO_EMAIL` → `CONTACT_NOTIFY_EMAIL` → Gmail). `contactService.js` — enquiry
+notifications no longer fall back to `FROM_EMAIL`. `.env.example` + `ENV_VARS.md`
+updated. Gmail fallback retained for fresh environments.
 
-**To go live (client, dashboards):**
-1. Brevo → Senders → add `noreply@theolanalumint.co.ke` (auto-validates — domain
-   is authenticated).
-2. Render env: `FROM_EMAIL=noreply@theolanalumint.co.ke`,
-   `REPLY_TO_EMAIL=<monitored inbox>`, `CONTACT_NOTIFY_EMAIL=<monitored inbox>`.
-3. Decide the monitored inbox — options: (a) use the existing
-   `theolanalumint25@gmail.com`; (b) a branded `info@theolanalumint.co.ke`
-   forwarding alias → that Gmail (needs HostAfrica email-forwarding + MX records,
-   the current default MX is a placeholder). (b) is the cleaner handover.
+**Deployed:** Brevo sender `noreply@theolanalumint.co.ke` added; Render env set
+(`FROM_EMAIL` / `REPLY_TO_EMAIL` / `CONTACT_NOTIFY_EMAIL` = `info@…`). Receiving:
+`info@theolanalumint.co.ke` → business Gmail via **ImprovMX** (free) — MX
+`mx1`/`mx2.improvmx.com` + merged SPF
+`v=spf1 include:spf.brevo.com include:spf.improvmx.com ~all`.
+
+**Verified:** real Contact-form submission → Gmail **inbox** (not spam),
+`From: "The Olan Alum-int Ltd" <noreply@theolanalumint.co.ke>`,
+`Reply-To: info@…`, DKIM `signed-by: theolanalumint.co.ke`. Same send path for
+all transactional email (OTP / order / quote / booking).
+
+**Handover:** ImprovMX account is under a personal Gmail — transfer or recreate
+under a business account before handover (see `HANDOVER_OPERATIONS.md` §7).
 
 ---
 

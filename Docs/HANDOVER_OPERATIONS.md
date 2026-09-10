@@ -169,27 +169,36 @@ once a day, keeping 7 days for audit. No action needed.
 
 ---
 
-## 7. Domain — `theolanalumint.co.ke` 🟡 REGISTERED, DNS NOT POINTED
+## 7. Domain & email — `theolanalumint.co.ke` 🟡 EMAIL LIVE, WEBSITE DNS NOT POINTED
 
-**Registered** at HostAfrica on 10 Sep 2026 (renews 10 Sep 2027 — enable
-auto-renew). DNS is managed in the HostAfrica client area. The domain does not
-yet point at the site. Consequences until it does:
+**Registered** at HostAfrica 10 Sep 2026 (renews 10 Sep 2027 — **enable
+auto-renew**). DNS is managed in the HostAfrica client area → DNS Management.
 
-- the site is only reachable at the Vercel URL
-- Brevo cannot authenticate the sending domain, so OTP emails show a
-  `brevosend.com` sender address instead of the company's own
+### Email — ✅ DONE (11 Sep 2026)
 
-**Two things to do now, both DNS-only (the website does not need to be working
-first):**
+- **Sending:** Brevo, domain-authenticated (DKIM `brevo1`/`brevo2._domainkey`,
+  DMARC `_dmarc` at `p=none`, branded `send.` subdomain). App sends as
+  `"The Olan Alum-int Ltd" <noreply@theolanalumint.co.ke>`.
+- **Receiving:** `info@theolanalumint.co.ke` (+ a `*` catch-all) forwards to the
+  business Gmail via **ImprovMX** (free plan). MX = `mx1`/`mx2.improvmx.com`;
+  SPF = `v=spf1 include:spf.brevo.com include:spf.improvmx.com ~all`.
+- Render env: `FROM_EMAIL`, `REPLY_TO_EMAIL=info@…`, `CONTACT_NOTIFY_EMAIL=info@…`.
+- **A Gmail filter** (`to:info@theolanalumint.co.ke` → never spam, label Business)
+  keeps forwarded mail out of spam — forwarded mail is inherently borderline.
+- ⚠️ **Handover:** the ImprovMX account is under a **personal Gmail**
+  (`janganyaderrick@gmail.com`). Transfer it to a business account, or recreate
+  the forwarding under one, before final handover — domain email receiving
+  depends on it. ImprovMX free has no outbound SMTP, so staff replying from Gmail
+  send from the raw Gmail address (cosmetic; upgrade or a Workspace alias fixes
+  it).
 
-1. **Brevo domain authentication** — add the SPF / DKIM / DMARC records Brevo
-   provides, in HostAfrica → client area → DNS. Fixes the `brevosend.com` sender.
-2. **Point the domain** once hosting is chosen — `A` / `CNAME` for the apex and
-   `api.` subdomain. Then update `VITE_API_BASE_URL`, `FRONTEND_URL`,
-   `CORS_ORIGIN` and the M-Pesa callback URL, and re-test payments.
+### Website DNS — 🔴 not pointed yet
 
-The code already uses `theolanalumint.co.ke` as the fallback everywhere (BL-41),
-so the cutover is env-var + DNS only.
+The apex currently has a placeholder `A @ → 76.76.21.21` (Vercel). Once hosting
+is chosen: set the real `A` / `CNAME` for the apex + `www` + `api.` subdomain,
+then update `VITE_API_BASE_URL`, `FRONTEND_URL`, `CORS_ORIGIN` and the M-Pesa
+callback URL, and re-test payments. The code already uses `theolanalumint.co.ke`
+as the fallback everywhere (BL-41), so the cutover is env-var + DNS only.
 
 ---
 
