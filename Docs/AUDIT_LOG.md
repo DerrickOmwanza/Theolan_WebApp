@@ -2417,3 +2417,42 @@ real financial risk if guessed wrong. Worth a quick, explicit confirmation
 with the client before flipping that on — separate from today's change.
 
 Frontend lint + `npm run build` clean.
+
+---
+
+### 99. Admin gallery grid showed "No media available" for a just-uploaded video ✅
+
+Client-reported: uploading a video from the admin Gallery page (local file or
+pasted Cloudinary URL) appeared not to work at all.
+
+**Investigation, against live production:** queried the live `gallery_photos`
+table directly — the upload HAD succeeded. A real row existed:
+`media_type: 'video'`, a correctly-formed Cloudinary video URL
+(`.../video/upload/.../*.mp4`), `published: true`. Confirmed by curling the
+raw video, the transcoded (`vc_h264,ac_aac,f_mp4,q_auto`) version, and the
+poster thumbnail directly — all **200 OK** with plausible byte sizes. Then
+opened the live public Gallery page in a real browser: the video tile
+displayed correctly there (poster + play badge), and the lightbox loaded it.
+**So the upload pipeline and the customer-facing page were never broken.**
+
+**The actual bug, isolated to the admin grid tile:** it embedded a live
+`<video src=".../vc_h264,ac_aac,f_mp4,q_auto/...">` for every video item —
+the heavy re-encoded stream, not a thumbnail. Cloudinary generates that
+derivative on the *first* request; measured **14.2 seconds** for an
+uncached transform on this exact video. An admin looking at the grid in the
+seconds right after upload hit that cold-generation window and saw the
+"No media available" fallback the whole time. The public
+`ImageGalleryItem.jsx` never had this problem because it shows a cheap
+poster-frame image (`so_0,w_400,h_300,c_fill,f_jpg`) with a play badge
+instead of loading the full video — that transform is far faster and is
+what actually rendered instantly when checked.
+
+**Fixed:** `AdminGalleryPage.jsx` grid tile now uses the identical
+poster-image + play-badge pattern as the public page, falling back to a real
+`<video>` only when no poster URL can be derived (a non-Cloudinary video
+link). No backend change — the upload/storage code was already correct.
+
+Frontend lint + `npm run build` clean. Not yet re-verified live in the admin
+UI (needs the client's own upload session) — the fix is proven by matching
+already-working code, and by direct confirmation that the underlying video +
+poster URLs serve correctly.

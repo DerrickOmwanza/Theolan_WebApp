@@ -603,18 +603,55 @@ export default function AdminGalleryPage() {
                 )}
               </div>
 
-              {/* Media */}
-              <div className="aspect-video bg-charcoal-700 flex items-center justify-center overflow-hidden">
+              {/* Media.
+                  A video tile shows a POSTER IMAGE + play badge, matching the
+                  public GalleryPage/ImageGalleryItem pattern — it does NOT
+                  embed a live <video> pointed at the re-encoded stream.
+                  🔴 A grid tile that did that here loaded the heavy
+                  vc_h264,ac_aac,f_mp4,q_auto transcode directly; Cloudinary
+                  generates that derivative on first request, which measured
+                  14+ seconds for a freshly uploaded video, and the tile
+                  showed "No media available" the whole time it was admin was
+                  looking right after upload. The poster is a much cheaper
+                  frame-grab transform and is what the public page already
+                  uses successfully. Clicking Edit still shows the real
+                  <video> for an actual preview, where a one-time wait is
+                  expected and clearly attributable to "it's loading". */}
+              <div className="aspect-video bg-charcoal-700 flex items-center justify-center overflow-hidden relative">
                 {(() => {
                   if (isGalleryVideo(item)) {
                     const poster = getGalleryVideoPoster(item.image_url);
-                    return (
+                    return poster ? (
+                      <>
+                        <img
+                          src={poster}
+                          alt={item.project_name || "Gallery video"}
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                          onError={(e) => {
+                            e.target.style.display = "none";
+                            if (e.target.nextSibling) {
+                              e.target.nextSibling.style.display = "flex";
+                            }
+                          }}
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/25 pointer-events-none">
+                          <div className="w-10 h-10 rounded-full bg-cobalt/90 flex items-center justify-center shadow-lg">
+                            <svg className="w-5 h-5 text-white ml-0.5" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                              <path d="M8 5v14l11-7z" />
+                            </svg>
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      // No poster could be derived (e.g. a non-Cloudinary video
+                      // URL) — fall back to the real element; nothing lighter
+                      // is available for it.
                       <video
                         src={getGalleryVideoSrc(item.image_url)}
                         controls
                         playsInline
                         preload="metadata"
-                        poster={poster}
                         className="w-full h-full object-cover"
                         onError={(e) => {
                           e.target.style.display = "none";
