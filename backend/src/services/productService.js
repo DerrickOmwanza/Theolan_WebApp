@@ -212,6 +212,30 @@ const ProductService = {
   },
 
   /**
+   * Get ALL gallery photos (published + draft) for the admin view. Not
+   * cached (see routes/products.js — no publicShortCache here) and includes
+   * drafts, unlike the public getGallery above.
+   *
+   * @param {Object} options - { category, finish, search, limit, offset }
+   * @returns {Promise<Object>} Paginated gallery list
+   */
+  getAllGallery: async (options) => {
+    const { data, total } = await ProductModel.findAllGalleryPhotos(options);
+
+    const photos = data.map(mapGalleryPhoto);
+
+    return {
+      success: true,
+      data: photos,
+      pagination: {
+        total,
+        limit: options.limit || 20,
+        offset: options.offset || 0
+      }
+    };
+  },
+
+  /**
    * Upload a new gallery photo (admin only).
    *
    * @param {Object} data - Photo data (image_url, category, etc.)

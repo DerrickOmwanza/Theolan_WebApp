@@ -41,7 +41,7 @@ describe('cache middleware', () => {
       const res = fakeRes(200);
       publicShortCache({}, res, spy());
       res.json({ success: true });
-      expect(res.headers['Cache-Control']).toBe('public, max-age=60');
+      expect(res.headers['Cache-Control']).toBe('public, max-age=15');
     });
 
     it('does NOT cache a non-2xx response — the upstream no-store stands', () => {
@@ -58,7 +58,7 @@ describe('cache middleware', () => {
       noStore({}, res, spy());
       publicShortCache({}, res, spy());
       res.json({ success: true, data: [] });
-      expect(res.headers['Cache-Control']).toBe('public, max-age=60');
+      expect(res.headers['Cache-Control']).toBe('public, max-age=15');
     });
 
     it('still returns the response body through the wrapped json()', () => {

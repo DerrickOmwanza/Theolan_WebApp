@@ -2596,3 +2596,68 @@ bundle — takes effect on the next Vercel deploy, no build-step change needed.
 `ERR_CONNECTION_CLOSED` on the same console output is unrelated — coincided
 with the backend redeploying from audit #101's push moments earlier, not a
 CSP issue.
+
+---
+
+### 103. Admin gallery edits looked stale, and drafts were invisible to admins ✅
+
+Client, right after confirming #102: deleting an image or video in the admin
+dashboard needed a manual refresh of *both* the dashboard and the
+customer-facing gallery before the change showed — "not the seamless flow
+we are after."
+
+Two separate bugs, both in how the admin Gallery page fetched data:
+
+1. **`AdminGalleryPage.jsx` was calling the *public* `GET /products/gallery`
+   endpoint** — the same one customers hit, and the one `publicShortCache`
+   puts a `Cache-Control: public, max-age=60` header on (BL-08 / audit #73).
+   React Query's `invalidateQueries` after a delete/update correctly
+   triggered a refetch, but that refetch could still be served from the
+   *browser's own HTTP cache*, not the network — React Query has no
+   visibility into or control over that layer. The admin was, in effect,
+   seeing their own edits blocked by their own browser cache. Products
+   already avoided this: `GET /products/admin` is a separate, uncached route
+   from the public `GET /products`. Gallery never had the equivalent split.
+
+2. **`findGalleryPhotos` unconditionally filtered `published = true`** — so
+   even with a fresh fetch, an admin could never see a draft item through
+   this endpoint. There was no way to review unpublished work before
+   publishing it.
+
+**Fixed**, mirroring the existing Products pattern:
+- New model method `findAllGalleryPhotos` (`productModel.js`) — identical to
+  `findGalleryPhotos` minus the `published = true` filter.
+- New service method `getAllGallery` (`productService.js`) wrapping it.
+- New controller method `getAllGalleryPhotos` (`productController.js`).
+- New route `GET /products/gallery/admin` (`routes/products.js`), `protect`
+  + `authorize('admin')`, declared before the public `/gallery` route so the
+  admin path can't be shadowed — no cache middleware applied, so it inherits
+  the app-wide `no-store` default.
+- New API client method `adminGetGallery` (`frontend/src/services/api.js`).
+- `AdminGalleryPage.jsx`'s query now calls `adminGetGallery` instead of
+  `getGallery`.
+- `publicShortCache`'s `max-age` (`backend/src/middlewares/cache.js`) cut
+  from 60s to 15s — this endpoint is still legitimately public and cached
+  (a customer's browser has no reason to bypass it), but 60s meant repeated
+  refreshes inside the window kept serving the same stale response, which
+  read as "broken" rather than "slow." 15s still absorbs rapid repeat
+  requests (a filter click, re-opening the page) while making an edit
+  visible to *every* visitor, not just the admin, within 15s instead of 60.
+
+**Verified end-to-end against a scratch database** (local Postgres,
+`theolan_migtest`, all 21 migrations applied cleanly): seeded one admin user
+and two gallery rows, one published and one draft. Started the backend
+against it and hit both endpoints with a real JWT —
+`GET /products/gallery` returned only the published item with
+`Cache-Control: public, max-age=15`; `GET /products/gallery/admin` returned
+both the published and draft items with `Cache-Control: no-cache, no-store,
+must-revalidate`. Both matched the intended behaviour exactly. Cleaned up
+the scratch DB and seed script afterward.
+
+`backend/tests/cache.test.js` updated to expect `max-age=15`; all 5 cache
+tests pass. Backend `node --check` clean on every changed file. Frontend
+`npm run build` clean.
+
+Not addressed here: the "page jumps to top on refresh" report from the same
+message — investigated separately, see below if resolved by the time this
+entry is read, or the backlog if still open.

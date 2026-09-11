@@ -46,10 +46,15 @@ export default function AdminGalleryPage() {
 
   // Page must be part of the key, or React Query serves cached page-1 data
   // for every page — the exact bug found on Admin Products (#26).
+  //
+  // 🔴 `adminGetGallery` (not `getGallery`) — the public endpoint carries a
+  // 60s browser Cache-Control and filters to published-only, so this page
+  // used to (a) show an admin's own edits up to a minute late and (b) never
+  // show a draft in the admin's own list at all. Audit #103.
   const { data, isLoading } = useQuery({
     queryKey: ["admin-gallery", activeCategory, page],
     queryFn: () =>
-      productApi.getGallery({
+      productApi.adminGetGallery({
         limit: ITEMS_PER_PAGE,
         offset: (page - 1) * ITEMS_PER_PAGE,
         ...(activeCategory !== "all" ? { category: activeCategory } : {}),

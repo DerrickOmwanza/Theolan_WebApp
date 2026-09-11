@@ -197,6 +197,15 @@ response, so errors are never cached. Everything else keeps `no-store`.
 5 unit tests in `tests/cache.test.js`, all green. `node --check` + lint clean on
 the touched files.
 
+**Updated** (audit #103): `max-age` cut from 60s to 15s — launch-day feedback
+was that a just-made edit took up to a full minute to appear, and repeated
+refreshes inside that window all served the same cached response, which read
+as broken rather than slow. Also gave the admin Gallery page its own
+uncached `GET /products/gallery/admin` route (mirroring the Products
+admin/public split) instead of reusing the cached public route, since the
+admin's own browser cache was masking their own edits independent of this
+`max-age` value.
+
 Deliberately **did not** add `ETag`/conditional requests (the whole point of the
 original fix was to avoid them). Payoff is browser-side now; compounds with a
 CDN/Redis (BL-04 / BL-07).

@@ -163,6 +163,65 @@ const ProductModel = {
     };
   },
 
+  /**
+   * Find ALL gallery photos (published AND draft) for the admin view.
+   *
+   * 🔴 Before this existed, the admin Gallery page reused the PUBLIC
+   * `findGalleryPhotos` query above — which unconditionally filters
+   * `published = true`. An admin could publish (mistake) but never actually
+   * SEE a draft they'd saved unpublished; it just silently never appeared in
+   * their own list. Mirrors `findAllProducts`'s admin-sees-everything pattern.
+   *
+   * @param {Object} options - { category, finish, search, limit, offset }
+   * @returns {Promise<{data: Array, total: number}>}
+   */
+  findAllGalleryPhotos: async ({ category, finish, search, limit = 20, offset = 0 } = {}) => {
+    let query = db('gallery_photos')
+      .select(
+        'gallery_photos.*',
+        db.raw('u.name as uploaded_by_name')
+      )
+      .leftJoin('users as u', 'gallery_photos.uploaded_by', 'u.id');
+
+    let countQuery = db('gallery_photos').count('id as total');
+
+    if (category) {
+      query = query.where('gallery_photos.category', category);
+      countQuery = countQuery.where('category', category);
+    }
+
+    if (finish) {
+      query = query.where('gallery_photos.finish', finish);
+      countQuery = countQuery.where('finish', finish);
+    }
+
+    if (search) {
+      const searchTerm = `%${search}%`;
+      query = query.where(function () {
+        this.whereILike('gallery_photos.project_name', searchTerm)
+          .orWhereILike('gallery_photos.description', searchTerm)
+          .orWhereILike('gallery_photos.location', searchTerm);
+      });
+      countQuery = countQuery.where(function () {
+        this.whereILike('project_name', searchTerm)
+          .orWhereILike('description', searchTerm)
+          .orWhereILike('location', searchTerm);
+      });
+    }
+
+    query = query.orderBy('gallery_photos.created_at', 'desc');
+
+    const [data, countResult] = await Promise.all([
+      query.limit(limit).offset(offset),
+      countQuery.first()
+    ]);
+
+    return {
+      data,
+      total: parseInt(countResult.total, 10)
+    };
+  },
+
   // ============================================================
   // Gallery Management (Admin)
   // ============================================================

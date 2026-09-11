@@ -19,6 +19,15 @@
  * On the current free single instance the win is just repeat-view / fast-
  * pagination load on the sleepy backend. It compounds once a CDN or Redis sits
  * in front (BL-04 / BL-07): `public` responses become shareable across users.
+ *
+ * 🔴 Was `max-age=60`. Launch-day feedback: a customer/admin re-checking a
+ * just-made catalogue edit had to wait up to a full minute, and repeated
+ * refreshes inside that window are all served from the SAME cached response
+ * — refreshing doesn't help until the 60s genuinely elapse, which read as
+ * "broken", not "slow". Shortened to 15s: still absorbs the rapid-fire
+ * repeat requests this exists for (a filter click, a pagination click,
+ * someone re-opening the page seconds later), while making an edit visible
+ * to everyone within 15s instead of 60. Audit #103.
  */
 
 /** Default: never cache. */
@@ -28,9 +37,9 @@ export const noStore = (req, res, next) => {
 };
 
 /**
- * Opt a public, read-only GET route into a short browser cache (~1 min).
+ * Opt a public, read-only GET route into a short browser cache (~15s).
  * Long enough to absorb repeat views and rapid filter/pagination clicks, short
- * enough that an admin's catalogue edit is visible almost immediately.
+ * enough that a catalogue edit is visible to everyone almost immediately.
  * Overrides the `noStore` default set upstream, but only for a successful
  * response.
  */
@@ -38,7 +47,7 @@ export const publicShortCache = (req, res, next) => {
   const sendJson = res.json.bind(res);
   res.json = (body) => {
     if (res.statusCode >= 200 && res.statusCode < 300) {
-      res.set('Cache-Control', 'public, max-age=60');
+      res.set('Cache-Control', 'public, max-age=15');
     }
     return sendJson(body);
   };

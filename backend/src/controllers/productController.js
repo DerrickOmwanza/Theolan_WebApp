@@ -258,6 +258,22 @@ const ProductController = {
   }),
 
   /**
+   * GET /api/v1/products/gallery/admin
+   * List ALL gallery photos including drafts (admin only). Deliberately a
+   * SEPARATE route from the public one above — that one carries
+   * `publicShortCache` (Cache-Control: public, max-age=60), which made an
+   * admin's own edit invisible in their own dashboard for up to a minute,
+   * and unconditionally filters to published-only, so a draft never showed
+   * up in the admin's own list at all. Mirrors `getAllProducts` below.
+   * @access Private (admin)
+   */
+  getAllGalleryPhotos: asyncHandler(async (req, res) => {
+    const options = validate(galleryQuerySchema, req.query);
+    const result = await ProductService.getAllGallery(options);
+    res.status(200).json(result);
+  }),
+
+  /**
    * POST /api/v1/products/gallery
    * Upload a new gallery photo (admin only).
    * Supports both file upload and direct URL.

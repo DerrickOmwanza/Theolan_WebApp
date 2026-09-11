@@ -31,6 +31,20 @@ router.get('/gallery', publicShortCache, ProductController.getGallery);
 // ============================================================
 
 /**
+ * @route   GET /api/v1/products/gallery/admin
+ * @desc    List ALL gallery photos including drafts (admin only) — NOT
+ *          cached, unlike the public /gallery above. Declared before
+ *          '/gallery/:id' so the literal path wins.
+ * @access  Private (admin)
+ */
+router.get(
+  '/gallery/admin',
+  protect,
+  authorize('admin'),
+  ProductController.getAllGalleryPhotos
+);
+
+/**
  * @route   POST /api/v1/products/gallery
  * @desc    Upload a new gallery photo (admin only)
  * @access  Private (admin)

@@ -233,6 +233,10 @@ export const technicianApi = {
 export const productApi = {
   list: (params) => api.get("/products", { params }),
   getGallery: (params) => api.get("/products/gallery", { params }),
+  // Admin view: not browser-cached (unlike the public one above) and
+  // includes drafts — an admin's own edit/delete is visible immediately, and
+  // a draft they saved unpublished actually shows up in their own list.
+  adminGetGallery: (params) => api.get("/products/gallery/admin", { params }),
   uploadGallery: (data) => {
     // Handle both FormData (file upload) and JSON (URL upload)
     // For FormData: clear Content-Type so axios can auto-set multipart/form-data with boundary
