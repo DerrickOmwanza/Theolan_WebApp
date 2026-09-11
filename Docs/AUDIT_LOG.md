@@ -2742,3 +2742,86 @@ the two behaviours (reset on navigate, restore on refresh) coexist
 correctly. No console errors either way.
 
 Backend not touched. `npm run build` clean.
+
+---
+
+### 105. #104's fix silently did nothing on either dashboard ✅
+
+Client, after confirming #104 on the public site: asked whether the same
+smoothness applied to the customer dashboard — "the most important
+dashboard of all." Went to verify rather than assume, since #103 already
+taught this codebase that per-user data and public catalogue pages don't
+share behaviour by default.
+
+**They don't share this either.** `ClientLayout.jsx` and `AdminLayout.jsx`
+both pin the shell to the viewport (`h-screen overflow-hidden`) and scroll
+*inside* their own `<main class="... overflow-y-auto ...">` instead — the
+same structural pattern already on record for the horizontal case
+(`min-w-0`, audit #55). `ScrollRestoration.jsx` from #104 only ever read and
+set `window.scrollY` / `window.scrollTo`. On `/orders`, `/orders/:id`,
+`/bookings`, `/account/*`, and every `/admin/*` route, `window` never moves
+at all — the component was saving and restoring a value that was always 0,
+for a target that never scrolls. It worked purely by coincidence on the
+public site, where `PublicLayout` and `AuthLayout` have no such wrapper and
+the window genuinely is the scrolling element.
+
+**Fixed** by making the component detect the real scroll owner instead of
+assuming `window`:
+- `getScrollContainer()` — `document.querySelector('main.overflow-y-auto')`,
+  falling back to `window`. Checked this selector is unambiguous first: it's
+  the only `<main>` in the app carrying that class; every other
+  `overflow-y-auto` use in the codebase is a modal, dropdown, or sidebar nav
+  list, not a page-level scroll container.
+- Small helpers (`getScrollTop`, `getMaxScroll`, `scrollContainerTo`) treat
+  `window` and a regular `Element` uniformly so the rest of the component
+  doesn't need to branch.
+- The save listener is now **one** capturing listener on `window`
+  (`{ capture: true, passive: true }`). `scroll` doesn't bubble, but a
+  capture-phase listener still sees it on the way down to whatever element
+  actually scrolled (`event.target`) — so it catches window scrolls AND
+  inner-container scrolls without needing to rebind per route, and needs no
+  special-casing for the container not existing yet on a route that hasn't
+  rendered its layout.
+- The restore retry loop re-resolves `getScrollContainer()` on every
+  attempt (not just once), which also absorbs the admin/client layouts
+  being lazy-loaded (`lazy(() => import(...))`, audit #56): right after a
+  hard refresh on `/admin/orders`, the Suspense fallback renders first with
+  no `<main>` in the DOM yet, so the lookup falls back to `window`, whose
+  tiny loading-spinner height can't satisfy the target — the loop keeps
+  retrying until the real layout mounts and the lookup starts finding it.
+- The reset-to-top effect (SPA navigation) uses the same lookup, which
+  matters most here: sibling dashboard routes (`/orders` -> `/bookings`)
+  share one persistent `<main>` — same reason `window` used to carry
+  position across public-page navigation before #104's second half.
+
+**Verified end-to-end** against a scratch database (local Postgres,
+`theolan_migtest`) seeded with one client and 12 orders + 12 bookings — the
+`OrdersPage` list needed real height to scroll, so a couple of rows wasn't
+enough. Logged in through the actual UI (not just an API token) as that
+client, hit `/orders`:
+- Confirmed `main.overflow-y-auto` really is the scrolling element
+  (`scrollHeight` 2389 vs `clientHeight` 534) and that `window.scrollY`
+  stays `0` throughout, exactly as diagnosed.
+- Scrolled the list to `scrollTop = 800` — the capture listener saved
+  `"800"` under `scrollPos:/orders`.
+- Did a genuine reload: `<main>` landed back at `scrollTop = 800`.
+- Clicked "My Bookings" in the sidebar: `<main>` (the same DOM node,
+  confirmed by the shared-container reasoning above) reset to `scrollTop =
+  0` on arrival at `/bookings`.
+- Re-ran the original #104 public-site check (Gallery, window-scrolled) to
+  confirm the rewrite didn't regress it — scrolled to `1000`, saved
+  correctly under `scrollPos:/gallery`.
+- No console errors in any of the above.
+
+**Also checked while in there, since the client's message specifically
+named "clicks or selections":** the customer dashboard's own mutations
+(`BookingsPage` cancel/reschedule, `OrderDetailPage` document download)
+already disable their triggering button and show pending text via React
+Query's `isPending` — no gap found. And unlike the admin Gallery bug in
+#103, `/orders` and `/bookings` were never at risk of the same
+public-cache staleness: `publicShortCache` (`backend/src/middlewares/
+cache.js`) is applied only to the two `/products` routes — grepped
+`backend/src/routes` to confirm no other route opts into it, so orders and
+bookings keep the app's `no-store` default and always fetch fresh.
+
+Scratch DB and seed script cleaned up afterward. `npm run build` clean.
