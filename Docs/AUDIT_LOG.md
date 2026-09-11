@@ -2550,3 +2550,49 @@ on the client's next real upload once deployed: it should take longer to
 upload, and then play instantly, immediately, the first time it's opened.
 
 Backend `node --check` + lint clean.
+
+---
+
+### 102. THE actual cause of #99/#100/#101: `media-src` was missing from the CSP ✅
+
+Client sent the real browser console output — the missing piece every prior
+fix lacked. It named the exact blocker:
+
+> Loading media from `https://res.cloudinary.com/.../*.mp4` violates the
+> following Content Security Policy directive: `"default-src 'self'"`. Note
+> that `'media-src'` was not explicitly set, so `'default-src'` is used as a
+> fallback. The action has been blocked.
+
+`frontend/vercel.json`'s CSP had `img-src 'self' data: blob: https:`
+(deliberately permissive — Cloudinary images and admin-pasted URLs, per
+`SECURITY_HEADERS.md`) but **no `media-src` directive at all**. `<video>` and
+`<audio>` are governed by `media-src`, a *separate* directive from `img-src`
+— when unset it falls back to `default-src 'self'`, which allows same-origin
+only. Gallery videos have **never** been able to play, since before this
+session — not a Cloudinary problem, not a codec problem, not sizing or
+autoplay. The browser was blocking the request outright, every time, for
+every visitor, admin included. Audit #99, #100 and #101 were all real,
+worthwhile fixes (grid thumbnail, lightbox sizing/autoplay, cold-transcode
+latency) — none of them could have fixed *this*, because this blocks the
+resource at the browser security layer before any of that code runs.
+
+Also visible in the same console output, now explained: the admin upload
+form's local-file preview uses a `blob:` URL — also blocked by the same
+missing `media-src` fallback (`img-src` explicitly allows `blob:`;
+`media-src` didn't exist to allow it for video). And Vercel's own
+`vercel.live` feedback-widget script tripping `script-src 'self'` — expected,
+harmless, not our code.
+
+**Fixed:** added `media-src 'self' blob: https:;` to the CSP in
+`vercel.json`, matching `img-src`'s existing policy exactly and for the same
+stated reason (Cloudinary + admin-pasted URLs). Documented in
+`SECURITY_HEADERS.md` with a note for next time: each CSP fetch directive
+governs only its own resource type and silently falls back to `default-src`
+if never set — adding a new embedded-media type means checking whether its
+directive exists, not assuming `img-src`'s permissiveness extends to it.
+
+JSON validated. This is a Vercel platform header, not part of the JS
+bundle — takes effect on the next Vercel deploy, no build-step change needed.
+`ERR_CONNECTION_CLOSED` on the same console output is unrelated — coincided
+with the backend redeploying from audit #101's push moments earlier, not a
+CSP issue.

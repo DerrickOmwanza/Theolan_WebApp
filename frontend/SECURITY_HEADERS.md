@@ -26,6 +26,7 @@ script-src  'self'
 style-src   'self' 'unsafe-inline' https://fonts.googleapis.com
 font-src    'self' data: https://fonts.gstatic.com
 img-src     'self' data: blob: https:
+media-src   'self' blob: https:
 connect-src 'self' https:
 frame-ancestors 'none'
 base-uri 'self'; form-action 'self'; object-src 'none'
@@ -45,6 +46,26 @@ and the team photo crop position. Removing it breaks those.
 come from Cloudinary, but admins may also paste an image URL from anywhere, and
 product images are served as local paths (audit #53). Restricting this to
 Cloudinary would break the catalogue.
+
+**`media-src` — added late, and its absence was a real bug (audit #101/#102).**
+`<video>`/`<audio>` are governed by `media-src`, NOT `img-src` — a separate
+directive with its own fallback to `default-src` when unset. Gallery videos
+were live and correctly uploaded for weeks with this directive simply missing,
+so every video silently fell back to `default-src 'self'` (same-origin only)
+and could never play — Cloudinary is a different origin, and even the admin's
+own local-file preview (a `blob:` URL) was blocked. The browser console showed
+this exactly: *"Loading media from '...' violates ... default-src 'self'.
+Note that 'media-src' was not explicitly set, so 'default-src' is used as a
+fallback."* Matches `img-src`'s policy exactly (`'self' blob: https:`) for the
+same reason — gallery media comes from Cloudinary and admins may paste a URL
+from anywhere.
+
+**Lesson for next time a new media type is added:** each CSP fetch directive
+(`img-src`, `media-src`, `font-src`, `connect-src`, `script-src`, …) governs
+only its own resource type and falls back to `default-src` — silently — if
+never set. Adding a new kind of embedded content (video, audio, iframes,
+worker scripts) means checking whether its directive exists here, not
+assuming `img-src`'s permissiveness covers it.
 
 **`connect-src` allows any HTTPS origin deliberately.** The obvious alternative
 is to name the backend explicitly:
