@@ -2890,3 +2890,73 @@ direct import of the upload middleware, full Jest suite (73/73) run both
 before and after the dependency bumps. Frontend: `npm run build` clean.
 
 No backend routes, DB schema, or deployed infrastructure touched.
+
+---
+
+### 107. PM2 + Nginx config for the VPS cutover ✅
+
+Follow-on from #106's readiness report — that report's #1 finding was that
+nothing restarts the backend if it crashes once it's off Render, since
+`server.js` deliberately shuts the whole process down on any uncaught
+exception. This closes that gap with the actual config, plus the reverse
+proxy in front of it. Not yet run against a real VPS — there isn't one to
+run it against yet — but every piece was checked as far as it can be
+without one.
+
+**`backend/deploy/ecosystem.config.cjs`** — PM2 process definition.
+`.cjs`, not `.js`: `backend/package.json` has `"type": "module"`, and PM2's
+config loader expects `module.exports`, which a plain `.js` file here would
+not get under that setting. Verified it actually loads (`require()`'d it
+directly, printed the resolved config, `cwd` resolves correctly to the
+backend root).
+
+Defaults to **one instance, fork mode** — deliberately, not cluster mode.
+The VPS's core count isn't confirmed yet, cluster mode buys nothing on a
+single core, and it's the less-tested combination with an ESM entry script.
+The config's own trailing comment documents exactly what to revisit
+(`DB_POOL_MAX` is per-instance — 4 instances at the current max:20 default
+is up to 80 connections to Neon; `express-rate-limit`'s in-memory store is
+per-instance too) before ever raising `instances` past 1. `kill_timeout` is
+set to 12s specifically because `server.js`'s own graceful shutdown force-
+kills itself after 10s — PM2's own kill signal needs a longer fuse than
+that or it cuts the app off before its own shutdown path finishes.
+
+**`backend/deploy/deploy.sh`** — the release step. Installs deps with
+`npm install` (not `ci` — `package-lock.json` is gitignored in this repo,
+so there's no lockfile on the server to check against), runs
+`scripts/run-migrations.js` as a distinct step before anything else touches
+the running process (this already existed, built for exactly this —
+BL-05), then `pm2 reload` (start on the very first run) so a redeploy
+doesn't drop in-flight requests, then hits `/health` once and prints the
+result — a clean exit code alone was explicitly not trusted here, per this
+project's own "a success log is not evidence" habit. `bash -n` clean;
+`chmod +x` applied and the executable bit forced into the git index
+directly (`git update-index --chmod=+x`), since Git for Windows silently
+drops it otherwise and a non-executable script fails on the actual Linux
+VPS.
+
+**`backend/deploy/nginx-api.conf`** — reverse proxy for `api.theolanalumint.
+co.ke` only; the frontend stays on Vercel (confirmed against
+`Docs/SERVICE_ACCOUNTS.md` and `Docs/HANDOVER_OPERATIONS.md` §7 before
+writing this — apex + `www` are already pointed at Vercel, only the `api.`
+subdomain is new). HTTP block redirects to HTTPS but keeps the ACME
+challenge path open for certbot's renewals. `client_max_body_size 12m`
+deliberately matches server.js's own `express.json({ limit: '10mb' })` with
+headroom, so Nginx doesn't reject a valid request with its own 413 before
+Node ever sees it. `proxy_set_header X-Forwarded-For`/`X-Forwarded-Proto`
+matter concretely here: `server.js` already has `app.set('trust proxy', 1)`
+— this Nginx hop is the one hop that setting trusts. No `nginx -t` available
+in this sandbox to run; the setup doc's own step 4 runs it on the real VPS
+before the config is ever live, which is the real check.
+
+**`Docs/VPS_SETUP.md`** — new, ties the above together as the one-time
+provisioning walkthrough (Node 20, PM2, Nginx, ufw, certbot, env vars,
+`pm2 startup` for reboot survival, `pm2-logrotate`, wiring an uptime monitor
+to `/health`) plus the "every future deploy" two-liner. `Docs/
+DEPLOYMENT_GUIDE.md` and `Docs/PRODUCTION_CHECKLIST.md` both still describe
+Railway, which was never actually used — left alone rather than folded in,
+since untangling two stale docs wasn't what this ask was for.
+
+Not done here, and flagged in `VPS_SETUP.md` rather than silently skipped:
+this cannot be tested end-to-end without a real VPS to run it on. First real
+signal is the `/health` line `deploy.sh` prints on the actual first deploy.
