@@ -3294,3 +3294,48 @@ not deleted today off the back of one successful page load.
 Still open, unrelated to this cutover: `FRONTEND_URL` on the VPS (waiting
 on the frontend's own custom-domain DNS), the SEO/DNS items from the
 Cutover Inspection report, and the standing branded-SMS-sender-ID item.
+
+---
+
+### 115. `theolanalumint.co.ke` itself is live — the actual business domain, not just the API subdomain ✅
+
+Client asked for proof the site is actually reachable by a customer typing
+the real domain in, not the raw Vercel URL. It wasn't yet: DNS pointed at
+Vercel's IP, but the domain had never been added inside the Vercel
+*project's* own domain settings — a separate step from DNS, and the gap
+that was actually blocking this the whole time.
+
+**First attempt landed backwards.** Client added both domains in Vercel but
+connected `www.theolanalumint.co.ke` to Production and set the bare apex to
+redirect to `www` — the opposite of what's already baked into the code.
+`index.html`'s canonical tag, Open Graph tags, and the `LocalBusiness`
+JSON-LD all declare the bare `theolanalumint.co.ke` (no `www`) as canonical;
+having `www` be the real site would have fought that on every page. Caught
+from the screenshot before any DNS work was done on top of it, and swapped:
+apex → Production, `www` → 308 permanent redirect to apex.
+
+**DNS still showed "Change Recommended" on both after the swap** — not
+because anything was broken (Vercel's own message: "the legacy records...
+will continue to work"), but because it now recommends a newer IP range.
+Updated anyway rather than leave a permanent nag: apex `A` record
+`76.76.21.21` → `216.198.79.1`; `www` `CNAME` (was pointing at the apex
+domain itself, a leftover from the original placeholder zone) → the
+project-specific target Vercel's own panel gave
+(`9138e1555c795765.vercel-dns-017.com`). Both cleared to "Valid
+Configuration" once propagated; Vercel issued its own certificates
+automatically — no certbot involved on this half, unlike the API subdomain.
+
+**Verified the same way as every other step in this cutover — not from the
+dashboard's checkmarks:**
+- `curl https://theolanalumint.co.ke/` → `200`, real page `<title>`.
+- `curl https://www.theolanalumint.co.ke/` → `308` to the apex URL.
+- Loaded `https://theolanalumint.co.ke/products` in a live browser session
+  — real catalogue data rendered.
+- Checked the VPS's own PM2 logs directly for that exact request: two
+  `GET /api/v1/products` hits, both `200`, from that browser session. This
+  is what actually proves the real business domain's frontend is talking to
+  the real VPS backend, CORS included — not just that two independent
+  systems each happen to work in isolation.
+
+The site is now genuinely reachable, functional, and secured at the actual
+business address a customer would type or find.
