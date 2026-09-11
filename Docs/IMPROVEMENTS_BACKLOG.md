@@ -273,13 +273,14 @@ The `gallery_photos` table has been lost once already — it must be in the back
 
 ## G. Document generation & reporting (raised 8 Sep)
 
-Both of these are **already spec'd by the client** in `Docs/`:
-`Quotation PDF Generator Specification.docx` and
-`Admin Analytics Dashboard Specification.docx` (which asks for "Export as CSV or
-PDF" and scheduled email reports). Nothing has been built yet — there is **no
-PDF/Excel tooling anywhere in the codebase**. BL-27 and BL-28 should be treated
-as one epic ("customer & business documents") because they share the same
-rendering, storage and delivery plumbing.
+**→ Consolidated design: [`DOCUMENTS_AND_REPORTS_SPEC.md`](DOCUMENTS_AND_REPORTS_SPEC.md)**
+(reconciles the two client `.docx` specs with the **real quotation samples** the
+client sent 11 Sep). Key finding from the samples: **no VAT line** → no eTIMS,
+plain commercial document, big simplification vs the `.docx` spec. Line items are
+**admin-written free text** with free-form units ("3.1 M²", "91.25 square foot"),
+so an editable `order_line_items` table is needed. Renderer: `@react-pdf/renderer`
+(pure JS — safe on the 1 GB VPS), never Puppeteer. Nothing built yet.
+BL-27 + BL-28 share the same rendering/storage/delivery plumbing — one epic.
 
 ### BL-27 — Customer invoice (+ quotation PDF) generation & delivery  ·  P1  ·  L  ·  TODO
 
@@ -739,8 +740,8 @@ M-Pesa production is a separate track (`MPESA_GO_LIVE_CHECKLIST.md`).
 | BL-24 | Real technician names + phone numbers | The three technicians' details + consent to share | Update `technicians` rows via admin UI |
 | BL-25 | Social profile URLs | Links/handles for X, Facebook, Instagram, etc. | Feeds BL-02 |
 | BL-26 | Product decisions | (a) online orders vs quote-only; (b) collect visitor analytics? (needs cookie banner); (c) invest in SSR/prerender for link previews (BL-13) | Depends on answer |
-| BL-26a | Invoice / tax questions (feeds BL-27) | Is the business **VAT-registered**? Does 16% VAT apply? Do they need **eTIMS**-compliant tax invoices, or is an app-generated proforma/commercial invoice enough? Which documents do they want (quotation / proforma / receipt / final invoice)? | Sets the whole BL-27 design |
-| BL-26b | Report priorities (feeds BL-28) | Which datasets matter most (bookings / orders / payments / customers …), Excel vs PDF priority, and whether scheduled email reports are needed at launch | Sets BL-28 scope + order |
+| BL-26a | Invoice / tax questions (feeds BL-27) | **Mostly answered by the client's real samples (11 Sep) — see `DOCUMENTS_AND_REPORTS_SPEC.md`:** no VAT line → no eTIMS, plain commercial doc. Still need written confirmation + the 8 items in that doc's Part C (signature image, payment-block currency, doc types, numbering, footer). | Design is now in `DOCUMENTS_AND_REPORTS_SPEC.md` |
+| BL-26b | Report priorities (feeds BL-28) | Which datasets matter most (bookings / orders / payments / customers …), Excel vs PDF priority. Scheduled email reports deferred → BL-28a. | Part B of `DOCUMENTS_AND_REPORTS_SPEC.md` |
 
 ---
 

@@ -2128,3 +2128,27 @@ breaks if lost / transfer method, plus a prioritised transfer checklist, a cost
 summary, and credentials-vault guidance. Target: consolidate under
 `theolanalumint25@gmail.com`, billing on the client's card, developer re-added as
 team member. Tracked as **BL-43** (pre-handover). No code change.
+
+---
+
+### 92. Documents & reporting — spec consolidated from the client's real samples ✅ (BL-27/28 unblocked)
+
+The client sent two real quotation documents (from a phone app, "Quotation
+Maker"). New doc **`Docs/DOCUMENTS_AND_REPORTS_SPEC.md`** reconciles them with the
+two aspirational `.docx` specs. **The samples override the specs where they
+differ.** Findings:
+
+- **No VAT** on either sample — `GRAND TOTAL` is a plain sum. → no 16% VAT engine,
+  **no eTIMS integration**. The `.docx` spec's "VAT (16%)" assumption is dropped.
+  Removes the biggest unknown in BL-26a. (Still want written confirmation.)
+- Line items are **admin-authored free text** with free-form units ("3.1 M²",
+  "91.25 square foot", "2"), not structured catalogue rows. → add an editable
+  `order_line_items` table; pre-fill from the calculator, keep every field
+  editable. Resolves the open "parse text vs add structure" question in BL-27.
+- Renderer confirmed **`@react-pdf/renderer`** (pure JS) — matters more now that
+  hosting is a 1 GB VPS; Puppeteer would OOM.
+- Exact template captured (header block, To-block, itemised table, single
+  GRAND TOTAL, payment-instructions block, signature). 9 static-content /
+  scope questions for the client listed in the doc's Part C.
+
+No code yet — this is the design that BL-27/28 build against.
