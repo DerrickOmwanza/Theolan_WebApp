@@ -3156,3 +3156,49 @@ TLS.
    `VITE_API_BASE_URL` on Vercel, re-test M-Pesa's callback URL, and the
    cutover itself is just those env var flips — everything upstream of that
    has now been proven to actually work.
+
+---
+
+### 112. `api.theolanalumint.co.ke` is live over HTTPS with a real certificate ✅
+
+Direct continuation of #111. Client added the `api` A record in HostAfrica
+DNS (`102.68.86.114`) themselves.
+
+**Checked propagation properly before spending a certbot attempt on it** —
+4 independent public resolvers (Cloudflare, Quad9, OpenDNS, and HostAfrica's
+own authoritative `ns1.host-ww.net` directly) all returned the correct IP.
+Google's 8.8.8.8 alone kept returning `NXDOMAIN` — a stale negative cache
+from a lookup made earlier in this same session, *before* the record
+existed, not a sign anything was wrong. Proceeded on the other four rather
+than wait out Google's specific negative-cache TTL.
+
+`certbot --nginx -d api.theolanalumint.co.ke --non-interactive --agree-tos
+--redirect`, notification email set to the business Gmail (matching every
+other service account in this project) — succeeded first try. Cert expires
+2026-12-10; certbot's own systemd timer for renewal was already installed
+alongside the package.
+
+Certbot edits the *live* config in place rather than replacing it, and the
+version it had to work with was #111's interim HTTP-only one (missing gzip,
+the `/health` access-log suppression, and the specific proxy timeouts from
+the real committed file). Swapped in the actual `backend/deploy/
+nginx-api.conf` from git immediately after — confirmed its hardcoded
+certificate paths matched exactly what certbot had just created before
+reloading, rather than assuming the placeholder paths were right.
+
+**Verified against the real domain, not just the VPS's IP:** local DNS
+resolver here hadn't caught up yet (separate from the 4 resolvers checked
+above — expected, not a repeat of the same issue), so used `curl --resolve`
+to pin the hostname to the known IP without waiting on that. Confirmed:
+- `https://api.theolanalumint.co.ke/health` → 200, valid certificate
+  (curl validates TLS by default; this was not run with `-k`), `database:
+  healthy`.
+- `http://api.theolanalumint.co.ke/health` → 301 to the `https://` URL.
+
+`certbot renew --dry-run` kicked off to confirm auto-renewal actually works
+before trusting it — result pending, follow-up entry once it returns.
+
+**What's left is now genuinely just the cutover itself:** update
+`CORS_ORIGIN`/`FRONTEND_URL` on the VPS, `VITE_API_BASE_URL` on Vercel,
+re-test the M-Pesa callback, and decommission Render. No infrastructure
+work remains before that.
