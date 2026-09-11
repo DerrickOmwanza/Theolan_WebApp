@@ -32,7 +32,16 @@ module.exports = {
       instances: 1,
 
       env: {
-        NODE_ENV: 'production'
+        NODE_ENV: 'production',
+        // Node 20's dual-stack "Happy Eyeballs" connection logic
+        // (autoSelectFamily, on by default here) hangs and times out
+        // connecting to Neon from this VPS even though a direct, single-
+        // family socket to the exact same address connects in under half a
+        // second — confirmed with net.connect({family:4}) vs the default.
+        // Not a real network problem; a known category of Node 18-20 bug
+        // with mixed A/AAAA DNS answers. Disabling it is the fix, not a
+        // workaround. See audit #109.
+        NODE_OPTIONS: '--no-network-family-autoselection'
       },
 
       // 1GB VPS: Nginx, Postgres client buffers and the OS need headroom

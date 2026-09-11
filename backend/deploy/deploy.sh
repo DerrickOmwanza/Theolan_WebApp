@@ -28,7 +28,10 @@ echo "==> Installing dependencies"
 npm install --omit=dev
 
 echo "==> Running migrations"
-NODE_ENV=production npm run migrate:deploy
+# NODE_OPTIONS here for the same reason as ecosystem.config.cjs's env block —
+# this VPS's Node hangs connecting to Neon with dual-stack autoselection on.
+# See audit #109.
+NODE_ENV=production NODE_OPTIONS='--no-network-family-autoselection' npm run migrate:deploy
 
 echo "==> Starting/reloading PM2"
 if pm2 describe theolan-api > /dev/null 2>&1; then

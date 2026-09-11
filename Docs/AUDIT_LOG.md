@@ -2999,3 +2999,65 @@ timeout is 60s, interval 5min, and a direct `curl` at the time read
 `{"status":"ok",...}` in under 3 seconds with the instance already warm.
 
 `Docs/IMPROVEMENTS_BACKLOG.md` BL-09 updated to DONE for the monitor itself.
+
+---
+
+### 109. First VPS deploy: migrations timed out connecting to Neon — Node bug, not the network ✅
+
+First real deploy attempt on the actual VPS (HostAfrica, plan C2 — see
+project memory). System packages, Node 20.20.2, PM2, Nginx, ufw all
+installed clean; the repo cloned via a dedicated read-only GitHub deploy
+key (HTTPS clone failed outright — the repo is private and the VPS has no
+stored git credential, which is correct; a deploy key scoped to this one
+repo, no write access, is the right fix rather than putting a personal
+token on the server). `.env` populated by hand over SSH directly on the
+box — deliberately not pasted through chat.
+
+`./deploy/deploy.sh` then failed at the migration step:
+`AggregateError [ETIMEDOUT]` from `internalConnectMultiple`, trying to
+reach Neon.
+
+**Diagnosed methodically rather than guessed at, in order:**
+1. `getent hosts` on the Neon hostname returned only IPv6 (AAAA) addresses
+   — no A record — and a raw `/dev/tcp` connect over that IPv6 address
+   succeeded instantly. Looked like a missing-IPv4 issue at first.
+2. But Node's own `dns.lookup()` (no family forced) returned BOTH real AWS
+   IPv4 addresses and the same IPv6 ones — so Node itself can see IPv4
+   fine; `getent`'s narrower answer was a red herring, not the cause.
+3. Raw IPv4 TCP connect from the VPS, straight to one of those IPv4
+   addresses, port 5432 — succeeded instantly. General IPv4 egress
+   (tested against 8.8.8.8) also fine. So the network path is not broken
+   in either family.
+4. A minimal `net.connect({host, port})` in plain Node — no pg, no knex —
+   reproduced the failure on its own in under a second. The same call with
+   `family: 4` forced connected in 482ms.
+
+**Root cause: Node 20's dual-stack "Happy Eyeballs" connection logic**
+(`autoSelectFamily`, confirmed on by default in this exact build via
+`net.getDefaultAutoSelectFamily()` → `true`) hangs on this host/DNS
+combination even though a single-family socket to the identical address
+connects almost instantly. Not this app's code, not Neon, not a real
+network block — a known category of Node 18-20 bug triggered by a
+hostname with both A and AAAA records in certain environments.
+
+**Fixed at the process-environment level, not in application code** — this
+is a property of *this specific VPS's* Node/network combination, not of
+the app itself, and the same code runs fine on Render without ever hitting
+this. `NODE_OPTIONS=--no-network-family-autoselection` (the exact flag
+name pulled from `node --help` on this box, not guessed) added to:
+- `backend/deploy/ecosystem.config.cjs`'s `env` block, so the PM2-managed
+  server always starts with it.
+- `backend/deploy/deploy.sh`'s migration step, since that runs standalone
+  via `npm run migrate:deploy`, outside PM2, and needs the same flag
+  independently.
+
+Re-ran the migration after the fix — connects immediately, no timeout.
+Deploy log for the actual successful run follows in the next entry once
+the full first deploy is confirmed healthy end-to-end.
+
+Worth remembering if this ever resurfaces on a *different* VPS or provider:
+the diagnostic path that actually found it was comparing a raw socket
+against Node's own `net.connect` for the identical address — reproducing
+inside plain Node before touching pg/knex is what separated "Node bug" from
+"network problem" and "Neon problem," which all look identical from the
+outside (a bare `ETIMEDOUT`).
