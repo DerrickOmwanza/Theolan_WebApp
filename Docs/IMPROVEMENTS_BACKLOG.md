@@ -302,9 +302,18 @@ concurrent generations on one order all got distinct sequential numbers** —
 proves the row-lock numbering holds under real concurrency. No customer-facing
 routes yet (deliberate — deferred to the PDF slice below).
 
-Next: the PDF template (`@react-pdf/renderer`, matching the sample layout from
-`Docs/DOCUMENTS_AND_REPORTS_SPEC.md`), the admin "Generate Quotation" button, and
-the customer download button.
+**PDF template done and verified against both real client samples** (audit #95):
+`backend/src/pdf/documentTemplate.js` (`@react-pdf/renderer`, plain
+`React.createElement` — no JSX transpiler on the backend) +
+`DocumentService.renderPdf()` + `GET /api/v1/orders/:id/documents/:documentId/pdf`
+(admin only). Rendered both `Quote-2401` and `Quotation-2403` and read the
+output PDFs back — totals matched the client's real documents to the shilling,
+title/label/intro swap correctly by document type, and the no-company/no-email
+individual-customer case degrades cleanly. Logo embeds as a base64 data URI
+(a raw file path silently dropped it via a failed `fetch()`).
+
+Next: the admin "Generate Quotation" button, the customer download button, and
+delivery (email attachment via the existing Brevo path).
 
 **What the client wants.** A formal invoice generated and delivered to the
 customer. The existing `Quotation PDF Generator Specification.docx` covers the

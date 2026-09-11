@@ -1,10 +1,13 @@
+import { renderToBuffer } from '@react-pdf/renderer';
 import { db } from '../config/database.js';
 import OrderModel from '../models/orderModel.js';
 import OrderLineItemModel from '../models/orderLineItemModel.js';
 import OrderDocumentModel from '../models/orderDocumentModel.js';
+import UserModel from '../models/userModel.js';
 import { ValidationError, NotFoundError } from '../middlewares/errorHandler.js';
 import logger from '../middlewares/logger.js';
 import { DOCUMENT_TYPES, LINE_ITEMS_MAX, formatDocumentNumber } from '../constants/documents.js';
+import { buildDocumentPdfElement } from '../pdf/documentTemplate.js';
 
 /** Round to 2dp the way every other money figure in the app is stored. */
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -197,6 +200,53 @@ const DocumentService = {
     logger.info('Order document voided', { documentId, number: doc.number });
 
     return { success: true, data: serializeDocument(updated) };
+  },
+
+  /**
+   * Render a document to a PDF buffer, regenerated fresh from the current
+   * order_documents row + its line items every call — nothing is cached, so
+   * this always reflects the frozen grand_total_kes and notes the document
+   * was issued with (@react-pdf/renderer is pure JS, no headless browser —
+   * safe on the 1 GB production host).
+   *
+   * The recipient block comes from `users` (name/phone/email) — company and
+   * postal address are not collected by the app today, so those lines are
+   * simply omitted rather than fabricated.
+   *
+   * @param {string} documentId
+   * @returns {Promise<{buffer: Buffer, filename: string, document: Object}>}
+   */
+  renderPdf: async (documentId) => {
+    const doc = await OrderDocumentModel.findById(documentId);
+    if (!doc) throw new NotFoundError('Document not found');
+
+    const [order, lineItems] = await Promise.all([
+      OrderModel.findById(doc.order_id),
+      OrderLineItemModel.listByOrder(doc.order_id)
+    ]);
+    if (!order) throw new NotFoundError('Order not found for this document');
+
+    const client = await UserModel.findById(order.client_id);
+
+    const element = buildDocumentPdfElement({
+      document: serializeDocument(doc),
+      lineItems: lineItems.map(serializeLineItem),
+      recipient: {
+        name: client?.name || 'Customer',
+        phone: client?.phone || null,
+        email: client?.email || null
+      }
+    });
+
+    const buffer = await renderToBuffer(element);
+
+    logger.info('Order document PDF rendered', {
+      documentId,
+      number: doc.number,
+      bytes: buffer.length
+    });
+
+    return { buffer, filename: `${doc.number}.pdf`, document: serializeDocument(doc) };
   }
 };
 

@@ -96,6 +96,20 @@ const DocumentController = {
     validate(updateDocumentStatusSchema, req.body);
     const result = await DocumentService.voidDocument(req.params.documentId);
     res.status(200).json(result);
+  }),
+
+  /**
+   * GET /api/v1/orders/:id/documents/:documentId/pdf
+   * Stream the rendered PDF. Regenerated fresh on every call — nothing is
+   * cached — from the document's frozen totals + its line items.
+   * @access Private (admin only — no customer-facing route yet; that lands
+   *   with the "send" delivery flow)
+   */
+  downloadPdf: asyncHandler(async (req, res) => {
+    const { buffer, filename } = await DocumentService.renderPdf(req.params.documentId);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    res.send(buffer);
   })
 };
 

@@ -2235,3 +2235,44 @@ theory; a second document type (`invoice`) got its own independent series
 `node --check` + backend lint clean (0 new errors). No renderer/UI yet — next
 slice is `@react-pdf/renderer` + the branded template + the admin
 "Generate Quotation" button + the customer download button.
+
+---
+
+### 95. BL-27 PDF template — renders and reproduces both real client samples exactly ✅
+
+`backend/src/pdf/documentTemplate.js` (plain `React.createElement`, not JSX —
+the backend has no JSX transpiler at runtime) + `DocumentService.renderPdf()` +
+`GET /api/v1/orders/:id/documents/:documentId/pdf` (admin only for now).
+Added `@react-pdf/renderer` + `react` (pure JS renderer, no headless browser —
+required for the 1 GB VPS). Company logo copied to `backend/src/assets/logo.png`
+and embedded as a base64 data URI — a raw file path made the renderer's image
+resolver attempt a `fetch()` and silently drop the logo; the data URI needs no
+filesystem/network access at render time at all.
+
+Layout follows the client's real samples (`Docs/DOCUMENTS_AND_REPORTS_SPEC.md`
+Part A1) — header (logo, company block, doc title), To-block, itemised table,
+single GRAND TOTAL, admin notes (if any), payment-instructions block, signature
+area. `type` swaps the title/number-prefix/intro line (QUOTATION vs INVOICE vs
+RECEIPT). Recipient block pulls name/phone/email from `users`; company/address
+lines render only if present — the app doesn't collect those fields today, so
+they are never fabricated.
+
+**Verified by actually rendering both real client samples and reading the
+output PDFs back:**
+- `Quote-2401` (MAS INTIMATES KENYA, 2 line items) — rendered `Ksh 28,520.00` /
+  `Ksh 30,000.00` / grand total `Ksh 58,520.00`, matching the client's document
+  to the shilling. Confirmed the `INVOICE` variant of the same order swaps the
+  title, `Invoice#` label and intro line correctly.
+- `Quotation-2403` (Evans Orego, individual customer, single line item,
+  "91.25 square foot") — rendered `Ksh 91,250.00` grand total, matching exactly;
+  confirmed the no-email/no-company case omits those lines cleanly rather than
+  printing blanks, and that admin `notes` render in their own box.
+
+Every render produced a well-formed PDF (`%PDF-` header, `%%EOF` trailer);
+first attempt (before the data-URI fix) logged `fetch failed` twice per render
+and silently omitted the logo — output bytes went from ~3.8 KB to ~35 KB once
+fixed, confirming the image is actually embedded, not just non-erroring.
+
+`node --check` + backend lint clean. Next: the admin "Generate Quotation"
+button and the customer download button + delivery (email attachment via the
+existing Brevo path).

@@ -90,6 +90,18 @@ router.patch(
 );
 
 /**
+ * @route   GET /api/v1/orders/:id/documents/:documentId/pdf
+ * @desc    Stream the rendered PDF for a document
+ * @access  Private (admin only — customer route lands with the send flow)
+ */
+router.get(
+  '/:id/documents/:documentId/pdf',
+  protect,
+  authorize('admin'),
+  DocumentController.downloadPdf
+);
+
+/**
  * @route   PATCH /api/v1/orders/:id
  * @desc    Admin updates order status (state machine)
  * @access  Private (admin only)
