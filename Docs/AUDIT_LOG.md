@@ -2825,3 +2825,68 @@ cache.js`) is applied only to the two `/products` routes — grepped
 bookings keep the app's `no-store` default and always fetch fresh.
 
 Scratch DB and seed script cleaned up afterward. `npm run build` clean.
+
+---
+
+### 106. Pre-VPS readiness sweep: dependency CVEs, an open-redirect gap, a dead sitemap domain ✅
+
+Client asked, before committing to VPS hosting: what's left that could cause
+downtime, a security hole, or a crash under heavy concurrent load. Full
+findings (including the ones judged out of scope for a code fix) are in the
+readiness report handed back separately — this entry covers what was
+actually changed.
+
+**Dependency CVEs (`npm audit`).** Backend production deps carried 7 known
+vulnerabilities, two of them high severity and both directly relevant to
+this app's own attack surface:
+- `multer <=2.2.0` — DoS via crafted multipart uploads. Live surface: every
+  gallery/product image upload endpoint accepts multipart form data.
+- `nodemailer <=9.1.0` — recipient-domain validation bypass (mail sent to
+  an attacker-controlled domain) and a quadratic-time DoS in address
+  parsing. Live surface: every OTP, booking, and order-status email.
+- `joi 17.1.1–17.13.5` — prototype pollution via a crafted `__proto__`
+  message key or `rename()` target. Live surface: nearly every write
+  endpoint in the app validates its body with Joi (CLAUDE.md rule #9).
+- `morgan <1.12.0` — log forging via unescaped Unicode line separators.
+
+Fixed all four with same-major patch/minor bumps — `multer` 2.2.0→2.3.0,
+`nodemailer` 9.0.1→9.1.1 (9.1.1 is outside the vulnerable range, so no need
+for the breaking 9→10 jump), `joi` 17.13.4→17.13.8, `morgan` 1.11.0→1.12.1.
+Confirmed with a live registry check that each is a non-major bump, then
+ran the full backend suite before and after (73/73 both times) plus a
+direct module-load check on the upload and email code paths.
+
+**Left unfixed, deliberately:** `express`/`qs` (moderate — DoS via crafted
+query strings) has no fix inside Express 4; only Express 5 resolves it,
+and a framework major-version migration right before a hosting cutover is
+the wrong moment to take that risk. `react-router-dom` (moderate — open
+redirect via backslash, GHSA-wrjc-x8rr-h8h6) has no fix inside v6 either;
+same reasoning, and see below — the specific exploitable surface in *this*
+app is closed at the application level regardless of the library patch.
+
+**Open redirect, closed at the app level.** `LoginPage.jsx` already had
+hand-rolled protection against `?redirect=//evil.com` (added deliberately,
+per its own comment, after a previous account-switch bug), rejecting any
+candidate that doesn't start with exactly one `/`. It did NOT reject a
+leading backslash (`/\evil.com`) — which is the *exact* bypass named in the
+react-router CVE above: browsers normalise backslashes to forward slashes
+when parsing a URL, so `/\evil.com` can resolve as protocol-relative to
+`evil.com` the same way `//evil.com` does. Added `!candidate.includes("\\")`
+to the existing guard. This closes the real risk in this app's one
+attacker-reachable redirect surface without needing to wait on or risk the
+library upgrade.
+
+**Dead sitemap domain.** `frontend/public/robots.txt` and `sitemap.xml`
+still pointed every URL at `olanallumint.co.ke` (double-L) — the wrong
+domain identified and swept out of the rest of the codebase in audit #89.
+`index.html`'s canonical, Open Graph, and JSON-LD tags were all already
+correct (`theolanalumint.co.ke`); these two files were the only ones
+missed. A sitemap telling Google to index a domain the client doesn't
+serve from is actively counter-productive for the ranking goal stated when
+this was raised — fixed both files to match.
+
+**Verified.** Backend: `node --check` on the touched middleware files,
+direct import of the upload middleware, full Jest suite (73/73) run both
+before and after the dependency bumps. Frontend: `npm run build` clean.
+
+No backend routes, DB schema, or deployed infrastructure touched.

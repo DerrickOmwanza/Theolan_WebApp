@@ -68,10 +68,16 @@ export default function LoginPage() {
       // like /auth/login?redirect=//evil.com would bounce a freshly
       // authenticated customer off-site. Only ever honour an internal path —
       // one leading slash, and never "//" (protocol-relative) or a scheme.
+      // Also reject a leading backslash ("/\evil.com" or "\\evil.com") —
+      // browsers normalise backslashes to forward slashes in a URL, which is
+      // the exact bypass named in react-router's own open-redirect advisory
+      // (GHSA-wrjc-x8rr-h8h6); this guard doesn't depend on that library
+      // patch to hold.
       const isInternalPath =
         typeof candidate === "string" &&
         candidate.startsWith("/") &&
-        !candidate.startsWith("//");
+        !candidate.startsWith("//") &&
+        !candidate.includes("\\");
       const from = isInternalPath ? candidate : undefined;
 
       const fromIsAdminArea = from?.startsWith("/admin");

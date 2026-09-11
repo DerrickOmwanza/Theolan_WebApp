@@ -12,4 +12,4 @@ Disallow: /bookings
 Disallow: /account
 Disallow: /auth
 
-Sitemap: https://olanallumint.co.ke/sitemap.xml
+Sitemap: https://theolanalumint.co.ke/sitemap.xml
