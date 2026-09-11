@@ -3259,3 +3259,38 @@ redeploy (Vite bakes this in at build time — changing the dashboard value
 alone does nothing until a new build runs). Once that's live, a real smoke
 test against the production frontend is next, then `FRONTEND_URL` can
 follow once the frontend's own custom-domain DNS is confirmed working.
+
+---
+
+### 114. Cutover live and verified end-to-end — production frontend is genuinely calling the VPS backend ✅
+
+Client set `VITE_API_BASE_URL=https://api.theolanalumint.co.ke/api/v1` on
+Vercel (as `Config`, not `Secret` — Vercel won't let a `Secret`-typed
+variable convert in place, so the existing one was deleted and recreated
+with the right type) and redeployed.
+
+**Verified in three independent layers, not just "the deploy succeeded":**
+1. Pulled the live production JS bundle directly (`curl` the deployed
+   `index-*.js`) and grepped it for either backend's URL — found
+   `https://api.theolanalumint.co.ke/api/v1` baked in, no trace of the old
+   Render URL. Confirms the build actually picked up the new value.
+2. Loaded the real production site (`theolan-web-app-qour.vercel.app/
+   products`) in a live browser session — real catalogue data rendered
+   (23 products, real names and KES prices), which only happens if some
+   backend actually answered.
+3. That still isn't proof of *which* backend, or that CORS actually
+   accepted the cross-origin call — checked the VPS's own PM2 logs
+   directly and found the real request: `GET /api/v1/products?limit=12&
+   offset=0 → 200, 963ms`, from the browser session that just loaded the
+   page. This is the only one of the three checks that can't be fooled by
+   a stale cache or a coincidence — the backend's own log recording the
+   request is what actually closes the loop.
+
+Cutover is live: the production frontend now serves real customer traffic
+through the VPS backend, not Render. Render can be decommissioned once
+this has run for a comfortable observation period with no surprises —
+not deleted today off the back of one successful page load.
+
+Still open, unrelated to this cutover: `FRONTEND_URL` on the VPS (waiting
+on the frontend's own custom-domain DNS), the SEO/DNS items from the
+Cutover Inspection report, and the standing branded-SMS-sender-ID item.
