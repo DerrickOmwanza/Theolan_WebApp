@@ -4,10 +4,18 @@ import OrderModel from '../models/orderModel.js';
 import OrderLineItemModel from '../models/orderLineItemModel.js';
 import OrderDocumentModel from '../models/orderDocumentModel.js';
 import UserModel from '../models/userModel.js';
-import { ValidationError, NotFoundError } from '../middlewares/errorHandler.js';
+import { ValidationError, NotFoundError, AuthorizationError } from '../middlewares/errorHandler.js';
 import logger from '../middlewares/logger.js';
+import { maskEmail } from '../utils/redact.js';
 import { DOCUMENT_TYPES, LINE_ITEMS_MAX, formatDocumentNumber } from '../constants/documents.js';
 import { buildDocumentPdfElement } from '../pdf/documentTemplate.js';
+import { uploadDocument } from './cloudinary.js';
+import EmailService from './emailService.js';
+
+// A customer never sees a document still being drafted, and a voided one is a
+// superseded mistake — not something to hand them. Only these two statuses
+// represent something the business actually stands behind.
+const CUSTOMER_VISIBLE_STATUSES = ['sent', 'accepted'];
 
 /** Round to 2dp the way every other money figure in the app is stored. */
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -247,6 +255,113 @@ const DocumentService = {
     });
 
     return { buffer, filename: `${doc.number}.pdf`, document: serializeDocument(doc) };
+  },
+
+  /**
+   * A customer's own documents — only the ones the business has actually
+   * delivered (`sent` or `accepted`). A draft the admin hasn't finished, or a
+   * document that was voided, is never shown to the customer.
+   */
+  listCustomerDocuments: async (orderId, clientId) => {
+    const order = await OrderModel.findById(orderId);
+    if (!order) throw new NotFoundError('Order not found');
+    if (order.client_id !== clientId) {
+      throw new AuthorizationError('You can only view your own documents');
+    }
+
+    const docs = await OrderDocumentModel.listByOrder(orderId);
+    const visible = docs.filter((d) => CUSTOMER_VISIBLE_STATUSES.includes(d.status));
+    return { success: true, data: visible.map(serializeDocument) };
+  },
+
+  /**
+   * Render a document for the CUSTOMER download button. Same PDF as the admin
+   * path, but ownership and status are enforced first — a customer cannot
+   * fetch another client's document, or one still in draft / voided. Reports
+   * "not found" rather than "forbidden" for those two blocked cases so the
+   * response doesn't confirm a document's existence/state to someone probing.
+   */
+  renderPdfForCustomer: async (orderId, documentId, clientId) => {
+    const doc = await OrderDocumentModel.findById(documentId);
+    if (!doc || doc.order_id !== orderId || !CUSTOMER_VISIBLE_STATUSES.includes(doc.status)) {
+      throw new NotFoundError('Document not found');
+    }
+
+    const order = await OrderModel.findById(orderId);
+    if (!order) throw new NotFoundError('Document not found');
+    if (order.client_id !== clientId) {
+      throw new AuthorizationError('You can only download your own documents');
+    }
+
+    return DocumentService.renderPdf(documentId);
+  },
+
+  /**
+   * Deliver a document to the customer by email: render the PDF, upload an
+   * immutable copy to Cloudinary (raw resource — only documents that were
+   * actually sent get a `pdf_url`; everything else regenerates on demand),
+   * mark it `sent` (leaves `accepted` alone — a resend after acceptance
+   * doesn't regress the status), and attach the PDF to an email via the
+   * existing Brevo path. Requires the customer to have an email on file —
+   * there is no channel that can carry a PDF attachment other than email.
+   */
+  sendDocument: async (documentId) => {
+    const doc = await OrderDocumentModel.findById(documentId);
+    if (!doc) throw new NotFoundError('Document not found');
+    if (doc.status === 'void') {
+      throw new ValidationError('Cannot send a voided document');
+    }
+
+    const order = await OrderModel.findById(doc.order_id);
+    if (!order) throw new NotFoundError('Order not found for this document');
+
+    const client = await UserModel.findById(order.client_id);
+    if (!client?.email) {
+      throw new ValidationError(
+        'This customer has no email on file — the document cannot be delivered by email. ' +
+          'It has still been generated and can be downloaded from the admin panel.'
+      );
+    }
+
+    const { buffer, filename } = await DocumentService.renderPdf(documentId);
+
+    const upload = await uploadDocument(buffer, { public_id: doc.number });
+
+    const nextStatus = doc.status === 'draft' ? 'sent' : doc.status;
+
+    const updated = await db.transaction(async (trx) => {
+      await trx('order_documents')
+        .where({ id: documentId })
+        .update({ pdf_url: upload.url, status: nextStatus, updated_at: trx.fn.now() });
+
+      await OrderModel.addEvent(
+        {
+          order_id: order.id,
+          title: `${doc.type === 'invoice' ? 'Invoice' : doc.type === 'receipt' ? 'Receipt' : 'Quotation'} ${doc.number} sent`,
+          description: `Emailed to ${maskEmail(client.email)}.`,
+          occurred_at: new Date()
+        },
+        trx
+      );
+
+      return OrderDocumentModel.findById(documentId, trx);
+    });
+
+    const emailResult = await EmailService.sendDocument(
+      client.email,
+      { type: doc.type, number: doc.number, grand_total_kes: parseFloat(doc.grand_total_kes) },
+      buffer,
+      filename
+    );
+
+    logger.info('Order document sent', {
+      documentId,
+      number: doc.number,
+      orderId: order.id,
+      emailSent: emailResult.success
+    });
+
+    return { success: true, data: serializeDocument(updated), emailSent: emailResult.success };
   }
 };
 

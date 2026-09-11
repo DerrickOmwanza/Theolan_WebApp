@@ -102,11 +102,46 @@ const DocumentController = {
    * GET /api/v1/orders/:id/documents/:documentId/pdf
    * Stream the rendered PDF. Regenerated fresh on every call — nothing is
    * cached — from the document's frozen totals + its line items.
-   * @access Private (admin only — no customer-facing route yet; that lands
-   *   with the "send" delivery flow)
+   * @access Private (admin only)
    */
   downloadPdf: asyncHandler(async (req, res) => {
     const { buffer, filename } = await DocumentService.renderPdf(req.params.documentId);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
+    res.send(buffer);
+  }),
+
+  /**
+   * POST /api/v1/orders/:id/documents/:documentId/send
+   * Email the PDF to the customer (attachment) and mark it delivered.
+   * @access Private (admin only)
+   */
+  sendDocument: asyncHandler(async (req, res) => {
+    const result = await DocumentService.sendDocument(req.params.documentId);
+    res.status(200).json(result);
+  }),
+
+  /**
+   * GET /api/v1/orders/:id/my-documents
+   * The logged-in customer's own documents — only ones actually delivered
+   * (sent/accepted). A draft or a voided document never appears here.
+   * @access Private (client — own orders only)
+   */
+  customerListDocuments: asyncHandler(async (req, res) => {
+    const result = await DocumentService.listCustomerDocuments(req.params.id, req.user.id);
+    res.status(200).json(result);
+  }),
+
+  /**
+   * GET /api/v1/orders/:id/my-documents/:documentId/pdf
+   * @access Private (client — own orders only)
+   */
+  customerDownloadPdf: asyncHandler(async (req, res) => {
+    const { buffer, filename } = await DocumentService.renderPdfForCustomer(
+      req.params.id,
+      req.params.documentId,
+      req.user.id
+    );
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
     res.send(buffer);

@@ -102,6 +102,37 @@ router.get(
 );
 
 /**
+ * @route   POST /api/v1/orders/:id/documents/:documentId/send
+ * @desc    Email the PDF to the customer (attachment) and mark it delivered
+ * @access  Private (admin only)
+ */
+router.post(
+  '/:id/documents/:documentId/send',
+  protect,
+  authorize('admin'),
+  DocumentController.sendDocument
+);
+
+/**
+ * @route   GET /api/v1/orders/:id/my-documents
+ * @desc    The logged-in customer's own delivered documents (sent/accepted
+ *          only — a draft or voided document never appears here)
+ * @access  Private (client — own orders only)
+ */
+router.get('/:id/my-documents', protect, DocumentController.customerListDocuments);
+
+/**
+ * @route   GET /api/v1/orders/:id/my-documents/:documentId/pdf
+ * @desc    Customer's own document download
+ * @access  Private (client — own orders only)
+ */
+router.get(
+  '/:id/my-documents/:documentId/pdf',
+  protect,
+  DocumentController.customerDownloadPdf
+);
+
+/**
  * @route   PATCH /api/v1/orders/:id
  * @desc    Admin updates order status (state machine)
  * @access  Private (admin only)

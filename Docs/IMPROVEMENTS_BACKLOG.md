@@ -282,7 +282,7 @@ so an editable `order_line_items` table is needed. Renderer: `@react-pdf/rendere
 (pure JS — safe on the 1 GB VPS), never Puppeteer. Nothing built yet.
 BL-27 + BL-28 share the same rendering/storage/delivery plumbing — one epic.
 
-### BL-27 — Customer invoice (+ quotation PDF) generation & delivery  ·  P1  ·  L  ·  IN PROGRESS
+### BL-27 — Customer invoice (+ quotation PDF) generation & delivery  ·  P1  ·  L  ·  DONE (code) — pending client sign-off on Part C
 
 **Data model + migration done and verified** (audit #93):
 `backend/src/constants/documents.js` + migration `20240101000021_create_order_documents.js`
@@ -321,8 +321,34 @@ KES 58,520 before saving), saved, generated `OQ-0001`, downloaded it
 `OI-0001` on the same order and confirmed the two number series are
 independent. Frontend lint + build clean.
 
-Next: the customer download button + delivery (email attachment via the
-existing Brevo path).
+**Customer download + delivery done and verified** (audit #97):
+`DocumentService.sendDocument` renders the PDF, uploads an immutable copy to
+Cloudinary (raw resource), marks the document `sent`, logs a timeline event,
+and emails it as an attachment (`EmailService.sendDocument`, reusing the BL-42
+branded sender) — render+upload happen **before** the DB write, so a failed
+upload leaves nothing half-done. Two new customer routes
+(`GET /orders/:id/my-documents`, `.../:documentId/pdf`), `protect`-only with
+service-level ownership + status checks — a draft or voided document is
+invisible even to its owner. Admin gets a **Send/Resend** button; the customer
+gets a **Documents** card on `OrderDetailPage.jsx`. 11 orchestration assertions
+passed on a real database (no-email, voided, and Cloudinary-unconfigured paths
+all correctly reject with no partial state; cross-client/cross-order access
+blocked), plus a live browser walkthrough on both the admin and customer sides.
+
+**All of BL-27's original acceptance criteria are met except one**: *"VAT
+handling matches the client's registration status (confirmed in writing)"* —
+the code has no VAT (matches the real samples), but written client
+confirmation is still outstanding (Part C, item 1 below). Everything else —
+generate, sequential gapless numbers under real concurrency, render correctly,
+customer download + email delivery — is built and verified.
+
+**Remaining before this is fully "shipped":** the 9-item client sign-off list
+in `Docs/DOCUMENTS_AND_REPORTS_SPEC.md` Part C (VAT confirmation, which
+document types they actually want, the signature image, whether the payment
+details on the document are current, etc.) and wiring the "Generate Quotation"
+trigger into the pricing flow (`PATCH /orders/:id/pricing`) if the client wants
+it automatic rather than a separate manual step — today it's a deliberate
+manual action on the admin panel. Then **BL-28** (admin reports) is next.
 
 **What the client wants.** A formal invoice generated and delivered to the
 customer. The existing `Quotation PDF Generator Specification.docx` covers the

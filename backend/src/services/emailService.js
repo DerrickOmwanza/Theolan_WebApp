@@ -111,6 +111,30 @@ const templates = {
     `
   }),
 
+  // BL-27 — the label matches DOC_TITLES in pdf/documentTemplate.js.
+  documentDelivery: (data) => {
+    const label = { quotation: 'Quotation', invoice: 'Invoice', receipt: 'Receipt' }[data.type] || 'Document';
+    return {
+      subject: `${label} ${data.number} — The Olan Alum-int Ltd`,
+      html: `
+      <div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px;">
+        <h2 style="margin-bottom: 4px;">Your ${label.toLowerCase()} is attached</h2>
+        <p style="color: #555;">Reference: <strong>${data.number}</strong></p>
+        <p style="color: #555;">
+          Total: <strong>KES ${Number(data.grand_total_kes).toLocaleString()}</strong>
+        </p>
+        <p style="color: #555; line-height: 1.6;">
+          Please find your ${label.toLowerCase()} attached as a PDF. If you have any
+          questions, reply to this email or call 0712916504.
+        </p>
+        <p style="color: #888; font-size: 12px; margin-top: 32px;">
+          The Olan Alum-int Ltd
+        </p>
+      </div>
+    `
+    };
+  },
+
   bookingNotice: (data) => ({
     subject: data.subject,
     html: `
@@ -174,6 +198,58 @@ const EmailService = {
       return { success: true, messageId: result.messageId };
     } catch (error) {
       logger.error('Failed to send OTP email', { error: error.message, to: maskEmail(to), purpose });
+      return { success: false, error: error.message };
+    }
+  },
+
+  /**
+   * Email a generated document (quotation / invoice / receipt) with its PDF
+   * attached. This is the delivery mechanism itself, not a status
+   * notification — it deliberately bypasses `notificationService.notifyClient`
+   * (CLAUDE.md rule 12 is about SMS-first customer notices; a PDF cannot ride
+   * along on SMS, so email is the only channel here). Never throws — the
+   * caller treats a failed send the same way other channels do.
+   *
+   * @param {string} to
+   * @param {Object} data - { type, number, grand_total_kes }
+   * @param {Buffer} pdfBuffer
+   * @param {string} pdfFilename
+   */
+  sendDocument: async (to, data, pdfBuffer, pdfFilename) => {
+    const transporter = createTransporter();
+    if (!transporter) {
+      logger.warn('Document email not sent - transporter not configured', {
+        to: maskEmail(to),
+        number: data.number
+      });
+      return { success: false, message: 'Email service not configured' };
+    }
+
+    const { subject, html } = templates.documentDelivery(data);
+
+    try {
+      const result = await transporter.sendMail({
+        from: MAIL_FROM,
+        replyTo: REPLY_TO,
+        to,
+        subject,
+        html,
+        attachments: [
+          { filename: pdfFilename, content: pdfBuffer, contentType: 'application/pdf' }
+        ]
+      });
+      logger.info('Document email sent', {
+        to: maskEmail(to),
+        number: data.number,
+        messageId: result.messageId
+      });
+      return { success: true, messageId: result.messageId };
+    } catch (error) {
+      logger.error('Failed to send document email', {
+        error: error.message,
+        to: maskEmail(to),
+        number: data.number
+      });
       return { success: false, error: error.message };
     }
   },

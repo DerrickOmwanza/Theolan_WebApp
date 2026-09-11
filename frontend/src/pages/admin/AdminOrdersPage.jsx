@@ -303,6 +303,26 @@ export default function AdminOrdersPage() {
     },
   });
 
+  const sendDocumentMutation = useMutation({
+    mutationFn: ({ orderId, documentId }) => orderApi.adminSendDocument(orderId, documentId),
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ["order-documents", docsOrderId] });
+      if (res.data?.emailSent === false) {
+        alert(
+          "Marked as sent, but the email itself failed — check the customer's " +
+            "email address and the mail service, then try again.",
+        );
+      }
+    },
+    onError: (err) => {
+      alert(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          "Failed to send the document",
+      );
+    },
+  });
+
   const updateLineItemField = (index, field, value) => {
     setLineItemsDraft((prev) =>
       prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)),
@@ -371,6 +391,18 @@ export default function AdminOrdersPage() {
       return;
     }
     voidDocumentMutation.mutate({ orderId: order.id, documentId: doc.id });
+  };
+
+  const handleSendDocument = (order, doc) => {
+    if (
+      !confirm(
+        `Email ${doc.number} to the customer as a PDF attachment?\n\n` +
+          `This is the delivery step — it will show on their order page once sent.`,
+      )
+    ) {
+      return;
+    }
+    sendDocumentMutation.mutate({ orderId: order.id, documentId: doc.id });
   };
 
   const handleDownloadPdf = async (order, doc) => {
@@ -817,7 +849,9 @@ export default function AdminOrdersPage() {
                                       className={
                                         doc.status === "void"
                                           ? "text-red-400"
-                                          : "text-silver-400"
+                                          : doc.status === "draft"
+                                            ? "text-silver-400"
+                                            : "text-green-400"
                                       }
                                     >
                                       {doc.status}
@@ -828,10 +862,29 @@ export default function AdminOrdersPage() {
                                     <span className="text-silver-500">
                                       {formatDate(doc.issued_at)}
                                     </span>
+                                    {doc.status !== "void" && (
+                                      <button
+                                        onClick={() => handleSendDocument(order, doc)}
+                                        disabled={
+                                          sendDocumentMutation.isPending &&
+                                          sendDocumentMutation.variables?.documentId === doc.id
+                                        }
+                                        className="ml-auto text-green-400 hover:text-green-300 disabled:opacity-40"
+                                      >
+                                        {sendDocumentMutation.isPending &&
+                                        sendDocumentMutation.variables?.documentId === doc.id
+                                          ? "Sending…"
+                                          : doc.status === "draft"
+                                            ? "Send"
+                                            : "Resend"}
+                                      </button>
+                                    )}
                                     <button
                                       onClick={() => handleDownloadPdf(order, doc)}
                                       disabled={downloadingDocId === doc.id}
-                                      className="ml-auto text-cobalt-300 hover:text-cobalt disabled:opacity-40"
+                                      className={`text-cobalt-300 hover:text-cobalt disabled:opacity-40 ${
+                                        doc.status === "void" ? "ml-auto" : ""
+                                      }`}
                                     >
                                       {downloadingDocId === doc.id
                                         ? "Opening…"

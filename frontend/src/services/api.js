@@ -307,6 +307,16 @@ export const orderApi = {
     api.get(`/orders/${orderId}/documents/${documentId}/pdf`, {
       responseType: "blob",
     }),
+  // Email the PDF to the customer as an attachment and mark it delivered.
+  adminSendDocument: (orderId, documentId) =>
+    api.post(`/orders/${orderId}/documents/${documentId}/send`),
+
+  // Customer's own view — only documents actually delivered (sent/accepted).
+  getMyDocuments: (orderId) => api.get(`/orders/${orderId}/my-documents`),
+  downloadMyDocumentPdf: (orderId, documentId) =>
+    api.get(`/orders/${orderId}/my-documents/${documentId}/pdf`, {
+      responseType: "blob",
+    }),
 };
 
 // ============================================================

@@ -34,6 +34,12 @@ const paymentLabels = {
   paid_in_full: "Paid in Full",
 };
 
+const documentTypeLabels = {
+  quotation: "Quotation",
+  invoice: "Invoice",
+  receipt: "Receipt",
+};
+
 function formatKes(amount) {
   return `KES ${parseFloat(amount).toLocaleString()}`;
 }
@@ -582,6 +588,32 @@ export default function OrderDetailPage() {
   });
 
   const order = data?.data?.data;
+
+  // Documents (BL-27) — quotations/invoices the business has actually sent.
+  // A draft or voided one never appears here; the backend filters that.
+  const { data: documentsData } = useQuery({
+    queryKey: ["order-documents", id],
+    queryFn: () => orderApi.getMyDocuments(id),
+    enabled: !!order,
+  });
+  const documents = documentsData?.data?.data || [];
+  const [downloadingDocId, setDownloadingDocId] = useState(null);
+
+  const handleDownloadDocument = async (doc) => {
+    setDownloadingDocId(doc.id);
+    try {
+      const res = await orderApi.downloadMyDocumentPdf(id, doc.id);
+      const blob = new Blob([res.data], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch {
+      alert("Could not download this document right now. Please try again.");
+    } finally {
+      setDownloadingDocId(null);
+    }
+  };
+
   const isCancelled = order?.status === "cancelled";
   const remaining = order
     ? parseFloat(order.total_price_kes) - parseFloat(order.paid_amount_kes)
@@ -924,6 +956,41 @@ export default function OrderDetailPage() {
               )}
             </div>
           </div>
+
+          {/* Documents — quotations/invoices the business has sent. Renders
+              nothing at all until at least one exists; a draft the admin
+              hasn't finished, or one that was voided, never shows up here. */}
+          {documents.length > 0 && (
+            <div className="card">
+              <h3 className="text-sm font-medium text-silver-300 mb-4">
+                Documents
+              </h3>
+              <div className="space-y-2">
+                {documents.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-md bg-charcoal-700"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm text-warmwhite font-medium">
+                        {documentTypeLabels[doc.type] || doc.type} · {doc.number}
+                      </p>
+                      <p className="text-xs text-silver-500">
+                        {formatKes(doc.grand_total_kes)} · {formatDate(doc.issued_at)}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => handleDownloadDocument(doc)}
+                      disabled={downloadingDocId === doc.id}
+                      className="btn-secondary text-xs py-1 px-3 flex-shrink-0 disabled:opacity-40"
+                    >
+                      {downloadingDocId === doc.id ? "Opening…" : "Download"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

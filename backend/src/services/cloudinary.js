@@ -91,6 +91,43 @@ export const uploadVideo = async (file, options = {}) => {
 };
 
 /**
+ * Upload a generated PDF (quotation / invoice / receipt) as a Cloudinary RAW
+ * resource. Used only for a document that was actually emailed to a customer
+ * — an immutable record of what they received, kept separate from
+ * `uploadImage` so image-only defaults (transformation, format) never apply
+ * to a PDF.
+ *
+ * @param {Buffer} buffer - the rendered PDF
+ * @param {Object} options - { folder, public_id }
+ * @returns {Promise<Object>} - { success, url, public_id, bytes }
+ */
+export const uploadDocument = async (buffer, options = {}) => {
+  if (!CLOUD_NAME || !API_KEY || !API_SECRET) {
+    throw new Error('Cloudinary not configured');
+  }
+
+  const dataUri = `data:application/pdf;base64,${buffer.toString('base64')}`;
+  const uploadOptions = {
+    resource_type: 'raw',
+    folder: options.folder || 'olan_aluminium/documents',
+    ...options
+  };
+
+  try {
+    const result = await cloudinary.uploader.upload(dataUri, uploadOptions);
+    return {
+      success: true,
+      url: result.secure_url,
+      public_id: result.public_id,
+      bytes: result.bytes
+    };
+  } catch (error) {
+    console.error('Cloudinary document upload error:', error);
+    throw error;
+  }
+};
+
+/**
  * Delete an image from Cloudinary
  * @param {string} publicId - Cloudinary public_id
  * @returns {Promise<boolean>} - Whether deletion was successful

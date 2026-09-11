@@ -2323,3 +2323,64 @@ removed afterward; confirmed with `git status` that only the two real source
 files changed.
 
 Frontend lint + `npm run build` clean.
+
+---
+
+### 97. BL-27 customer download + delivery — the feature is now end-to-end ✅
+
+**Delivery (`DocumentService.sendDocument`):** renders the PDF, uploads an
+immutable copy to Cloudinary as a **raw** resource (new `uploadDocument` in
+`services/cloudinary.js`, kept separate from `uploadImage` so image-only
+defaults never apply to a PDF), sets `pdf_url` + status → `sent` (leaves
+`accepted` alone — a resend after acceptance doesn't regress the status), adds
+an order-timeline event, then emails the PDF as an attachment via a new
+`EmailService.sendDocument` (reuses the branded sender/Reply-To from BL-42;
+deliberately bypasses `notificationService.notifyClient` — a PDF cannot ride
+SMS, so this is the delivery mechanism itself, not a status notification).
+**The render + Cloudinary upload happen BEFORE the DB transaction**, so a
+failed upload leaves the document exactly as it was — no half-sent state.
+Rejects a voided document, and a customer with no email (with a message
+explaining the document still exists and is admin-downloadable).
+
+**Customer access:** two new routes, `protect` only (no `authorize('admin')`),
+enforced in the service instead —
+`GET /orders/:id/my-documents` and `GET /orders/:id/my-documents/:documentId/pdf`.
+Only `sent`/`accepted` documents are visible; a draft or voided one returns
+`NotFoundError` even to the owner (doesn't confirm existence/state to a
+prober); a non-owner gets `AuthorizationError`.
+
+**Admin UI:** a **Send**/**Resend** button (green) added to each row in the
+existing Documents Issued list — "Send" while `draft`, "Resend" once
+`sent`/`accepted`, hidden once `void`.
+
+**Customer UI:** a new **Documents** card on `OrderDetailPage.jsx` — renders
+nothing at all until at least one document is visible, then lists
+type · number · total · date with a **Download** button (same authenticated
+blob-fetch pattern as the admin one).
+
+**Verified two ways, since this environment has no real Cloudinary/Brevo
+credentials to test against:**
+
+1. **Orchestration logic**, against a real scratch database (11 assertions,
+   all passing): a draft document is invisible to its own owner and rejects
+   download with `NotFoundError`; sending with no customer email is rejected
+   and the row is left untouched; sending a voided document is rejected;
+   **sending with Cloudinary unconfigured fails loudly and leaves the document
+   row completely untouched** — proving the pre-transaction ordering actually
+   holds, not just in theory; after manually marking a document `sent`
+   (simulating a successful delivery), the owner can list it and download a
+   valid PDF, a *different* client is blocked with `AuthorizationError`, and
+   listing another client's order documents is blocked the same way.
+2. **The two new UI surfaces**, walked through live in a real browser against
+   the same database: logged in as the owning customer → the Documents card
+   showed `Quotation · OQ-0001 · KES 100`, clicking Download produced a real
+   `200 OK` network round-trip on both `my-documents` and the PDF endpoint;
+   logged in as admin → the same document showed **`sent`** in green with a
+   **Resend** button (not "Send" — confirms the status-based label logic).
+
+Test scaffolding (scratch database, seeded fixtures, temporary local
+`.env.local`, and the backend process) was disposable and fully removed
+afterward — confirmed via `git status` that only the 8 real source files
+changed.
+
+Backend + frontend lint clean; `npm run build` clean.
