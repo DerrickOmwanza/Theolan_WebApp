@@ -3106,3 +3106,53 @@ Not yet done: `pm2 startup` (reboot survival), `pm2-logrotate`, and Nginx
 + certbot in front of this — still ahead in `Docs/VPS_SETUP.md`. Nothing
 is reachable from outside the VPS yet; this was verified over `localhost`
 on the box itself.
+
+---
+
+### 111. VPS reboot-survival confirmed; Nginx live and reachable from the public internet over HTTP ✅
+
+Continuation of #109/#110, same session.
+
+**`pm2 startup` + `pm2 save`, then actually tested, not assumed working:**
+rebooted the VPS for real, waited for it to come back, and checked —
+`theolan-api` was already `online`, 0 restarts, `/health` returned
+`database: healthy` with no manual intervention at all. This is the actual
+guarantee this whole VPS effort was for (see the "Downtime" section of the
+Cutover Inspection report and the Kubernetes/multi-instance discussion):
+the app survives its own process crashing (PM2) and now also survives the
+whole machine restarting (systemd + `pm2 save`), which a crash-only
+restart policy does not cover on its own.
+
+**`pm2-logrotate` installed** (`max_size 20M`, `retain 7`) — PM2's own log
+files grow forever otherwise, which matters more on a 50GB disk than it did
+in the abstract.
+
+**Nginx: DNS for `api.theolanalumint.co.ke` isn't pointed yet** (checked —
+`nslookup` returns NXDOMAIN), so the full config in `backend/deploy/
+nginx-api.conf` can't go live as-is: its HTTPS server block references
+certificate paths that don't exist until certbot issues one, and certbot's
+HTTP-01 challenge itself needs the domain resolving here first. Deployed an
+interim HTTP-only version instead (same upstream, same proxy headers, no
+HTTPS block) — not committed to git, since the committed file is the
+correct target state once a real cert exists, not this transitional one.
+
+**Verified genuinely end-to-end, not just on the box:** `curl` from outside
+the VPS entirely (a different machine, over the real public internet) with
+`Host: api.theolanalumint.co.ke` against the VPS's public IP —
+`{"status":"ok",...,"database":{"status":"healthy"}}`, 200, 0.38s. That
+request crossed the firewall, matched Nginx's `server_name`, proxied to
+PM2, hit production Neon, and came back — everything except DNS itself and
+TLS.
+
+**What's left, entirely non-code from here:**
+1. Add an `api` A record for `theolanalumint.co.ke` → `102.68.86.114` in
+   HostAfrica's DNS management (client's own action — this is their DNS
+   account).
+2. Once that resolves, run `certbot --nginx -d api.theolanalumint.co.ke` —
+   this both issues the certificate and rewrites the Nginx config in place
+   to the full HTTPS version (matching the file already committed at
+   `backend/deploy/nginx-api.conf`).
+3. Only then: update `CORS_ORIGIN`/`FRONTEND_URL` on the VPS and
+   `VITE_API_BASE_URL` on Vercel, re-test M-Pesa's callback URL, and the
+   cutover itself is just those env var flips — everything upstream of that
+   has now been proven to actually work.
