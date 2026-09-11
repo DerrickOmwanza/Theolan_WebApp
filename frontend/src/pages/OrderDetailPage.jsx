@@ -5,6 +5,7 @@ import { orderApi, paymentApi } from "../services/api.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import PaybillInstructions from "../components/PaybillInstructions.jsx";
+import paybill from "../config/payment.js";
 
 // ============================================================
 // Constants
@@ -39,6 +40,14 @@ const documentTypeLabels = {
   invoice: "Invoice",
   receipt: "Receipt",
 };
+
+// The in-app M-Pesa STK push needs a production Daraja app + Paybill the
+// client hasn't gone live with yet (BL-21) — until then, showing the button
+// would let a customer trigger a request that can never actually succeed.
+// Absent/anything-but-"true" = dormant, matching config/payment.js's
+// "unconfigured = hidden" pattern. Flip VITE_MPESA_PAYMENTS_ENABLED=true in
+// Vercel once the client's Paybill is live — no code change needed.
+const MPESA_PAYMENTS_ENABLED = import.meta.env.VITE_MPESA_PAYMENTS_ENABLED === "true";
 
 function formatKes(amount) {
   return `KES ${parseFloat(amount).toLocaleString()}`;
@@ -637,11 +646,21 @@ export default function OrderDetailPage() {
   // is advanced by staff independently of payment — and the customer must
   // still have a way to settle it. Only a cancelled order, or an unpriced
   // quote, has genuinely nothing to pay.
-  const canPay =
+  // True whenever there is genuinely something to settle — independent of
+  // *how* it can be paid. Feeds three different things below: the STK-push
+  // button, the manual-paybill panel, and the "no payment method yet" notice.
+  const paymentDue =
     order &&
     !isCancelled &&
     remaining > 0 &&
     (order.status !== "quoted" || isPriced);
+
+  const canPay = MPESA_PAYMENTS_ENABLED && paymentDue;
+
+  // Something is owed, but NEITHER payment channel is available — the STK
+  // button is dormant and the paybill details aren't configured either. Say
+  // so, rather than leaving a balance on screen with no way offered to pay it.
+  const paymentDormantNotice = paymentDue && !MPESA_PAYMENTS_ENABLED && !paybill.isConfigured;
 
   // Mirrors the same calculation inside PaymentModal. Until the 40% deposit is
   // met, what the customer owes NOW is the outstanding deposit, not the whole
@@ -887,13 +906,32 @@ export default function OrderDetailPage() {
                 {paymentLabels[order.payment_status] || order.payment_status}
               </span>
             </div>
+
+            {/* The in-app M-Pesa button is dormant (client hasn't gone live
+                with Safaricom yet, BL-21) and the manual-paybill panel below
+                is also unconfigured — so right now there is genuinely no way
+                offered to pay. Say so rather than leaving a bare balance. */}
+            {paymentDormantNotice && (
+              <div className="mt-4 p-3 rounded-md bg-charcoal-700 border border-charcoal-600">
+                <p className="text-xs text-silver-400">
+                  Online payment isn&apos;t available yet. Call{" "}
+                  <a
+                    href="tel:0712916504"
+                    className="text-cobalt-300 hover:text-cobalt-200"
+                  >
+                    0712916504
+                  </a>{" "}
+                  to arrange payment for this order.
+                </p>
+              </div>
+            )}
           </div>
 
-          {/* Manual paybill route. Shown only when there is actually something
-              to pay — `canPay` already excludes cancelled, fully-paid and
-              installed orders, so a settled order never invites more money.
-              Renders nothing at all until the paybill details are configured. */}
-          {canPay && (
+          {/* Manual paybill route — independent of the STK-push button above;
+              gated on `paymentDue` (not `canPay`) so it can work even while
+              the in-app M-Pesa flow stays dormant. Renders nothing at all
+              until the paybill details are configured. */}
+          {paymentDue && (
             <PaybillInstructions
               amountDue={depositOutstanding > 0 ? depositOutstanding : remaining}
               amountLabel={depositOutstanding > 0 ? "Deposit due" : "Balance due"}

@@ -800,7 +800,7 @@ M-Pesa production is a separate track (`MPESA_GO_LIVE_CHECKLIST.md`).
 
 | ID | Item | Needed from client | Our switch-over |
 |---|---|---|---|
-| BL-21 | M-Pesa Paybill + Daraja go-live | Company docs, Paybill application, Daraja app live & linked | Swap sandbox creds for production (see `Docs/MPESA_GO_LIVE_CHECKLIST.md`) |
+| BL-21 | M-Pesa Paybill + Daraja go-live | Company docs, Paybill application, Daraja app live & linked | Swap sandbox creds for production (see `Docs/MPESA_GO_LIVE_CHECKLIST.md`), **then set `VITE_MPESA_PAYMENTS_ENABLED=true` in Vercel** (audit #98 — the in-app Pay button is dormant until then, so launch doesn't offer a payment flow that can't actually succeed) |
 | BL-22 | Branded SMS sender ID | KES 8,700, signed letter to Africa's Talking | Set `AFRICASTALKING_SENDER_ID` on Render |
 | BL-23 | Domain `theolanalumint.co.ke` — DNS cutover | ✅ **Registered** (HostAfrica, 10 Sep 2026). Remaining: (1) add Brevo SPF/DKIM/DMARC records in HostAfrica DNS **now**; (2) after hosting is chosen, point apex + `api.` and update `VITE_API_BASE_URL` / `CORS_ORIGIN` / `FRONTEND_URL` / M-Pesa callback URL, re-test payments | Code fallbacks already say `theolanalumint.co.ke` (BL-41) — cutover is env + DNS only |
 | BL-24 | Real technician names + phone numbers | The three technicians' details + consent to share | Update `technicians` rows via admin UI |

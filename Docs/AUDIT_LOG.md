@@ -2384,3 +2384,36 @@ afterward — confirmed via `git status` that only the 8 real source files
 changed.
 
 Backend + frontend lint clean; `npm run build` clean.
+
+---
+
+### 98. M-Pesa online payment made dormant ahead of launch ✅ (feeds BL-21)
+
+The client hasn't gone live with Safaricom yet (no production Paybill/Daraja
+app) — with launch imminent, the in-app STK-push "Pay Deposit/Balance" button
+needed to stop being reachable so a real customer can't trigger a request that
+can only fail against sandbox credentials.
+
+`OrderDetailPage.jsx`: new `MPESA_PAYMENTS_ENABLED` flag reads
+`VITE_MPESA_PAYMENTS_ENABLED === "true"` — unset (the case everywhere right
+now) means dormant, matching the existing "unconfigured = hidden" convention
+already used by `config/payment.js` for the manual-paybill panel. `canPay` now
+requires it. **Re-enabling later is a one-line Vercel env var, no redeploy of
+code.**
+
+Split `canPay` into a broader `paymentDue` (order has money owed and is in a
+payable state) used three ways: (1) `canPay = MPESA_PAYMENTS_ENABLED &&
+paymentDue` gates the STK button; (2) the manual-paybill panel now gates on
+`paymentDue` directly, independent of the M-Pesa flag, so it can go live on
+its own later without needing the STK push; (3) a new notice — "Online payment
+isn't available yet. Call 0712916504…" — shows only when *neither* channel is
+available, so a customer with a balance owed is never left looking at a bare
+number with no way to act on it.
+
+Deliberately did **not** touch `config/payment.js` / set the paybill env
+vars — that file's own comment flags a live, unresolved ambiguity (does
+Paybill 400200 pair with account `1118887` or with `01102423741001`?) with
+real financial risk if guessed wrong. Worth a quick, explicit confirmation
+with the client before flipping that on — separate from today's change.
+
+Frontend lint + `npm run build` clean.
