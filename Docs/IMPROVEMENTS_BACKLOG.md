@@ -210,7 +210,19 @@ Deliberately **did not** add `ETag`/conditional requests (the whole point of the
 original fix was to avoid them). Payoff is browser-side now; compounds with a
 CDN/Redis (BL-04 / BL-07).
 
-### BL-09 — External uptime monitoring on `/health`  ·  P1  ·  S  ·  TODO
+### BL-09 — External uptime monitoring on `/health`  ·  P1  ·  S  ·  DONE (monitor); TODO (frontend Sentry)
+
+**Shipped 11 Sep 2026:** UptimeRobot monitor on
+`https://olan-backend-alsj.onrender.com/health`, 5-minute interval, email
+alerts. Timeout deliberately set to **60s, not the default ~30s** — a real,
+measured cold-start took 33.5s (Render's free-tier spin-down), and the
+default timeout produced exactly one false "down" incident during setup
+before this was caught and fixed.
+
+**At the VPS cutover (audit #107):** this needs one edit, not a redo — swap
+the URL to `https://api.theolanalumint.co.ke/health` and drop the timeout
+back down to something normal (~10s), since PM2/Nginx won't have Render's
+sleep behaviour.
 
 Add UptimeRobot / Better Stack hitting `/health` every 1–5 min. On the free tier
 it doubles as a keep-warm ping; after BL-04 it is the outage alarm. Wire alerts

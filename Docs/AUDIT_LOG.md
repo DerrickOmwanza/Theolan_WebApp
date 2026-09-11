@@ -2960,3 +2960,42 @@ since untangling two stale docs wasn't what this ask was for.
 Not done here, and flagged in `VPS_SETUP.md` rather than silently skipped:
 this cannot be tested end-to-end without a real VPS to run it on. First real
 signal is the `/health` line `deploy.sh` prints on the actual first deploy.
+
+---
+
+### 108. External uptime monitor is live — and caught a real false-positive risk in its own setup ✅
+
+Closes BL-09's monitoring half (frontend `VITE_SENTRY_DSN` stays open,
+tracked separately). Client set up an UptimeRobot monitor against `/health`
+directly.
+
+First attempt pointed it at `theolanalumint.co.ke` (reasoning: avoid
+configuring it twice before the VPS cutover). Checked it live before
+agreeing that was fine — it wasn't, for two independent reasons:
+
+1. `curl` returned `HTTP status 000` for both `theolanalumint.co.ke/` and
+   `.../health` — not a 404, no response at all. The domain's only DNS
+   record is the placeholder A-record from the email setup (`Docs/
+   HANDOVER_OPERATIONS.md` §7); it was never actually added to the Vercel
+   project, so Vercel's edge doesn't recognise it and refuses the
+   connection. The monitor would have sat permanently red for a reason
+   having nothing to do with the app's real health.
+2. Even once DNS is fixed, that domain only ever serves the static
+   frontend — no `/health` route, no DB check. It can't answer the
+   question this monitor exists to answer.
+
+Corrected to `https://olan-backend-alsj.onrender.com/health` — the backend
+that's actually live today. Re-pointing this at `api.theolanalumint.co.ke`
+after the VPS cutover (audit #107) is a one-field edit to the *same*
+monitor, not new setup, which is what the "avoid doing it twice" instinct
+was really asking for.
+
+**The monitor's own first hour caught the exact risk flagged when it was
+being set up.** A `curl` against the live endpoint measured a 33.5s response
+during a Render cold start; UptimeRobot's default timeout (~30s) is shorter
+than that, and sure enough the monitor logged one false "down" incident
+(6m 47s) before the timeout was corrected to 60s. Confirmed after the fix:
+timeout is 60s, interval 5min, and a direct `curl` at the time read
+`{"status":"ok",...}` in under 3 seconds with the instance already warm.
+
+`Docs/IMPROVEMENTS_BACKLOG.md` BL-09 updated to DONE for the monitor itself.
