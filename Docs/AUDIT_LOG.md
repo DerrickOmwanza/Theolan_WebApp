@@ -3202,3 +3202,60 @@ before trusting it — result pending, follow-up entry once it returns.
 `CORS_ORIGIN`/`FRONTEND_URL` on the VPS, `VITE_API_BASE_URL` on Vercel,
 re-test the M-Pesa callback, and decommission Render. No infrastructure
 work remains before that.
+
+---
+
+### 113. Certbot renewal verified for real; two more copies of the wrong double-L domain found and fixed in live env vars ✅
+
+**`certbot renew --dry-run` completed:** `Congratulations, all simulated
+renewals succeeded` — auto-renewal genuinely confirmed working, not just
+assumed because certbot's installer says so.
+
+**Checking the VPS `.env` before touching it for the actual cutover
+surfaced two more copies of the known-wrong `olanallumint.co.ke` (double-L)
+domain**, carried over verbatim from Render's environment (mirroring Render
+exactly was deliberate per audit #109-111, but nobody had actually
+re-examined the values themselves since):
+- `SAFARICOM_CALLBACK_URL=https://api.olanallumint.co.ke/api/v1/payments/
+  mpesa-callback` — pointed at a domain that was never going to receive a
+  real Safaricom callback, on either the old or new backend. Low urgency
+  today only because `SAFARICOM_ENV=sandbox` and M-Pesa is still dormant in
+  the UI (per the earlier M-Pesa work), but wrong regardless of urgency.
+- `CORS_ORIGIN` included `https://olanallumint.co.ke` as an allowed
+  origin — harmless (an extra unused allow-list entry, not a hole), but
+  wrong.
+
+**Fixed both** with a backed-up `.env` (`cp .env .env.bak-<timestamp>`
+before editing — reversible) and `sed`, correcting the domain spelling in
+place. `FRONTEND_URL` deliberately left untouched — it still correctly
+points at the working `theolan-web-app-qour.vercel.app`, and changing it to
+the custom apex domain now would break every invite/reset-password link
+generated in the meantime, since that domain isn't confirmed live for the
+frontend yet (still returns connection-refused — see the SEO section of the
+Cutover Inspection report).
+
+**`pm2 reload` warned `Use --update-env to update environment variables`**
+— worth understanding, not just dismissing: that warning is about PM2's own
+cached copy of the env it was first started with. It does **not** apply
+here, because `server.js` calls `dotenv.config()` itself and reads the
+physical `.env` file fresh on every process start — confirmed directly:
+the reload's own startup log showed the corrected
+`https://theolanalumint.co.ke` in the CORS origins list, not the stale
+value. A brief `502` appeared in a curl run right at the reload's restart
+gap (SIGINT logged, new process logged ~6s later) — same false-alarm shape
+as #108 and #110, not a real failure; confirmed healthy again seconds
+later.
+
+**Also visible in the logs at this point:** automated bot scans already
+hitting the new public IP/domain (`GET /.env`, `GET /.git/HEAD`,
+requests with no `Host` match) — normal internet background noise for any
+newly-public IP, correctly returning 404 with nothing exposed. Not an
+incident, just confirmation the server is genuinely internet-reachable and
+already being probed the way every public IP is.
+
+**What's left is exactly one action, and it's the client's:** set
+`VITE_API_BASE_URL=https://api.theolanalumint.co.ke/api/v1` on Vercel and
+redeploy (Vite bakes this in at build time — changing the dashboard value
+alone does nothing until a new build runs). Once that's live, a real smoke
+test against the production frontend is next, then `FRONTEND_URL` can
+follow once the frontend's own custom-domain DNS is confirmed working.
