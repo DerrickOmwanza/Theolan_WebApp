@@ -3061,3 +3061,48 @@ against Node's own `net.connect` for the identical address — reproducing
 inside plain Node before touching pg/knex is what separated "Node bug" from
 "network problem" and "Neon problem," which all look identical from the
 outside (a bare `ETIMEDOUT`).
+
+---
+
+### 110. First VPS deploy actually confirmed healthy end-to-end — two more deploy-script rough edges found along the way ✅
+
+Direct continuation of #109. After the `NODE_OPTIONS` fix landed, re-ran
+`deploy.sh` on the VPS: migrations applied clean, PM2 started the app —
+and `deploy.sh`'s own health check still reported failure. This time the
+app itself was fine; the script was wrong.
+
+**Log evidence the app was actually healthy:** `pm2 logs` showed Sentry
+init, CORS origins loaded, and `"API server started"` with `database:
+healthy` — all present, no errors. A manual `curl localhost:3000/health`
+run moments later returned `{"status":"ok",...,"database":{"status":
+"healthy"}}` in 0.33s. The process itself: 0 restarts, 0 unstable
+restarts, stable uptime.
+
+**Why the script's own check still failed:** it slept a fixed 2 seconds
+then curled once. The first real connection this fresh process makes to
+Neon measured close to 3 seconds (a genuine first-connection cost, not a
+bug — pool setup + SSL handshake on a cold pool, distinct from #109's
+autoSelectFamily issue). 2s wasn't enough. Same shape of mistake as
+#108's uptime-monitor timeout — a fixed, too-short wait misread a slow
+success as a failure — different layer this time (a deploy script instead
+of an external monitor). Fixed by replacing the fixed sleep with a
+10-second retry loop (1s between attempts, stops as soon as one succeeds).
+
+**Second, smaller thing caught in the same log output:** `pm2 start/reload
+... --env production` was warning `Environment [production] is not
+defined in process file` on every run. The config's `env` block already
+sets `NODE_ENV`/`NODE_OPTIONS` unconditionally — the `--env production`
+flag only does anything if a matching `env_production` key exists, which
+it never did, so the flag was pure noise. Dropped it from `deploy.sh` and
+from the ecosystem file's own usage comment.
+
+**Confirmed after both fixes:** re-ran `deploy.sh` again — migrations
+apply (already-applied, correctly no-op), PM2 reloads clean, health check
+passes within the retry loop, script exits 0. This is the first time the
+actual backend has served a real request from the VPS, connected to the
+live production database, entirely independent of Render.
+
+Not yet done: `pm2 startup` (reboot survival), `pm2-logrotate`, and Nginx
++ certbot in front of this — still ahead in `Docs/VPS_SETUP.md`. Nothing
+is reachable from outside the VPS yet; this was verified over `localhost`
+on the box itself.

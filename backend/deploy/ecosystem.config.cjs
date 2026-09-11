@@ -6,11 +6,12 @@
 // regardless of the package's "type" field, so this works either way.
 //
 // Usage (run from backend/):
-//   pm2 start deploy/ecosystem.config.cjs --env production   # first time
-//   pm2 save                                                  # persist the process list
-//   pm2 startup                                               # prints a systemd command —
-//                                                              # run it once, as root, so PM2
-//                                                              # itself survives a VPS reboot
+//   pm2 start deploy/ecosystem.config.cjs   # first time — no --env flag needed,
+//                                            # the `env` block below applies always
+//   pm2 save                                # persist the process list
+//   pm2 startup                             # prints a systemd command —
+//                                            # run it once, as root, so PM2
+//                                            # itself survives a VPS reboot
 //
 // Redeploys: `pm2 reload theolan-api` — NOT `pm2 restart`. Reload starts the
 // new process and waits for it to be ready before killing the old one, so a
