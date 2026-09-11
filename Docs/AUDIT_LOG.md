@@ -2456,3 +2456,42 @@ Frontend lint + `npm run build` clean. Not yet re-verified live in the admin
 UI (needs the client's own upload session) — the fix is proven by matching
 already-working code, and by direct confirmation that the underlying video +
 poster URLs serve correctly.
+
+---
+
+### 100. Gallery lightbox video: sized wrong and "was it playing?" was ambiguous ✅
+
+Follow-up to #99. The grid thumbnail fix was correct — client confirmed the
+poster + play badge now shows. But opening the video (the lightbox) still
+didn't look right: a small, cramped video box, stuck at `0:00`.
+
+**Ruled out a codec/asset problem first.** Navigated a browser tab directly
+to the exact transcoded URL the lightbox requests
+(`vc_h264,ac_aac,f_mp4,q_auto`) and read the real `<video>` element's
+properties: `duration: 64.09`, `videoWidth: 848`, `videoHeight: 480`,
+`readyState: 4`, `error: null`. The asset itself is completely valid — this
+was never a Cloudinary/codec/HEVC issue.
+
+**The real bug, in `GalleryPage.jsx`'s lightbox:**
+- The `<video>` only had `max-w-full max-h-[80vh]` — a CAP, not a sizing
+  rule. Without an explicit width, a `<video>` renders at its intrinsic size
+  (small here: 848×480) rather than filling the modal, unlike the sibling
+  `<img>` in the same conditional, which looks fine only because photo
+  originals are large enough that the same "cap-only" classes read as
+  "fills the space." Fixed: `w-full` (was `max-w-full`).
+- `autoPlay` + `muted` made "is it playing?" genuinely ambiguous — some
+  browsers/engagement-score heuristics silently refuse autoplay even when
+  muted, leaving a paused video with no visible cue that a tap was needed.
+  Dropped both — the native play button is already visible; pressing it now
+  starts playback **with sound** (matches what "press play" means
+  everywhere else, rather than silently starting and needing a second tap to
+  unmute).
+
+**Verified by actually playing it**: ran a local dev frontend against the
+live production API (read-only), opened the exact video in the fixed
+lightbox — it now renders full-width with the correct `0:00 / 1:04` duration
+showing immediately, and pressing play advanced it to `0:26 / 1:04` with the
+pause icon showing and the frame visibly changed — genuinely playing, not
+just displaying controls.
+
+Frontend lint + `npm run build` clean.

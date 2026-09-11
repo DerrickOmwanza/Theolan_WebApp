@@ -465,18 +465,34 @@ export default function GalleryPage() {
                 const videoSrc = getGalleryVideoSrc(allPhotos[lightboxIndex].image_url);
 
                 return lightboxIsVideo ? (
+                  // 🔴 `max-w-full` alone is a CAP, not a sizing rule — a
+                  // <video> with no explicit width renders at its intrinsic
+                  // size (small for this footage: 848×480) until forced
+                  // wider, so it sat tiny in a mostly-empty modal rather than
+                  // filling it the way a big photo naturally does under the
+                  // same classes. `w-full` makes it actually fill the
+                  // available width; `object-contain` still preserves aspect
+                  // ratio against `max-h-[80vh]`.
+                  //
+                  // `autoPlay` + `muted` also made "is it playing?" ambiguous
+                  // — some browsers/engagement-score policies silently refuse
+                  // autoplay even when muted, leaving a paused video with no
+                  // visible cue that it needs a manual tap. Dropped both: the
+                  // native play button is already visible, and pressing it
+                  // now starts playback WITH sound, matching what pressing
+                  // play anywhere else means.
                   <video
                     key={videoSrc}
                     src={videoSrc}
                     controls
-                    autoPlay
-                    muted
                     playsInline
-                    className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl"
-                    onError={() =>
+                    preload="metadata"
+                    className="w-full max-h-[80vh] object-contain rounded-lg shadow-2xl bg-black"
+                    onError={(e) =>
                       console.error(
                         "Lightbox video failed:",
                         allPhotos[lightboxIndex].image_url,
+                        e.target.error,
                       )
                     }
                   >
