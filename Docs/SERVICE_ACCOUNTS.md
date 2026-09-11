@@ -173,10 +173,17 @@ changes when hosting moves to a paid plan / VPS (see
 - **What breaks without it:** if the domain lapses, **the website and all
   `@theolanalumint.co.ke` email stop**, and someone else can register the name.
 - **DNS:** the live zone (email records, future website records) is managed here.
-- **Transfer:** either (a) change the HostAfrica account's contact/login email to
-  the business address, or (b) transfer the domain to a registrar account the
-  client owns (needs an EPP/auth code and ~5 days). **(a) is enough.**
-- **Do now:** enable **auto-renew** and put a reminder for **Aug 2027**.
+- **Current decision (11 Sep 2026):** the domain stays in the developer's
+  personal HostAfrica account **for now** (Option A). The VPS is being created in
+  a *separate* HostAfrica account under the business email — that is fine;
+  cross-account domain→server pointing is normal, done purely with DNS records.
+  The email setup (MX / DKIM / DMARC) is live in this zone and a domain transfer
+  now would risk disrupting it.
+- **Transfer at handover:** either (a) HostAfrica **internal push** of the domain
+  into the business account — quick, no EPP code, but confirm with support the
+  DNS zone moves intact; or (b) change the personal account's login email to the
+  business address; or (c) full registrar transfer (EPP code, ~5 days).
+- **Do now:** enable **auto-renew** and set a reminder for **Aug 2027**.
 - **Developer role after:** shares the login via the vault (registrars rarely
   have multi-user).
 
