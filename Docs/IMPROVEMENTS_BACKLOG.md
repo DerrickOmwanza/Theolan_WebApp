@@ -291,8 +291,20 @@ gapless numbering). Tested against a scratch DB running the real migration chain
 and the real `orders`/`users` tables: forward/rollback/forward clean, inserted a
 document matching the client's actual `Quote-2401` sample (totals matched
 exactly), all 3 CHECK/UNIQUE constraints correctly rejected bad data, cascade
-delete verified. Next: the line-items + document-generation service, the PDF
-template (`@react-pdf/renderer`), and the admin/customer UI.
+delete verified.
+
+**Service layer done and load-tested** (audit #94): `DocumentService` +
+`OrderLineItemModel`/`OrderDocumentModel` + `DocumentController` + 5 admin routes
+nested under `orders.js` (line items CRUD, generate, list, void). Line totals are
+always server-computed (never trusted from the request). Load-tested against a
+real database: reproduced the client's `Quote-2401` sample exactly, and **5
+concurrent generations on one order all got distinct sequential numbers** —
+proves the row-lock numbering holds under real concurrency. No customer-facing
+routes yet (deliberate — deferred to the PDF slice below).
+
+Next: the PDF template (`@react-pdf/renderer`, matching the sample layout from
+`Docs/DOCUMENTS_AND_REPORTS_SPEC.md`), the admin "Generate Quotation" button, and
+the customer download button.
 
 **What the client wants.** A formal invoice generated and delivered to the
 customer. The existing `Quotation PDF Generator Specification.docx` covers the

@@ -2190,3 +2190,48 @@ see the session transcript; unrelated to the schema itself.)
 `node --check` + backend lint clean (0 new errors, 18 pre-existing warnings).
 No service/route/UI yet — next slice is the line-items + document-generation
 service layer.
+
+---
+
+### 94. BL-27 service layer — line items + document generation, built and load-tested ✅
+
+`OrderLineItemModel` / `OrderDocumentModel` (`backend/src/models/`),
+`DocumentService` (`backend/src/services/documentService.js`), `DocumentController`
++ 5 routes nested under `orders.js` (all `protect, authorize('admin')` — no
+customer-facing surface yet, that comes with the PDF slice):
+
+```
+GET   /api/v1/orders/:id/line-items
+PUT   /api/v1/orders/:id/line-items          (full replace)
+POST  /api/v1/orders/:id/documents           (generate)
+GET   /api/v1/orders/:id/documents
+PATCH /api/v1/orders/:id/documents/:documentId   (void only, for now)
+```
+
+Design decisions:
+- **`line_total_kes` is always computed server-side** (`quantity × unit_price`),
+  never accepted from the request — CLAUDE.md rule 10. Load-tested: a spoofed
+  `line_total_kes: 999999` in the request body is silently discarded and the
+  correct total (`200`) is stored instead.
+- **`replaceLineItems` is a full replace**, not a patch — matches the admin's
+  one-form-one-save workflow and keeps `position` always dense.
+- **Numbering uses `OrderDocumentModel.lockAndIncrementCounter`** —
+  `SELECT ... FOR UPDATE` on the counter row inside the same transaction as the
+  document insert (same pattern as `applyPaymentToOrder`).
+- Cannot generate for a cancelled order, or with zero line items.
+- Voiding never deletes or reuses a number — mirrors how the client corrects a
+  paper quotation today.
+
+**Load-tested against a real scratch database** (not mocked): reproduced the
+client's exact `Quote-2401` sample end to end (grand total `58,520.00` to the
+shilling); a spoofed line total was ignored; 61 line items were rejected;
+generation on a cancelled/missing order was rejected with the right error;
+**5 concurrent `generateDocument` calls on the same order all received 5
+distinct, sequential numbers (`OQ-0003`…`OQ-0007`) with no dupes and no gaps** —
+proves the row-lock actually serializes under real concurrency, not just in
+theory; a second document type (`invoice`) got its own independent series
+(`OI-0001`); voiding kept the number retained rather than reused.
+
+`node --check` + backend lint clean (0 new errors). No renderer/UI yet — next
+slice is `@react-pdf/renderer` + the branded template + the admin
+"Generate Quotation" button + the customer download button.

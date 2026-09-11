@@ -1,5 +1,6 @@
 import express from 'express';
 import OrderController from '../controllers/orderController.js';
+import DocumentController from '../controllers/documentController.js';
 import { protect, authorize } from '../middlewares/authMiddleware.js';
 
 const router = express.Router();
@@ -44,6 +45,48 @@ router.patch(
   protect,
   authorize('admin'),
   OrderController.scheduleInstallation
+);
+
+/**
+ * @route   GET /api/v1/orders/:id/line-items
+ * @desc    List the itemised table on an order (BL-27)
+ * @access  Private (admin only)
+ */
+router.get('/:id/line-items', protect, authorize('admin'), DocumentController.listLineItems);
+
+/**
+ * @route   PUT /api/v1/orders/:id/line-items
+ * @desc    Replace the itemised table on an order (full replace, not a
+ *          partial update — matches the admin's one-form-one-save workflow)
+ * @access  Private (admin only)
+ */
+router.put('/:id/line-items', protect, authorize('admin'), DocumentController.replaceLineItems);
+
+/**
+ * @route   POST /api/v1/orders/:id/documents
+ * @desc    Generate a quotation / invoice / receipt from the order's
+ *          current line items (BL-27)
+ * @access  Private (admin only)
+ */
+router.post('/:id/documents', protect, authorize('admin'), DocumentController.generateDocument);
+
+/**
+ * @route   GET /api/v1/orders/:id/documents
+ * @desc    List documents generated for an order
+ * @access  Private (admin only)
+ */
+router.get('/:id/documents', protect, authorize('admin'), DocumentController.listDocuments);
+
+/**
+ * @route   PATCH /api/v1/orders/:id/documents/:documentId
+ * @desc    Void a document. Its number is retained, never reused.
+ * @access  Private (admin only)
+ */
+router.patch(
+  '/:id/documents/:documentId',
+  protect,
+  authorize('admin'),
+  DocumentController.updateDocumentStatus
 );
 
 /**
