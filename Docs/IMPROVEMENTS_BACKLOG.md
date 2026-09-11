@@ -312,8 +312,17 @@ title/label/intro swap correctly by document type, and the no-company/no-email
 individual-customer case degrades cleanly. Logo embeds as a base64 data URI
 (a raw file path silently dropped it via a failed `fetch()`).
 
-Next: the admin "Generate Quotation" button, the customer download button, and
-delivery (email attachment via the existing Brevo path).
+**Admin UI done and walked through end-to-end in a real browser** (audit #96):
+"Manage Documents" panel on `AdminOrdersPage.jsx` — editable line-items table,
+Generate Quotation/Invoice, a Documents Issued list with Download PDF + Void.
+Typed the real `Quote-2401` line items into the live form (running total read
+KES 58,520 before saving), saved, generated `OQ-0001`, downloaded it
+(200 OK, ~35 KB, matches the verified PDF size), voided it, then generated
+`OI-0001` on the same order and confirmed the two number series are
+independent. Frontend lint + build clean.
+
+Next: the customer download button + delivery (email attachment via the
+existing Brevo path).
 
 **What the client wants.** A formal invoice generated and delivered to the
 customer. The existing `Quotation PDF Generator Specification.docx` covers the

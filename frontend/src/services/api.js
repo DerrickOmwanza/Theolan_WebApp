@@ -289,6 +289,24 @@ export const orderApi = {
   adminScheduleInstallation: (id, data) =>
     api.patch(`/orders/${id}/installation`, data),
   adminList: (params) => api.get("/orders/admin", { params }),
+
+  // Itemised table on an order (BL-27). Full replace, not a partial update.
+  adminListLineItems: (orderId) => api.get(`/orders/${orderId}/line-items`),
+  adminReplaceLineItems: (orderId, items) =>
+    api.put(`/orders/${orderId}/line-items`, { items }),
+
+  // Generated quotation / invoice / receipt.
+  adminListDocuments: (orderId) => api.get(`/orders/${orderId}/documents`),
+  adminGenerateDocument: (orderId, data) =>
+    api.post(`/orders/${orderId}/documents`, data),
+  adminVoidDocument: (orderId, documentId) =>
+    api.patch(`/orders/${orderId}/documents/${documentId}`, { status: "void" }),
+  // Auth is header-based (JWT), so a plain <a href> can't carry it — fetch as
+  // a blob through the authenticated axios instance instead.
+  adminDownloadDocumentPdf: (orderId, documentId) =>
+    api.get(`/orders/${orderId}/documents/${documentId}/pdf`, {
+      responseType: "blob",
+    }),
 };
 
 // ============================================================

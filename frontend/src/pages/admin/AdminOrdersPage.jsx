@@ -74,6 +74,11 @@ export default function AdminOrdersPage() {
     method: "bank_transfer",
     reference: "",
   });
+  // Documents (BL-27): which order's line-items/documents panel is open, and
+  // the line items currently being edited for it.
+  const [docsOrderId, setDocsOrderId] = useState(null);
+  const [lineItemsDraft, setLineItemsDraft] = useState([]);
+  const [downloadingDocId, setDownloadingDocId] = useState(null);
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["admin-orders", activeStatus, page],
@@ -219,6 +224,171 @@ export default function AdminOrdersPage() {
       return;
     }
     reverseMutation.mutate({ paymentId: payment.id, reason: reason.trim() });
+  };
+
+  // Line items for whichever order's Documents panel is open. Queried only
+  // while the panel is open — not fetched for every order in the list.
+  const { data: lineItemsData, isLoading: lineItemsLoading } = useQuery({
+    queryKey: ["order-line-items", docsOrderId],
+    queryFn: () => orderApi.adminListLineItems(docsOrderId),
+    enabled: !!docsOrderId,
+  });
+  const savedLineItems = lineItemsData?.data?.data || [];
+
+  // Re-sync the editable draft whenever the panel opens on a different order,
+  // or after a save re-fetches — NOT on every keystroke (the draft is local
+  // state from then on). An empty order starts with one blank row so there is
+  // always something to type into.
+  useEffect(() => {
+    if (!docsOrderId) return;
+    setLineItemsDraft(
+      savedLineItems.length > 0
+        ? savedLineItems.map((item) => ({
+            description: item.description,
+            quantity: String(item.quantity),
+            unit: item.unit || "",
+            unit_price_kes: String(item.unit_price_kes),
+          }))
+        : [{ description: "", quantity: "", unit: "", unit_price_kes: "" }],
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docsOrderId, lineItemsData]);
+
+  const { data: documentsData, isLoading: documentsLoading } = useQuery({
+    queryKey: ["order-documents", docsOrderId],
+    queryFn: () => orderApi.adminListDocuments(docsOrderId),
+    enabled: !!docsOrderId,
+  });
+  const orderDocuments = documentsData?.data?.data || [];
+
+  const saveLineItemsMutation = useMutation({
+    mutationFn: ({ orderId, items }) => orderApi.adminReplaceLineItems(orderId, items),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["order-line-items", docsOrderId] });
+    },
+    onError: (err) => {
+      alert(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          "Failed to save the line items",
+      );
+    },
+  });
+
+  const generateDocumentMutation = useMutation({
+    mutationFn: ({ orderId, type }) => orderApi.adminGenerateDocument(orderId, { type }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["order-documents", docsOrderId] });
+    },
+    onError: (err) => {
+      alert(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          "Failed to generate the document",
+      );
+    },
+  });
+
+  const voidDocumentMutation = useMutation({
+    mutationFn: ({ orderId, documentId }) => orderApi.adminVoidDocument(orderId, documentId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["order-documents", docsOrderId] });
+    },
+    onError: (err) => {
+      alert(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          "Failed to void the document",
+      );
+    },
+  });
+
+  const updateLineItemField = (index, field, value) => {
+    setLineItemsDraft((prev) =>
+      prev.map((row, i) => (i === index ? { ...row, [field]: value } : row)),
+    );
+  };
+
+  const addLineItemRow = () => {
+    setLineItemsDraft((prev) => [
+      ...prev,
+      { description: "", quantity: "", unit: "", unit_price_kes: "" },
+    ]);
+  };
+
+  const removeLineItemRow = (index) => {
+    setLineItemsDraft((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const draftGrandTotal = lineItemsDraft.reduce((sum, row) => {
+    const qty = Number(row.quantity) || 0;
+    const price = Number(row.unit_price_kes) || 0;
+    return sum + qty * price;
+  }, 0);
+
+  const handleSaveLineItems = (order) => {
+    const items = lineItemsDraft
+      .filter(
+        (row) =>
+          row.description.trim() && Number(row.quantity) > 0 && row.unit_price_kes !== "",
+      )
+      .map((row) => ({
+        description: row.description.trim(),
+        quantity: Number(row.quantity),
+        unit: row.unit.trim() || undefined,
+        unit_price_kes: Number(row.unit_price_kes),
+      }));
+
+    if (items.length === 0) {
+      alert("Add at least one line item with a description, quantity and price.");
+      return;
+    }
+
+    saveLineItemsMutation.mutate({ orderId: order.id, items });
+  };
+
+  const handleGenerateDocument = (order, type) => {
+    const label = type === "invoice" ? "an invoice" : "a quotation";
+    if (
+      !confirm(
+        `Generate ${label} for ${order.reference_number}?\n\n` +
+          `This assigns a permanent document number that will not be reused, ` +
+          `from the line items currently saved.`,
+      )
+    ) {
+      return;
+    }
+    generateDocumentMutation.mutate({ orderId: order.id, type });
+  };
+
+  const handleVoidDocument = (order, doc) => {
+    if (
+      !confirm(
+        `Void ${doc.number}?\n\nIts number is retained, not reused — this is the ` +
+          `correction path, the same as crossing out a paper quotation.`,
+      )
+    ) {
+      return;
+    }
+    voidDocumentMutation.mutate({ orderId: order.id, documentId: doc.id });
+  };
+
+  const handleDownloadPdf = async (order, doc) => {
+    setDownloadingDocId(doc.id);
+    try {
+      const res = await orderApi.adminDownloadDocumentPdf(order.id, doc.id);
+      const blob = new Blob([res.data], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank");
+      // Give the new tab time to load the blob before releasing it.
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      alert(
+        err.response?.data?.error?.message || "Failed to download the PDF. Try again.",
+      );
+    } finally {
+      setDownloadingDocId(null);
+    }
   };
 
   const closePayForm = () => {
@@ -474,6 +644,214 @@ export default function AdminOrdersPage() {
                         >
                           Set Official Quote
                         </button>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Documents (BL-27): line items + generated quotation /
+                      invoice. Available on any non-cancelled order — pricing
+                      may be revisited, so this isn't locked to 'quoted'. */}
+                  {order.status !== "cancelled" && (
+                    <div className="mt-3 pt-3 border-t border-charcoal-700">
+                      <button
+                        onClick={() =>
+                          setDocsOrderId(docsOrderId === order.id ? null : order.id)
+                        }
+                        className="text-xs text-cobalt-300 hover:text-cobalt"
+                      >
+                        {docsOrderId === order.id ? "Hide" : "Manage"} Documents
+                      </button>
+
+                      {docsOrderId === order.id && (
+                        <div className="mt-3 space-y-4 bg-charcoal-800 rounded-lg p-3">
+                          {/* Line items editor */}
+                          <div>
+                            <p className="input-label text-xs mb-2">Line Items</p>
+                            {lineItemsLoading ? (
+                              <p className="text-xs text-silver-500">Loading…</p>
+                            ) : (
+                              <div className="space-y-2">
+                                {lineItemsDraft.map((row, index) => (
+                                  <div
+                                    key={index}
+                                    className="flex flex-wrap items-start gap-2"
+                                  >
+                                    <input
+                                      type="text"
+                                      value={row.description}
+                                      onChange={(e) =>
+                                        updateLineItemField(
+                                          index,
+                                          "description",
+                                          e.target.value,
+                                        )
+                                      }
+                                      placeholder="Description — e.g. Supply and installation of 10mm clear tempered glass"
+                                      className="input-field py-1 px-2 text-xs flex-1 min-w-[200px]"
+                                    />
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      value={row.quantity}
+                                      onChange={(e) =>
+                                        updateLineItemField(
+                                          index,
+                                          "quantity",
+                                          e.target.value,
+                                        )
+                                      }
+                                      placeholder="Qty"
+                                      className="input-field py-1 px-2 text-xs w-20"
+                                    />
+                                    <input
+                                      type="text"
+                                      value={row.unit}
+                                      onChange={(e) =>
+                                        updateLineItemField(index, "unit", e.target.value)
+                                      }
+                                      placeholder="Unit (M², sq ft)"
+                                      className="input-field py-1 px-2 text-xs w-28"
+                                    />
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="0.01"
+                                      value={row.unit_price_kes}
+                                      onChange={(e) =>
+                                        updateLineItemField(
+                                          index,
+                                          "unit_price_kes",
+                                          e.target.value,
+                                        )
+                                      }
+                                      placeholder="Price/unit (KES)"
+                                      className="input-field py-1 px-2 text-xs w-32"
+                                    />
+                                    <button
+                                      onClick={() => removeLineItemRow(index)}
+                                      disabled={lineItemsDraft.length === 1}
+                                      className="text-red-400 hover:text-red-300 disabled:opacity-30 text-xs px-2"
+                                      title="Remove row"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                ))}
+                                <div className="flex items-center justify-between pt-1">
+                                  <button
+                                    onClick={addLineItemRow}
+                                    className="btn-secondary text-xs py-1 px-3"
+                                  >
+                                    + Add Item
+                                  </button>
+                                  <span className="text-xs text-silver-400">
+                                    Total: {formatKes(draftGrandTotal)}
+                                  </span>
+                                </div>
+                                <button
+                                  onClick={() => handleSaveLineItems(order)}
+                                  disabled={saveLineItemsMutation.isPending}
+                                  className="btn-primary text-xs py-1 px-3 disabled:opacity-40"
+                                >
+                                  {saveLineItemsMutation.isPending
+                                    ? "Saving…"
+                                    : "Save Line Items"}
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Generate */}
+                          <div className="pt-3 border-t border-charcoal-700">
+                            <p className="input-label text-xs mb-2">Generate</p>
+                            {savedLineItems.length === 0 ? (
+                              <p className="text-xs text-silver-500">
+                                Save at least one line item first.
+                              </p>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                <button
+                                  onClick={() => handleGenerateDocument(order, "quotation")}
+                                  disabled={generateDocumentMutation.isPending}
+                                  className="btn-secondary text-xs py-1 px-3 disabled:opacity-40"
+                                >
+                                  Generate Quotation
+                                </button>
+                                <button
+                                  onClick={() => handleGenerateDocument(order, "invoice")}
+                                  disabled={generateDocumentMutation.isPending}
+                                  className="btn-secondary text-xs py-1 px-3 disabled:opacity-40"
+                                >
+                                  Generate Invoice
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Generated documents */}
+                          <div className="pt-3 border-t border-charcoal-700">
+                            <p className="input-label text-xs mb-2">
+                              Documents Issued
+                            </p>
+                            {documentsLoading ? (
+                              <p className="text-xs text-silver-500">Loading…</p>
+                            ) : orderDocuments.length === 0 ? (
+                              <p className="text-xs text-silver-500">
+                                None generated yet.
+                              </p>
+                            ) : (
+                              <div className="space-y-2">
+                                {orderDocuments.map((doc) => (
+                                  <div
+                                    key={doc.id}
+                                    className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs bg-charcoal-700 rounded px-3 py-2"
+                                  >
+                                    <span className="text-warmwhite font-medium">
+                                      {doc.number}
+                                    </span>
+                                    <span className="text-silver-400 capitalize">
+                                      {doc.type}
+                                    </span>
+                                    <span
+                                      className={
+                                        doc.status === "void"
+                                          ? "text-red-400"
+                                          : "text-silver-400"
+                                      }
+                                    >
+                                      {doc.status}
+                                    </span>
+                                    <span className="text-silver-300">
+                                      {formatKes(doc.grand_total_kes)}
+                                    </span>
+                                    <span className="text-silver-500">
+                                      {formatDate(doc.issued_at)}
+                                    </span>
+                                    <button
+                                      onClick={() => handleDownloadPdf(order, doc)}
+                                      disabled={downloadingDocId === doc.id}
+                                      className="ml-auto text-cobalt-300 hover:text-cobalt disabled:opacity-40"
+                                    >
+                                      {downloadingDocId === doc.id
+                                        ? "Opening…"
+                                        : "Download PDF"}
+                                    </button>
+                                    {doc.status !== "void" && (
+                                      <button
+                                        onClick={() => handleVoidDocument(order, doc)}
+                                        disabled={voidDocumentMutation.isPending}
+                                        className="text-red-400 hover:text-red-300 disabled:opacity-40"
+                                      >
+                                        Void
+                                      </button>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
                       )}
                     </div>
                   )}

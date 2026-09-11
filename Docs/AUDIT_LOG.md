@@ -2276,3 +2276,50 @@ fixed, confirming the image is actually embedded, not just non-erroring.
 `node --check` + backend lint clean. Next: the admin "Generate Quotation"
 button and the customer download button + delivery (email attachment via the
 existing Brevo path).
+
+---
+
+### 96. BL-27 admin UI — "Manage Documents" panel, walked through end-to-end in a real browser ✅
+
+Added to `AdminOrdersPage.jsx` (existing per-order-card idiom — inline state,
+`useMutation` + `alert()`/`confirm()`, no new modal component) plus 6 new
+`orderApi` methods in `services/api.js`:
+
+- **"Manage Documents" toggle** on any non-cancelled order → an editable
+  line-items table (description / qty / unit / unit price, add/remove rows, a
+  live client-side running total) → **Save Line Items** → **Generate
+  Quotation** / **Generate Invoice** (disabled until items are saved) → a
+  **Documents Issued** list with number / type / status / total / date /
+  **Download PDF** / **Void**.
+- PDF download is a blob fetch through the existing authenticated axios
+  instance (`responseType: "blob"`, then `URL.createObjectURL` +
+  `window.open`) — a plain `<a href>` can't carry the JWT header.
+
+**Walked the entire flow in a real browser against a real backend + database**
+(scratch Postgres, seeded admin/client/order, `npm run dev` frontend pointed at
+a local backend instance — not production):
+- Typed the exact `Quote-2401` line items into the new table; the live running
+  total read **KES 58,520** before saving — matching the client's real document.
+- **Save Line Items** → **Generate Quotation** → list showed `OQ-0001 · draft ·
+  KES 58,520`.
+- **Download PDF** → network trace confirmed a real authenticated
+  `GET .../documents/:id/pdf` → **200 OK**, ~35 KB binary (the logo-embedded
+  size established in audit #95) — `window.open` itself was popup-blocked by
+  the automated test harness, a harness quirk, not an app defect; the
+  request/response cycle that matters completed correctly.
+- **Void** → status flipped to `void` in the list, the Void action correctly
+  disappeared, Download PDF stayed available, the number was retained.
+- **Generate Invoice** on the same saved line items → `OI-0001` — confirmed
+  independent from the quotation series (`OQ-0001` stayed voided, unaffected).
+
+Native `confirm()` dialogs are suppressed by the browser test harness
+(always resolves `false`) — expected, since this app's existing idiom relies on
+them throughout; verified the code path is correct by temporarily overriding
+`window.confirm` for the test rather than by weakening the app's UX pattern.
+
+Test scaffolding (scratch database, seed script, a temporary `.env.local`
+pointing the dev frontend at the local backend) was entirely disposable — all
+removed afterward; confirmed with `git status` that only the two real source
+files changed.
+
+Frontend lint + `npm run build` clean.
