@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "react-hot-toast";
 import { AuthProvider } from "./contexts/AuthContext.jsx";
 import App from "./App.jsx";
+import ScrollRestoration from "./components/ScrollRestoration.jsx";
 import "./styles/index.css";
 
 const queryClient = new QueryClient({
@@ -44,6 +45,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <BrowserRouter
       future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
+      <ScrollRestoration />
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <App />

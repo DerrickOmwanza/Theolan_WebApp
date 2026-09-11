@@ -2659,5 +2659,78 @@ tests pass. Backend `node --check` clean on every changed file. Frontend
 `npm run build` clean.
 
 Not addressed here: the "page jumps to top on refresh" report from the same
-message — investigated separately, see below if resolved by the time this
-entry is read, or the backlog if still open.
+message — investigated separately, see #104 below.
+
+---
+
+### 104. Customer-facing pages jumped to the top on refresh, instead of staying put ✅
+
+Client, same message as #103: "when refreshing a frontend interface —
+customer facing, the immediate effect is that the page skips/moves to the
+top upon refresh, not to the footer."
+
+Grepped the codebase first for anything setting scroll position — nothing.
+No `window.scrollTo`, no `ScrollRestoration`, no `history.scrollRestoration`
+anywhere. That ruled out app code and pointed at the browser's own native
+scroll restoration (`history.scrollRestoration`, default `"auto"`) failing
+silently.
+
+**Verified empirically** against both a local dev frontend and production,
+using the Claude Browser tool: scrolled a content-heavy page (Gallery, ~58
+items) most of the way down, then did a genuine `window.location.reload()`
+(not an SPA route change) and read `window.scrollY` afterward. It was
+consistently `0`, confirming the report exactly. `history.scrollRestoration`
+read back `"auto"` (the browser's own default was in effect and failing) —
+this is not a case of some prior code disabling it.
+
+**Root cause:** this is an SPA. The browser's one native restore attempt
+happens early in the reload, while the page is still a loading skeleton —
+well short of the height needed to scroll to where the user was. By the
+time React Query's fetch resolves and the real content (and the page's true
+height) arrives, the browser has already made its one attempt and doesn't
+retry. The restore silently clamps to 0 and nothing else happens. This
+matches a well-known limitation of native scroll restoration in
+client-rendered apps with async data.
+
+**Fixed** with a small dedicated component,
+`frontend/src/components/ScrollRestoration.jsx`, mounted once in
+`main.jsx` (inside `<BrowserRouter>`, alongside `<App />`, so it lives for
+the whole app session rather than remounting per route):
+- Takes over from the browser: sets `history.scrollRestoration = "manual"`.
+- Saves `window.scrollY` to `sessionStorage`, keyed by pathname, on every
+  scroll (rAF-throttled).
+- On its own first mount only (a real page load, not an SPA route change —
+  guarded by a ref so it can never re-fire on later in-app navigation) reads
+  the saved value for the current path and retries restoring it — checking
+  whether the document is now tall enough to reach that offset — every
+  100ms for up to 5s, long enough to cover a normal load without hanging
+  indefinitely on, say, a Render cold start.
+
+**Caught in testing, not obvious from reading the code alone:** `styles/
+index.css` sets `html { scroll-behavior: smooth }` globally, for anchor-link
+navigation. A plain `window.scrollTo(0, y)` inherits that and animates —
+meaning every refresh would visibly scroll-animate from the top down to the
+saved position, which is arguably worse than the original bug. Fixed by
+calling `window.scrollTo({ top, left: 0, behavior: "instant" })` explicitly
+in the restore path only; anchor-link smooth-scrolling elsewhere is
+untouched.
+
+**Verified end-to-end** against the local dev frontend pointed at the
+production API: scrolled the Gallery page to `scrollY ≈ 5470` (near the
+footer, confirmed by screenshot), reloaded for real, and the page landed
+back at `scrollY = 5470` — footer visible on load, matching the client's own
+description of the desired behaviour. Also confirmed SPA in-app navigation
+(clicking a nav link) is untouched by this change: the restore effect only
+ever fires once, on the very first mount.
+
+**Noted, not fixed here (pre-existing, out of scope for this report):**
+clicking a link to a *different* page carries the current scroll offset
+over to the new page instead of resetting to its top — confirmed this
+already happened before this fix (no scroll-reset-on-navigate code existed
+anywhere in the app). The client only reported the refresh case. Candidate
+follow-up if it turns out to bother users: a small `useEffect` on route
+change that scrolls to top, keyed off `location.pathname`, careful not to
+fire on the very first mount (where `ScrollRestoration` above must win
+instead).
+
+Backend not touched. `npm run build` clean.
