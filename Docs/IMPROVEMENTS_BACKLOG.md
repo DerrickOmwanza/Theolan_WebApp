@@ -282,7 +282,17 @@ so an editable `order_line_items` table is needed. Renderer: `@react-pdf/rendere
 (pure JS — safe on the 1 GB VPS), never Puppeteer. Nothing built yet.
 BL-27 + BL-28 share the same rendering/storage/delivery plumbing — one epic.
 
-### BL-27 — Customer invoice (+ quotation PDF) generation & delivery  ·  P1  ·  L  ·  TODO
+### BL-27 — Customer invoice (+ quotation PDF) generation & delivery  ·  P1  ·  L  ·  IN PROGRESS
+
+**Data model + migration done and verified** (audit #93):
+`backend/src/constants/documents.js` + migration `20240101000021_create_order_documents.js`
+— `order_line_items`, `order_documents` (no VAT column), `document_counters` (for
+gapless numbering). Tested against a scratch DB running the real migration chain
+and the real `orders`/`users` tables: forward/rollback/forward clean, inserted a
+document matching the client's actual `Quote-2401` sample (totals matched
+exactly), all 3 CHECK/UNIQUE constraints correctly rejected bad data, cascade
+delete verified. Next: the line-items + document-generation service, the PDF
+template (`@react-pdf/renderer`), and the admin/customer UI.
 
 **What the client wants.** A formal invoice generated and delivered to the
 customer. The existing `Quotation PDF Generator Specification.docx` covers the

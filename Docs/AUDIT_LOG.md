@@ -2152,3 +2152,41 @@ differ.** Findings:
   scope questions for the client listed in the doc's Part C.
 
 No code yet — this is the design that BL-27/28 build against.
+
+---
+
+### 93. BL-27 data model + migration — built and verified against the real schema ✅
+
+Foundation for the documents feature: `backend/src/constants/documents.js` (single
+source for the type/status enums, `OQ-`/`OI-`/`OR-` number prefixes, `VAT_RATE = 0`,
+`formatDocumentNumber()`) and migration
+`20240101000021_create_order_documents.js` — three tables, per
+`Docs/DOCUMENTS_AND_REPORTS_SPEC.md`:
+
+- `order_line_items` — admin-editable free-text line items (description,
+  quantity, free-form unit, unit price, line total), FK CASCADE to `orders`.
+- `order_documents` — one row per generated document (type, gapless `number`,
+  status, `grand_total_kes`, notes, `pdf_url`, `created_by`). **No VAT column.**
+- `document_counters` — one row per type holding `last_number`, seeded at 0;
+  the service will increment it under `SELECT ... FOR UPDATE` (same locking
+  pattern as the payment code, CLAUDE.md rule 10) for gapless numbering.
+- `updated_at` triggers on all three.
+
+**Verified end-to-end against a local scratch database running the project's
+actual PostgreSQL 16, with the real `orders`/`users` tables** (not stubs):
+`migrate:latest` → 21/21 migrations clean → `migrate:rollback` (full batch,
+exercises every `down()` including the new one) → `migrate:latest` again, clean.
+Then, against the live schema: inserted a document + 2 line items matching the
+client's actual `Quote-2401` sample — totals matched exactly (`58,520.00`); the
+`updated_at` trigger fired on update; the counter-lock pattern incremented
+correctly; all three negative tests (bad `type`, duplicate `number`, negative
+money) were rejected by their CHECK/UNIQUE constraints as designed; deleting the
+parent order cascaded to both child tables while `document_counters` (not
+order-scoped) stayed untouched. Scratch database dropped after.
+
+(Getting to this point required resetting a lost local Postgres password —
+see the session transcript; unrelated to the schema itself.)
+
+`node --check` + backend lint clean (0 new errors, 18 pre-existing warnings).
+No service/route/UI yet — next slice is the line-items + document-generation
+service layer.
