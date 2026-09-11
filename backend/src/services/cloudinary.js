@@ -68,6 +68,20 @@ export const uploadVideo = async (file, options = {}) => {
   const uploadOptions = {
     resource_type: 'video',
     folder: options.folder || 'olan_aluminium/videos',
+    // 🔴 Cloudinary generates a re-encoded delivery derivative (browser-safe
+    // H.264/AAC/mp4) on-demand, the FIRST time anyone requests it — measured
+    // 11-24s for this app's gallery videos. Without this, that cold-start
+    // delay lands on whoever opens the video first (often the admin,
+    // seconds after upload), and looks exactly like a broken video: stuck at
+    // 0:00, no duration. `eager` + `eager_async: false` makes Cloudinary
+    // generate it now, synchronously, while the admin is already waiting on
+    // the upload itself — so every viewer afterwards gets an instant, cached
+    // response. MUST match the transformation string `getGalleryVideoSrc`
+    // (frontend/src/utils/galleryMedia.js) builds at delivery time exactly,
+    // or this warms a derivative nobody requests and the cold-start still
+    // happens on first view.
+    eager: [{ raw_transformation: 'vc_h264,ac_aac,f_mp4,q_auto' }],
+    eager_async: false,
     ...options
   };
 

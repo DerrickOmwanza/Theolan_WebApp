@@ -2495,3 +2495,58 @@ pause icon showing and the frame visibly changed — genuinely playing, not
 just displaying controls.
 
 Frontend lint + `npm run build` clean.
+
+---
+
+### 101. Root-caused #99/#100's real trigger: Cloudinary's cold-transcode delay, fixed at upload time ✅
+
+Client tried two more uploads (paste-own-Cloudinary-URL, then local file) and
+reported both still not playing. Checked the live DB: two new rows, both
+pointing at the same underlying video content, both structurally correct
+(`media_type: 'video'`, valid URL, `published: true`) — so, again, not a
+storage/detection bug. Curled the browser-facing derivative
+(`vc_h264,ac_aac,f_mp4,q_auto`) directly: **11–24 seconds** to generate on
+first request, every time, for a brand-new upload's unique public_id.
+
+**This is the actual recurring cause of both #99 and #100.** Cloudinary
+builds that browser-compatible derivative on-demand, the first time anyone
+requests it. Whoever opens the video within that ~10–25s window — almost
+always the admin, seconds after uploading — hits the cold generation and
+sees exactly what looks like a broken video (no duration, stuck at 0:00).
+Every #99/#100 fix so far addressed *display once ready*; nothing yet made
+it ready sooner.
+
+**Fixed at the source — `services/cloudinary.js` `uploadVideo()`:** added
+`eager: [{ raw_transformation: 'vc_h264,ac_aac,f_mp4,q_auto' }]` +
+`eager_async: false`. Cloudinary now generates that derivative
+*synchronously, during the upload call itself* — the admin is already
+waiting on the upload to finish, so the cost lands there once instead of on
+whoever views it first. The transformation string is written to match
+`getGalleryVideoSrc` (`frontend/src/utils/galleryMedia.js`) **exactly** — a
+mismatched string warms a derivative nobody requests, and the cold-start
+still happens on first view.
+
+**The pasted-URL path never calls `uploadVideo()`** (it just stores the URL
+verbatim), so it can't warm the cache the same way. Added a **best-effort,
+fire-and-forget** GET to the same derivative URL right after accepting a
+pasted Cloudinary video link, in `productController.js`'s
+`uploadGalleryPhoto` — never blocks the response, never fails the upload if
+it errors.
+
+**Trade-off, stated plainly:** a video upload now takes noticeably longer
+(the ~11–24s transcode happens inside the upload request instead of on the
+first viewer) — worth it, since the admin already waits for "Uploading…"
+regardless, and every viewer afterward gets an instant, cached response.
+**Risk noted, not solved today:** a slow connection + a larger video could
+push total upload time close to a proxy/request timeout; if uploads start
+timing out, the real fix is `eager_async: true` + a webhook or polling for
+"processing" status — bigger scope, deferred unless it actually bites.
+
+**Not independently verified against real Cloudinary** — this sandbox has
+no Cloudinary credentials, so the fix rests on `eager`/`eager_async` being a
+standard, well-documented Cloudinary upload feature, and on the
+transformation string matching the delivery code exactly. Needs confirming
+on the client's next real upload once deployed: it should take longer to
+upload, and then play instantly, immediately, the first time it's opened.
+
+Backend `node --check` + lint clean.

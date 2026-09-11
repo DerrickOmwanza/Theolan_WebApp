@@ -345,6 +345,25 @@ const ProductController = {
     // URL-only uploads default to mediaType 'image' — infer video from Cloudinary path
     mediaType = inferGalleryMediaType(imageUrl, mediaType);
 
+    // A pasted Cloudinary video URL never goes through uploadVideo() above,
+    // so it misses the eager-transform warm-up done there — it would hit the
+    // exact same cold-start delay (11-24s measured) on whoever opens it
+    // first. Fire-and-forget a request for the same derivative
+    // getGalleryVideoSrc will ask for at delivery time, so by the time
+    // anyone actually views it, Cloudinary likely already has it cached.
+    // Best-effort: never blocks the response or fails the upload if it errs.
+    if (mediaType === 'video' && !req.file && /\/video\/upload\//i.test(imageUrl)) {
+      const warmUrl = imageUrl.replace(
+        '/video/upload/',
+        '/video/upload/vc_h264,ac_aac,f_mp4,q_auto/'
+      );
+      fetch(warmUrl).catch((err) => {
+        logger.warn('Gallery video cache warm-up failed (non-blocking)', {
+          error: err.message
+        });
+      });
+    }
+
     // Create the gallery photo record
     const result = await ProductService.uploadGalleryPhoto(
       {
