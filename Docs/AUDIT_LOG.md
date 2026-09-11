@@ -2723,14 +2723,22 @@ description of the desired behaviour. Also confirmed SPA in-app navigation
 (clicking a nav link) is untouched by this change: the restore effect only
 ever fires once, on the very first mount.
 
-**Noted, not fixed here (pre-existing, out of scope for this report):**
-clicking a link to a *different* page carries the current scroll offset
-over to the new page instead of resetting to its top — confirmed this
-already happened before this fix (no scroll-reset-on-navigate code existed
-anywhere in the app). The client only reported the refresh case. Candidate
-follow-up if it turns out to bother users: a small `useEffect` on route
-change that scrolls to top, keyed off `location.pathname`, careful not to
-fire on the very first mount (where `ScrollRestoration` above must win
-instead).
+**Follow-up, same component, requested right after:** SPA navigation to a
+*different* page was carrying over the previous page's scroll offset
+instead of landing at the top — pre-existing, not introduced by the fix
+above (confirmed no scroll-reset-on-navigate code existed anywhere before
+this). Added a second effect to `ScrollRestoration.jsx`, keyed on
+`location.pathname`: scrolls to top (`behavior: "instant"`, same reasoning
+as above) on every path change **except** the very first one, which is a
+real page load and must be left to the restore effect — a ref
+(`isFirstPathRef`) guards that. The two effects don't race: the restore
+effect only ever runs once, guarded by its own `hasRestoredRef`, for
+whatever path was current at first mount.
+
+Verified in-browser end-to-end: scrolled Gallery to `scrollY = 5470`,
+clicked the Products nav link — landed at `scrollY = 0`. Then on Products,
+scrolled to `1000`, did a genuine reload — landed back at `1000`, confirming
+the two behaviours (reset on navigate, restore on refresh) coexist
+correctly. No console errors either way.
 
 Backend not touched. `npm run build` clean.

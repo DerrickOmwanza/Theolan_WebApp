@@ -11,11 +11,13 @@ import { useLocation } from "react-router-dom";
 // retrying while content is still growing fixes it.
 //
 // Only restores on a genuine full page load (this component's own first
-// mount) — not on every SPA route change, where landing at the top is the
-// existing, correct behaviour and must not change.
+// mount). Every SPA route change after that scrolls to top instead — see
+// the pathname effect below (audit #104 follow-up: this didn't happen at
+// all before, since nothing in the app ever reset scroll on navigate).
 export default function ScrollRestoration() {
   const location = useLocation();
   const hasRestoredRef = useRef(false);
+  const isFirstPathRef = useRef(true);
 
   useEffect(() => {
     if ("scrollRestoration" in history) {
@@ -72,6 +74,17 @@ export default function ScrollRestoration() {
     // Only ever run once, for the path present at first mount (a real load).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Scroll to top on every SPA route change — except the very first path,
+  // which is a real page load and must be left to the restore effect above
+  // (it may be mid-retry, restoring a refreshed page's saved position).
+  useEffect(() => {
+    if (isFirstPathRef.current) {
+      isFirstPathRef.current = false;
+      return;
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [location.pathname]);
 
   return null;
 }
