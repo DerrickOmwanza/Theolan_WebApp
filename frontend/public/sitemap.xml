@@ -4,7 +4,7 @@
   Every URL assumes theolanalumint.co.ke — until DNS resolves, search engines
   cannot fetch these. Change the domain here and in index.html together.
 -->
-<urlset xmlns="http://www.sitemap.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://theolanalumint.co.ke/</loc>
     <changefreq>monthly</changefreq>

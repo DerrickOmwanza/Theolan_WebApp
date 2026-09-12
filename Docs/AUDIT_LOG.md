@@ -3339,3 +3339,35 @@ dashboard's checkmarks:**
 
 The site is now genuinely reachable, functional, and secured at the actual
 business address a customer would type or find.
+
+---
+
+### 116. Sitemap had a real bug: wrong XML namespace, found by Google Search Console ✅
+
+Client submitted `sitemap.xml` to Search Console after verifying the
+domain (DNS TXT record, "Domain name provider" method). First submission
+showed `Couldn't fetch` — checked headers, `Content-Type`, and content with
+both a plain `curl` and one spoofing Googlebot's exact user-agent; all
+came back clean, so treated it as a stale first-attempt timing artifact
+(the DNS/SSL work had all landed within the same hour) and had the client
+resubmit rather than chase a phantom problem.
+
+**The resubmit surfaced a real, pre-existing bug the first check couldn't
+have caught:** "Sitemap can be read, but has errors — Incorrect namespace,"
+pointing at line 7, the `<urlset>` tag. `frontend/public/sitemap.xml`
+declared `xmlns="http://www.sitemap.org/schemas/sitemap/0.9"` — the
+official sitemap protocol namespace is `sitemaps.org` (plural), not
+`sitemap.org`. A one-character typo, present since this file was written,
+that a browser or `curl` will never flag (the XML is well-formed either
+way, and no traffic before now had a validator strict enough to notice) —
+found only because Google's own sitemap parser checks the declared
+namespace against its exact expected value.
+
+Fixed the single character. `npm run build` clean. This is a static file
+served directly by Vercel — no deploy step beyond the normal push-to-`main`
+auto-deploy already in place.
+
+Once Vercel picks this up, resubmitting in Search Console should move past
+"has errors" — all 9 URLs were already being discovered correctly even
+with the wrong namespace, so this was a validation-strictness issue, not a
+content or reachability one.
