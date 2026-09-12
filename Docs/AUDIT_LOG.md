@@ -3377,3 +3377,25 @@ pages discovered, no errors. Google Search Console setup is fully closed
 out — domain verified (DNS TXT), sitemap submitted and clean. Indexing
 itself now runs on Google's own schedule, outside anything this project
 controls.
+
+---
+
+### 117. Google Business Profile claimed and verified ✅
+
+Last item from the Cutover Inspection punch list. Client claimed and
+verified "The Olan Alum-int Ltd" on Google Business Profile — category
+"Glass & mirror shop," phone and location matching the site's own
+`LocalBusiness` JSON-LD (`index.html`). Verified instantly (no postcard
+wait needed for this account).
+
+Not this project's code to finish, but worth tracking since it was raised
+as part of the same SEO effort: profile strength shows incomplete (photos,
+full service list, description still to fill in) and the review-request
+link is available but unused until real customers are asked. Both are the
+client's own ongoing action, not a one-time setup step.
+
+This closes every item from the original readiness report's punch list
+that was actionable without further real-world waiting (DNS, PM2/Nginx,
+uptime monitor, dependency/security fixes, sitemap, Search Console, GBP).
+Remaining open items are all either standing (branded SMS sender ID) or
+inherently slow (Google indexing/ranking, accumulating real reviews).
