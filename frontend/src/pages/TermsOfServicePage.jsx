@@ -73,10 +73,10 @@ export default function TermsOfServicePage() {
           </p>
           <p className="text-cobalt-300 mt-2">
             <a
-              href="mailto:theolanalumint25@gmail.com"
+              href="mailto:info@theolanalumint.co.ke"
               className="hover:text-cobalt-500"
             >
-              theolanalumint25@gmail.com
+              info@theolanalumint.co.ke
             </a>
           </p>
         </div>

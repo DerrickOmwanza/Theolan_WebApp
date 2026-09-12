@@ -30,7 +30,7 @@ const CONTACT_INFO = [
       </svg>
     ),
     label: 'Email',
-    value: 'theolanalumint25@gmail.com',
+    value: 'info@theolanalumint.co.ke',
   },
   {
     icon: (

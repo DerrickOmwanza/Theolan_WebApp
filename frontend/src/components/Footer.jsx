@@ -69,18 +69,10 @@ export default function Footer() {
               <li>Near Umoja 2 basketball court, Embakasi West, Nairobi</li>
               <li>
                 <a
-                  href="mailto:theolanalumint25@gmail.com"
+                  href="mailto:info@theolanalumint.co.ke"
                   className="hover:text-cobalt-300"
                 >
-                  theolanalumint25@gmail.com
-                </a>
-              </li>
-              <li>
-                <a
-                  href="mailto:theolanaluminiumandglass@gmail.com"
-                  className="hover:text-cobalt-300 block"
-                >
-                  theolanaluminiumandglass@gmail.com
+                  info@theolanalumint.co.ke
                 </a>
               </li>
               <li>
