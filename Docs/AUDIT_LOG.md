@@ -3399,3 +3399,57 @@ that was actionable without further real-world waiting (DNS, PM2/Nginx,
 uptime monitor, dependency/security fixes, sitemap, Search Console, GBP).
 Remaining open items are all either standing (branded SMS sender ID) or
 inherently slow (Google indexing/ranking, accumulating real reviews).
+
+---
+
+### 118. Production data cleaned up: two months of test accounts and orders cleared, one admin login retained ✅
+
+Client wanted "a clean slate" and a single admin login ahead of real
+customers using the live site. This touched the **production** database
+directly — the one now actually serving traffic since the cutover — so
+treated with the same care as every infra change this session: investigate
+first, confirm scope explicitly, snapshot before writing, verify after.
+
+**Investigated before assuming anything.** Queried the real data rather
+than guess from memory: 2 admin accounts, 4 client accounts, 4 orders, 16
+bookings, 13 payment records, 23 products, 60 gallery photos. Checked which
+client accounts actually had orders/bookings attached, and it turned out
+almost everything traced back to one account — "John Murphy," phone
+`+254713211010` — which is the client's own phone number (matching the
+M-Pesa payment for the VPS earlier this session) under a fake test name.
+Two other accounts ("Fredrick Omondi" / "Fredrick Omondi Olang'") used the
+business's own published contact numbers and looked genuinely ambiguous —
+asked rather than assumed, and one of them turned out to be real, with a
+real upcoming booking.
+
+**Checked the actual foreign-key rules in the live schema before writing
+anything**, not recalled from memory — this caught a real blocker in
+advance: `gallery_photos.uploaded_by` has `NO ACTION` on delete, and the
+admin being removed had uploaded one gallery photo. Deleting that admin
+without handling it first would have either failed outright or (worse)
+silently left a gallery photo attributed to a deleted user. Reassigned it
+to the remaining admin as the first statement in the transaction.
+
+**Snapshotted the production branch before writing**
+(`pre-cleanup-2026-09-12-remove-test-accounts`) — a free, reversible safety
+net for an operation with no other undo.
+
+**Executed as one atomic transaction** (7 statements: reassign the gallery
+photo, delete the 13 test payments, delete the 4 test orders, delete the
+test-account users in dependency order, delete the extra admin) — all-or-
+nothing, verified with a fresh count query afterward rather than trusting
+a clean exit:
+
+| | Before | After |
+|---|---|---|
+| Admins | 2 | 1 (Derrick Omwanza) |
+| Clients | 4 | 1 (the one confirmed real) |
+| Orders | 4 | 0 |
+| Bookings | 16 | 1 |
+| Payments | 13 | 0 |
+| Products | 23 | 23 (untouched) |
+| Gallery photos | 60 | 60 (untouched, correctly attributed) |
+
+No code changed. This is a data-only entry, recorded here because the rest
+of this project's history lives in this file and a change of this size to
+production data belongs in that same record.
