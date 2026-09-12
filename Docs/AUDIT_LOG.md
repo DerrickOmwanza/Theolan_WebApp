@@ -3505,3 +3505,27 @@ reading the CSS:**
   trusting the first "it changed" signal).
 
 No backend involved. `npm run build` clean.
+
+---
+
+### 120. Password reset OTP boxes silently dropped a pasted code ✅
+
+Found while the client was actually resetting their own password (the
+login investigation two messages up — the account existed and was active,
+so the login failure was a genuine forgotten password, confirmed once
+reset worked). Copying the 6-digit code from the email and pasting it into
+the OTP boxes only kept the last digit — each box's `onChange` did
+`value.slice(-1)`, and nothing intercepted the paste to spread it across
+all six.
+
+`OtpPage.jsx` (signup phone verification) already solved this correctly.
+`ResetPasswordPage.jsx`'s OTP boxes were a separate, later implementation
+that never got the same fix. Copied the identical pattern: an `onPaste` on
+the first box strips non-digits, distributes up to 6 characters across the
+inputs, and focuses the last one filled. Added `autoComplete="one-time-
+code"` and per-box `aria-label`s to match `OtpPage.jsx` while touching this
+block anyway.
+
+Verified by dispatching a real `ClipboardEvent` in the browser (not just
+reading the code) — pasting "177308" filled all six boxes correctly,
+screenshotted to confirm visually too. `npm run build` clean.
