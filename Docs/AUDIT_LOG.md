@@ -3371,3 +3371,9 @@ Once Vercel picks this up, resubmitting in Search Console should move past
 "has errors" — all 9 URLs were already being discovered correctly even
 with the wrong namespace, so this was a validation-strictness issue, not a
 content or reachability one.
+
+**Confirmed after resubmission:** "Sitemap processed successfully," 9/9
+pages discovered, no errors. Google Search Console setup is fully closed
+out — domain verified (DNS TXT), sitemap submitted and clean. Indexing
+itself now runs on Google's own schedule, outside anything this project
+controls.
