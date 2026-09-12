@@ -43,6 +43,22 @@ export default function ResetPasswordPage() {
     if (value && index < 5) otpRefs.current[index + 1]?.focus();
   };
 
+  // Pasting the whole code (common when copying it from an email/SMS) into a
+  // maxLength={1} box otherwise keeps only its last character — the other
+  // digits are silently dropped. Same fix already used on OtpPage.jsx.
+  const handleOtpPaste = (e) => {
+    e.preventDefault();
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    const newOtp = ['', '', '', '', '', ''];
+    for (let i = 0; i < pasted.length; i++) {
+      newOtp[i] = pasted[i];
+    }
+    setOtpDigits(newOtp);
+    setValue('code', newOtp.join(''));
+    otpRefs.current[Math.min(pasted.length, 5)]?.focus();
+  };
+
   const onSubmit = async (data) => {
     const code = otpDigits.join('');
     if (code.length !== 6) {
@@ -86,6 +102,9 @@ export default function ResetPasswordPage() {
                 maxLength={1}
                 value={digit}
                 onChange={(e) => handleOtpChange(i, e.target.value)}
+                onPaste={i === 0 ? handleOtpPaste : undefined}
+                autoComplete="one-time-code"
+                aria-label={`Digit ${i + 1} of verification code`}
                 className="w-12 h-14 text-center text-xl font-mono bg-charcoal-700 border border-silver-600 rounded-md text-warmwhite focus:border-cobalt focus:ring-1 focus:ring-cobalt"
               />
             ))}
