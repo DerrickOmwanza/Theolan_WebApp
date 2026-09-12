@@ -3453,3 +3453,55 @@ a clean exit:
 No code changed. This is a data-only entry, recorded here because the rest
 of this project's history lives in this file and a change of this size to
 production data belongs in that same record.
+
+---
+
+### 119. Login/signup: the whole page scrolled away, header included — fixed ✅
+
+Client's own read of the live site: on both auth pages the entire page
+(logo/header included) scrolled together with the form, which felt
+unpolished on signup, and login — a genuinely short form — had no reason
+to scroll at all on any real screen size.
+
+**Root cause:** `AuthLayout.jsx` used `min-h-screen` with header, form, and
+footer flowing in one column — completely ordinary until the form was
+taller than the viewport, at which point everything scrolled as one unit,
+carrying the header off-screen with it. Same category of layout bug as the
+dashboards' original `min-w-0`/`min-h-0` gaps (audit #55) — a container
+that grows with its content instead of owning a fixed frame with one
+scrollable region inside it.
+
+**Fixed** by switching to the same shape already proven correct on
+`AdminLayout`/`ClientLayout`: `h-dvh overflow-hidden` on the shell, header
+and footer `flex-shrink-0` so they're never the thing that gets squeezed,
+and only `<main>` (`flex-1 min-h-0 overflow-y-auto`) scrolls. Vertical
+centering uses `my-auto` on the inner wrapper rather than `items-center` on
+the flex parent — deliberately, since centering an overflowing flex child
+is a well-known bug where the browser clips it from both ends instead of
+leaving it scrollable from the top; `my-auto` degrades cleanly to
+top-aligned-and-scrollable exactly when content doesn't fit.
+
+**Verified empirically, both pages, mobile and desktop — not assumed from
+reading the CSS:**
+- Login: zero scroll (`main.scrollHeight === main.clientHeight`) confirmed
+  from 1366×768 down to 360×600 — the realistic low end for a phone in
+  portrait. One follow-up trim was needed to get there: `main`'s own
+  padding was cut from a flat `py-8` to `py-4 sm:py-8`, closing a 12px gap
+  found by measuring the actual overflow at the tightest size tested
+  rather than guessing at spacing.
+- Signup: header and footer confirmed to stay visually pinned while
+  scrolling through the form on both a phone-sized and laptop-sized
+  viewport — screenshotted mid-scroll to confirm, not inferred from the
+  CSS alone.
+- Checked and disclosed the honest limit rather than hidden: extreme
+  phone-landscape heights (well under 400px) still fall back to an
+  internal scroll on login specifically, since the header alone doesn't
+  leave enough room otherwise. Accepted as a reasonable degradation for a
+  rare orientation to log in from, rather than shrinking the logo or type
+  to chase a case that's unlikely to matter in practice.
+- Confirmed live on production against the actual deployed bundle (not the
+  previous one — the first propagation check caught a stale cached bundle
+  before the real one had rolled out, worth re-checking rather than
+  trusting the first "it changed" signal).
+
+No backend involved. `npm run build` clean.
