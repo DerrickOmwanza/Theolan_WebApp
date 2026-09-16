@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+    <!-- No <link rel="icon"> existed at all before this, so browsers fell
+         back to requesting /favicon.ico directly — which Vercel's SPA
+         rewrite intercepts and serves index.html for (200 OK, but it's the
+         HTML page, not an image). That's why Google's search result and
+         every browser tab showed a generic globe instead of the logo. -->
+    <link rel="icon" type="image/png" href="/images/logo.png" />
+    <link rel="apple-touch-icon" href="/images/logo.png" />
+
     <!-- ============================================================
          SEO — see Docs/AUDIT_LOG.md #60
 
