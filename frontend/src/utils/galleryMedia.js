@@ -54,3 +54,34 @@ export function getGalleryVideoPoster(url) {
   // request video bytes through an <img> element and produces a blank tile.
   return posterUrl.replace(/\.(mp4|webm|mov|avi|mkv)(\?.*)?$/i, ".jpg$2");
 }
+
+const CLOUDINARY_IMAGE = /\/image\/upload\//i;
+// A delivery transformation such as `w_800,c_fill` or `f_auto,q_auto` sitting
+// straight after /upload/. A version segment (v1783555407) never matches.
+const HAS_TRANSFORM = /\/image\/upload\/[a-z]{1,3}_[^/]+\//i;
+
+/**
+ * Display-size delivery URL for a Cloudinary IMAGE (audit #126).
+ *
+ * Uploads are stored at whatever size the admin's phone or camera produced —
+ * often 3–8 MB — and were delivered as-is into slots a few hundred pixels wide.
+ * This asks Cloudinary for a copy no wider than `width` (c_limit never
+ * upscales), in the best format the browser supports (f_auto: WebP/AVIF) at
+ * automatic quality. Cloudinary builds it once and caches it.
+ *
+ * DISPLAY ONLY. Never write the result back to the database or into an edit
+ * form — those must keep the original URL. Anything that is not a plain
+ * Cloudinary image URL (local paths, videos, URLs that already carry a
+ * transformation) is returned unchanged, so it is always safe to wrap.
+ *
+ * @param {string} url
+ * @param {number} width  widest size it will be shown at, in CSS px × ~2 for phones
+ */
+export function getGalleryImageSrc(url, width = 800) {
+  if (!url || !url.includes("res.cloudinary.com")) return url;
+  if (!CLOUDINARY_IMAGE.test(url) || HAS_TRANSFORM.test(url)) return url;
+  return url.replace(
+    "/image/upload/",
+    `/image/upload/f_auto,q_auto,w_${width},c_limit/`,
+  );
+}

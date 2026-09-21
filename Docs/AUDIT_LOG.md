@@ -3791,3 +3791,51 @@ one last time, then stop. That transition was observed, not assumed.
   (existing behaviour) — that dead URL is now cached as long as the header
   says. It was already broken; a reload fetches the fresh `index.html`.
 - `vitest` is not installed in this checkout, so no unit tests were run.
+
+---
+
+### 126. Uploaded (Cloudinary) images were delivered at full upload size — now requested at display size ✅
+
+Follow-up to #125, which listed it as not done. **Scope correction:** all 23 products
+use bundled `/media/` photos (handled in #125); the Cloudinary images are the
+**gallery** — 58 items, all on Cloudinary — plus any product photo an admin uploads
+later.
+
+**Cause.** `uploadImage` applies `quality: auto` but never resizes, so a photo is
+stored, and delivered, at whatever size the admin's phone/camera produced, then
+squeezed into a ~400px tile.
+
+**Fix (frontend, display only).** `getGalleryImageSrc(url, width)` in
+`utils/galleryMedia.js` inserts `f_auto,q_auto,w_<n>,c_limit` after `/image/upload/`:
+best format the browser supports (WebP/AVIF), automatic quality, no wider than
+`width`, never upscaled. 800 for grid/featured tiles and product photos (2× a phone
+screen), 1600 for the lightbox. Used in `ImageGalleryItem`, `FeaturedProjects`, the
+`GalleryPage` lightbox, and — as a fallback after the bundled-photo map — in
+`utils/catalogueImage.js`. Passes through unchanged: local paths, videos (posters
+already had their own transform), other hosts, and URLs that already carry a
+transformation. **Never written back:** the admin forms keep the original
+`image_url` (audit #10, #40 — a form must not send altered fields).
+
+**Measured on the live data (57 gallery photos, all returned 200):** 7.18 MB →
+2.86 MB (**60% smaller**). That is a modest gain *today*, because the existing
+uploads were already small (largest original 270 KB). The larger benefit is
+protection: a 4–8 MB phone photo uploaded tomorrow is now delivered at ~50–100 KB
+instead of 4–8 MB, with no change to how the admin uploads.
+
+**Verified locally against the real API:** all 20 gallery photos requested with
+the transform and painted, none wider than 800px; the lightbox requested `w_1600`
+and displayed at the source's own 728px (`c_limit` does not upscale). Helper checked
+for plain, already-transformed, video, local, other-host, empty and undefined
+inputs. Production check recorded below.
+
+**Caveats.**
+- Depends on Cloudinary allowing on-the-fly transformations (it does on this
+  account — every transformed URL returned 200). If "strict transformations" were
+  ever enabled on the Cloudinary account, these URLs would return 401 and images
+  would break; the fix would be to allow `f_auto,q_auto,w_*,c_limit`.
+- First view of each size makes Cloudinary generate it (slightly slower once, then
+  cached at their CDN). Each distinct transformation counts against Cloudinary's
+  free-tier transformation quota — see `HANDOVER_OPERATIONS.md`; two sizes per
+  photo is small for 58 photos.
+- Not addressed: the admin gallery/product pages still show the original URL in
+  their small thumbnails.

@@ -8,6 +8,7 @@ import {
   isGalleryVideo,
   getGalleryVideoSrc,
   getGalleryVideoPoster,
+  getGalleryImageSrc,
 } from "../utils/galleryMedia.js";
 
 export default function FeaturedProjects() {
@@ -83,7 +84,7 @@ export default function FeaturedProjects() {
                     </div>
                   ) : (
                     <img
-                      src={photo.image_url}
+                      src={getGalleryImageSrc(photo.image_url, 800)}
                       alt={photo.project_name || "Project photo"}
                       className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500"
                       loading="lazy"

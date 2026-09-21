@@ -18,6 +18,7 @@ import useDocumentTitle from "../hooks/useDocumentTitle.js";
 import {
   isGalleryVideo,
   getGalleryVideoSrc,
+  getGalleryImageSrc,
 } from "../utils/galleryMedia.js";
 
 // Note: LOCATIONS array reserved for future location-based filtering
@@ -500,7 +501,7 @@ export default function GalleryPage() {
                   </video>
                 ) : (
                   <img
-                    src={allPhotos[lightboxIndex].image_url}
+                    src={getGalleryImageSrc(allPhotos[lightboxIndex].image_url, 1600)}
                     alt={allPhotos[lightboxIndex].project_name || "Project photo"}
                     className="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl"
                     loading="eager"

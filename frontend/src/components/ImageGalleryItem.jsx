@@ -2,6 +2,7 @@ import {
   isGalleryVideo,
   getGalleryVideoSrc,
   getGalleryVideoPoster,
+  getGalleryImageSrc,
 } from "../utils/galleryMedia.js";
 
 function PlayIcon() {
@@ -60,7 +61,7 @@ export default function ImageGalleryItem({ photo, onClick }) {
             </div>
           ) : (
             <img
-              src={photo.image_url}
+              src={getGalleryImageSrc(photo.image_url, 800)}
               alt={photo.project_name || photo.description || "Project photo"}
               className="w-full h-48 sm:h-56 object-cover group-hover:scale-105 transition-transform duration-500"
               loading="lazy"
