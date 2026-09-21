@@ -3969,4 +3969,14 @@ admin could not change it.
 - The strip is hidden entirely when nothing is featured (existing behaviour) — an admin
   who unticks all six removes the section from the page.
 - Public gallery responses are cached ~15 s, so a change can take that long to appear.
-- Production deploy and post-deploy check are recorded below.
+
+**Deployed and verified on production.** Backend: `deploy.sh` ran migration 22 and
+the health check passed. Before the deploy I recorded the six IDs the live strip
+showed; after it, `featured=true` returned the **same six IDs in the same order**
+(backfill did what it promised — nothing visibly changed). Counts: featured 6 +
+not-featured 52 = 58 total; `featured=banana` → 400; unauthenticated PATCH → 401.
+Frontend (Vercel): the live page requests `featured=true` for the strip and
+`featured=false` for the grid; 6 clickable cards; **0 photos in common** between the
+strip and the 16 grid tiles; clicking card 2 opened the lightbox as "Image 2 of 6"
+showing that card's photo. The admin UI was not exercised on the live site (no admin
+session used) — see above.
