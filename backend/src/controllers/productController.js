@@ -1,4 +1,5 @@
 import Joi from 'joi';
+import fs from 'fs';
 import path from 'path';
 import { QuoteService, ProductService, inferGalleryMediaType } from '../services/productService.js';
 import ProductModel from '../models/productModel.js';
@@ -213,6 +214,24 @@ const adminProductsQuerySchema = Joi.object({
 /**
  * Validate request data against a Joi schema.
  */
+/**
+ * Delete the temp file multer wrote for a request that is being refused.
+ *
+ * Multer has already saved the upload to disk before any controller runs, and the
+ * only cleanup is in the upload branch's `finally`. A request rejected EARLIER
+ * (bad fields, featured cap reached) never reaches it, and would leave the file
+ * — up to 50 MB for a video — in uploads/ for good. Audit #128.
+ */
+const discardTempFile = (file) => {
+  try {
+    if (file?.path && fs.existsSync(file.path)) {
+      fs.unlinkSync(file.path);
+    }
+  } catch (err) {
+    logger.warn('Failed to cleanup temp file', { filePath: file?.path, error: err.message });
+  }
+};
+
 const validate = (schema, data) => {
   const { error, value } = schema.validate(data, { abortEarly: false, stripUnknown: true });
   if (error) {
@@ -287,12 +306,18 @@ const ProductController = {
    */
   uploadGalleryPhoto: asyncHandler(async (req, res) => {
     // Validate the form fields (image_url is now optional since file upload is allowed)
-    const data = validate(uploadGallerySchema, req.body);
-
-    // Reject BEFORE uploading: the service repeats this check, but by then the
-    // file is already on Cloudinary and a refusal would leave it orphaned.
-    if (data.featured) {
-      await ProductService.assertFeaturedCapacity();
+    // Refuse BEFORE uploading: the service repeats the cap check, but by then the
+    // file is already on Cloudinary and a refusal would leave it orphaned. Every
+    // refusal here also discards the temp file multer already wrote.
+    let data;
+    try {
+      data = validate(uploadGallerySchema, req.body);
+      if (data.featured) {
+        await ProductService.assertFeaturedCapacity();
+      }
+    } catch (error) {
+      discardTempFile(req.file);
+      throw error;
     }
 
     let imageUrl = data.image_url;

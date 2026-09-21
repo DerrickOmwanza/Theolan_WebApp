@@ -3980,3 +3980,48 @@ Frontend (Vercel): the live page requests `featured=true` for the strip and
 strip and the 16 grid tiles; clicking card 2 opened the lightbox as "Image 2 of 6"
 showing that card's photo. The admin UI was not exercised on the live site (no admin
 session used) — see above.
+
+---
+
+### 129. Automated tests for the featured cap — and they found a bug in #128 ✅
+
+Follow-up to #128, whose verification was ad-hoc (scratch database, HTTP, browser) and
+left nothing behind that would catch a regression.
+
+**Tests.** `backend/tests/galleryFeatured.test.js` — 27 tests, no database needed
+(the repo's suites don't use one): the service runs with `ProductModel` stubbed, the
+model runs against a fake knex builder that records its `where` calls, the
+controller runs with a fake `req/res/next` and a mocked Cloudinary module (jest ESM:
+`jest.unstable_mockModule`). They pin: the cap is 6 and equals the frontend's
+`FEATURED_LIMIT` (read from the hook file, so the two cannot drift); refusal at and
+above the cap with a 400 and the readable message; a photo being re-saved excludes
+itself; un-featuring and edits that don't touch `featured` never hit the cap;
+an over-cap upload creates nothing and reaches Cloudinary **never**; the featured
+filter is tri-state (`false` ≠ "no filter") on **both** the rows and the count query;
+`featured` survives the Joi schemas (rule 7); `"true"` as a string, as FormData sends it,
+is converted.
+
+**Do they actually fail when the code breaks?** Checked by mutation: 11 deliberate bugs
+were introduced one at a time into the real code — falsiness check instead of
+`!== undefined`, `>` instead of `>=`, no self-exclusion, upload skipping the check,
+checking the cap when un-featuring, count query unfiltered, cap changed to 7, cleanup
+removed, early check removed, `featured` dropped from each Joi schema — and each was
+caught by at least one test; the files were restored after each run and confirmed clean.
+
+**The bug they found (in my #128 change).** Writing the controller test showed that the
+upload handler's early cap check (added so a refusal happens *before* the Cloudinary
+upload) threw **before** the `try/finally` that deletes the temp file. Multer has already
+saved the upload to `backend/uploads/` by then, so every refused featured upload left its
+file (up to 50 MB for a video) on the VPS disk. The `validate(...)` call directly above
+had the same leak for any invalid form — pre-existing. Fixed with a small
+`discardTempFile()` helper wrapping both; two tests cover it (cap refusal, invalid
+fields) and fail if the call is removed.
+
+**Not covered / caveats.**
+- The fake knex builder proves the right `where` calls are made, not that Postgres
+  executes them as intended; that was verified separately against a real database in #128.
+- The frontend has no tests here (vitest is not installed in this checkout), so the
+  strip/grid/lightbox behaviour remains verified by browser testing only.
+- **Same leak still exists in `createProduct`** (validation runs before its temp-file
+  cleanup). Not touched here; flagged as a separate task.
+- Full backend suite: 100 tests in 7 suites pass.
