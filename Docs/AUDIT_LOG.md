@@ -3621,3 +3621,57 @@ scripts were wrong along the way (one tested an in-page URL change that the form
 never re-reads; one navigated away before returning its result) — both were
 redone properly rather than counted. Not done: other homepage cards still go to
 the product catalogue, since they are real product categories.
+
+---
+
+### 123. Quotation/invoice logo was too small to read — improved, but the real fix needs the client's original file ✅ (partial)
+
+Client feedback: the logo on quotations and invoices "is not that clear."
+
+**Diagnosis, from rendering the actual documents rather than guessing.** Built
+sample quotation/invoice PDFs through the real template and viewed them at
+zoom. The logo was drawn in a 44pt box beside an ~105pt-tall company block, so
+it read as a small smudge and its wordmark ("THE OLAN / ALUM-INT LTD") was
+unreadable. Two compounding causes:
+1. **Only 47% of the logo file is artwork.** The file is 206×206 but the art
+   is 137×145px; the rest is transparent padding — so the 44pt box showed a
+   mark only ~30pt wide.
+2. **The source itself is 206px.** Every version in git history (June onward,
+   both the `.jpg` and `.png`) is 206×206, so a larger original has never been
+   in this project. No amount of code can add detail that was never supplied.
+
+**Fixed as far as the source allows.** Added `backend/src/assets/logo-document.png`
+— the same logo with the padding trimmed and upscaled 3× (Lanczos + light
+sharpen; 429×453) — and draw it 84pt tall, matching the company block's
+height. The box is sized from the file's own PNG header, so replacing the file
+with a true high-resolution logo of any aspect ratio needs no code change. The
+original `logo.png` is untouched. Wordmark now legible; edges are still
+somewhat soft because the source is. Cost: PDFs grew from ~35KB to ~179KB
+(fine for an email attachment).
+
+**Same commit, my miss from earlier:** the header still printed both raw Gmail
+addresses even though the decision was "use info@ everywhere" — my earlier
+sweep covered the frontend only. Now `info@theolanalumint.co.ke`. Other backend
+hits (`emailService`, `contactService`) are only fallbacks for env vars that
+are set correctly in production, so left alone.
+
+**Quotations, invoices and receipts share one template**, so all three are
+fixed by this. **Not touched, deliberately:** 3 documents already emailed to
+customers (`OQ-0001`, `OI-0001`, `OI-0002`) keep the frozen Cloudinary copy
+they were sent with — issued records shouldn't be silently rewritten. The 4
+drafts/void regenerate on demand and pick up the new look. Re-issue if the
+client wants new-looking copies.
+
+**Verified, including production.** Rendered before/after through the real
+template and compared at zoom; invoice checked too; full backend suite 73/73.
+Deployed to the VPS (`deploy.sh`, health check passed) and then rendered a
+quotation *with the code running on the VPS* — identical output, byte-for-byte
+the same file size as local. Test tooling notes: my first PDF rasteriser
+(pdfjs + @napi-rs/canvas) segfaulted, so I viewed PDFs with PDF.js in the
+browser pane instead; temporary render script removed from the repo and from
+the server afterwards.
+
+**Still open — needs the client:** the original logo as a vector (`.svg`,
+`.ai`, `.eps`, or a PDF) or a PNG at least ~1000px wide, from whoever designed
+it. That is the only way to get truly crisp results, in documents *and* on the
+website (whose header logo and favicon come from the same 206px file).
