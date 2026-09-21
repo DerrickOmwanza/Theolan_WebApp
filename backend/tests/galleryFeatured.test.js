@@ -19,7 +19,6 @@
 // @jest/globals rather than being injected.)
 
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { jest } from '@jest/globals';
@@ -347,45 +346,41 @@ const invoke = (handler, req) =>
     handler(req, res, (err) => resolve({ err }));
   });
 
-// The temp file multer would have written for an uploaded image.
-const makeTempUpload = () => {
-  const filePath = path.join(os.tmpdir(), `featured-test-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`);
-  fs.writeFileSync(filePath, 'not really a jpeg');
-  return { path: filePath, mimetype: 'image/jpeg', originalname: 'photo.jpg', size: 17 };
-};
+// What multer would leave on req.file. Removing the temp file is the upload
+// middleware's job, covered in uploadCleanup.test.js — not asserted here.
+const fakeUploadedFile = () => ({
+  path: 'uploads/image-0-0.jpg',
+  mimetype: 'image/jpeg',
+  originalname: 'photo.jpg',
+  size: 17
+});
 
 describe('ProductController.uploadGalleryPhoto — refusals happen before the upload', () => {
   const admin = { id: 'admin-1' };
 
-  it('refuses a featured file upload at the cap: nothing sent to Cloudinary, temp file deleted', async () => {
+  it('refuses a featured file upload at the cap before anything is sent to Cloudinary', async () => {
     stubModel({ countFeaturedGalleryPhotos: recorder(MAX_FEATURED_GALLERY) });
-    const file = makeTempUpload();
-
     // `featured` arrives as the STRING "true" — that is what FormData sends.
     const { err } = await invoke(ProductController.uploadGalleryPhoto, {
       body: { category: 'doors', published: 'true', featured: 'true' },
-      file,
+      file: fakeUploadedFile(),
       user: admin
     });
 
     expect(err).toBeInstanceOf(ValidationError);
     expect(err.message).toMatch(/only 6 projects can be featured/i);
     expect(cloudinaryCalls).toHaveLength(0); // would be an orphaned upload
-    expect(fs.existsSync(file.path)).toBe(false); // would be a leaked temp file
   });
 
-  it('also deletes the temp file when the form fields are invalid', async () => {
-    const file = makeTempUpload();
-
+  it('uploads nothing when the form fields are invalid', async () => {
     const { err } = await invoke(ProductController.uploadGalleryPhoto, {
       body: { category: 'not-a-category' },
-      file,
+      file: fakeUploadedFile(),
       user: admin
     });
 
     expect(err).toBeInstanceOf(ValidationError);
     expect(cloudinaryCalls).toHaveLength(0);
-    expect(fs.existsSync(file.path)).toBe(false);
   });
 
   it('creates a featured photo from a pasted URL when there is room', async () => {

@@ -4025,3 +4025,50 @@ fields) and fail if the call is removed.
 - **Same leak still exists in `createProduct`** (validation runs before its temp-file
   cleanup). Not touched here; flagged as a separate task.
 - Full backend suite: 100 tests in 7 suites pass.
+
+---
+
+### 130. Uploaded temp files leaked on any early exit — fixed at the root, in the upload middleware ✅
+
+Follow-up to #129, which found the leak in the gallery handler and flagged the same
+pattern in product creation.
+
+**Cause.** multer writes every upload to `backend/uploads/` **before** a controller
+runs, and cleanup was each controller's own job — but only from where *its* `try/finally`
+began. Any exit before that point left the file on the VPS disk for good (up to 50 MB for
+a video; nothing ever prunes that folder). Reproduced on the unfixed code, over real HTTP:
+- `createProduct`: invalid form → **leaked**
+- `updateProduct`: product not found → **leaked** (the not-found check runs first)
+- `updateProduct`: invalid form → **leaked**
+- any handler that throws after multer → **leaked**
+- gallery upload refusals → already patched per-handler in #129
+
+Patching handler by handler (what #129 did) only postpones the next one.
+
+**Fix.** `uploadMiddleware.js` gains `removeTempFilesWhenDone`, composed into
+`uploadSingleFile` / `uploadMultipleFiles`: it deletes `req.file` / `req.files` on the
+response's `close` event — which fires whether the request succeeded, failed, crashed or
+the client disconnected. Nothing is deleted before the response ends, so a handler can
+still read the file while it works; handlers that delete it themselves once uploaded are
+unaffected (a second delete is a no-op). The `discardTempFile()` helper added to the
+gallery handler in #129 is **removed** — one mechanism, not two. Route files are unchanged.
+
+**Tests.** `backend/tests/uploadCleanup.test.js` — 8 tests through the **real** multer
+middleware and the **real** controllers over HTTP (supertest); only the database and
+Cloudinary are faked, and the assertion is on what is actually in `backend/uploads/`.
+Run first against the unfixed code, as predicted: the 4 early-exit cases failed (leak
+reproduced) and the gallery/success/no-file cases passed. With the fix: 8/8. Covers the
+six leak paths above, the success path (the file is on disk when Cloudinary is called
+**and after a wait**, and gone afterwards), and a request with no file. Mutation-checked:
+removing the middleware, deleting immediately instead of at response end, and deleting the
+wrong path were each caught. The two #129 controller tests that asserted file deletion now
+assert what the controller still owns (refuse before uploading anything). Full backend
+suite: 108 tests, 8 suites, all passing.
+
+**Not covered / caveats.**
+- Auth is skipped in the test app (it runs before multer on the real routes).
+- A client aborting mid-upload is covered by the `close` event by design but is not
+  simulated in a test.
+- **Files already leaked before this fix are not cleaned up** — see the VPS check below.
+- A separate, pre-existing gap: if a product save fails *after* its image reached
+  Cloudinary, that image is orphaned in Cloudinary. Not touched.
