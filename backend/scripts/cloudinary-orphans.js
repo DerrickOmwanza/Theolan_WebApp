@@ -14,7 +14,13 @@
  *   node scripts/cloudinary-orphans.js                    # REPORT ONLY (the default)
  *   node scripts/cloudinary-orphans.js --json=orphans.json   # also write the list to a file
  *   node scripts/cloudinary-orphans.js --min-age-hours=24    # ignore anything newer (default 1)
+ *   node scripts/cloudinary-orphans.js --prefix=theolan/     # only assets whose id starts with this
  *   node scripts/cloudinary-orphans.js --delete --yes        # actually delete the images/videos listed
+ *   (combine them: --prefix=theolan/ --delete --yes deletes only that subset)
+ *
+ * On the production server prefix the command with
+ *   NODE_OPTIONS=--no-network-family-autoselection
+ * exactly as deploy/deploy.sh does, or the database connection times out.
  *
  * SAFETY:
  *  - Report-only unless BOTH --delete and --yes are given.
@@ -43,6 +49,7 @@ const value = (name, fallback) => {
 const DO_DELETE = flag('delete') && flag('yes');
 const MIN_AGE_HOURS = Number(value('min-age-hours', '1'));
 const JSON_OUT = value('json', null);
+const PREFIX = value('prefix', '');
 
 const mb = (bytes) => `${(bytes / 1048576).toFixed(2)} MB`;
 
@@ -96,6 +103,7 @@ const main = async () => {
 
   // --- Orphans ---
   const orphans = findOrphans(listed, referenced, { minAgeMs: MIN_AGE_HOURS * 3600 * 1000 })
+    .filter((o) => o.public_id.startsWith(PREFIX))
     .sort((a, b) => b.bytes - a.bytes);
 
   const byType = {};
@@ -105,7 +113,7 @@ const main = async () => {
     byType[o.resource_type].bytes += o.bytes;
   }
 
-  console.log(`ORPHANS (nothing in the database points at them, older than ${MIN_AGE_HOURS}h):`);
+  console.log(`ORPHANS (nothing in the database points at them, older than ${MIN_AGE_HOURS}h${PREFIX ? `, id starts with "${PREFIX}"` : ''}):`);
   if (orphans.length === 0) {
     console.log('  none\n');
   } else {
