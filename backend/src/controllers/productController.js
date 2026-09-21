@@ -83,6 +83,10 @@ const galleryQuerySchema = Joi.object({
     .valid(...FINISHES)
     .optional(),
   search: Joi.string().trim().max(200).allow('').optional(),
+  // true → only featured, false → only NOT featured, omitted → both. Before
+  // audit #128 this was missing, so the strip's `featured=true` was silently
+  // stripped and it received the newest six of everything.
+  featured: Joi.boolean().optional(),
   limit: Joi.number().integer().min(1).max(1000).default(20),
   offset: Joi.number().integer().min(0).default(0)
 });
@@ -127,7 +131,8 @@ const uploadGallerySchema = Joi.object({
   project_name: Joi.string().trim().max(255).allow('', null).optional(),
   location: Joi.string().trim().max(255).allow('', null).optional(),
   description: Joi.string().trim().max(2000).allow('', null).optional(),
-  published: Joi.boolean().optional().default(true)
+  published: Joi.boolean().optional().default(true),
+  featured: Joi.boolean().optional().default(false)
 });
 
 /**
@@ -153,7 +158,8 @@ const updateGallerySchema = Joi.object({
   project_name: Joi.string().trim().max(255).allow('', null).optional(),
   location: Joi.string().trim().max(255).allow('', null).optional(),
   description: Joi.string().trim().max(2000).allow('', null).optional(),
-  published: Joi.boolean().optional()
+  published: Joi.boolean().optional(),
+  featured: Joi.boolean().optional()
 });
 
 const createProductSchema = Joi.object({
@@ -282,6 +288,12 @@ const ProductController = {
   uploadGalleryPhoto: asyncHandler(async (req, res) => {
     // Validate the form fields (image_url is now optional since file upload is allowed)
     const data = validate(uploadGallerySchema, req.body);
+
+    // Reject BEFORE uploading: the service repeats this check, but by then the
+    // file is already on Cloudinary and a refusal would leave it orphaned.
+    if (data.featured) {
+      await ProductService.assertFeaturedCapacity();
+    }
 
     let imageUrl = data.image_url;
     let mediaType = 'image';

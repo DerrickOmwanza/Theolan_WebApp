@@ -14,6 +14,14 @@ export const inferGalleryMediaType = (imageUrl, storedType = 'image') => {
   return storedType || 'image';
 };
 
+/**
+ * The Featured Projects strip shows at most this many photos, so at most this
+ * many may be featured. Enforced here (not silently truncated on read) so every
+ * featured photo is actually shown and the gallery grid can safely leave the
+ * featured ones out of its own list. Audit #128.
+ */
+export const MAX_FEATURED_GALLERY = 6;
+
 const mapGalleryPhoto = (p) => ({
   id: p.id,
   category: p.category,
@@ -23,6 +31,7 @@ const mapGalleryPhoto = (p) => ({
   description: p.description,
   image_url: p.image_url,
   published: p.published,
+  featured: p.featured,
   uploaded_at: p.created_at,
   media_type: inferGalleryMediaType(p.image_url, p.media_type)
 });
@@ -212,6 +221,21 @@ const ProductService = {
   },
 
   /**
+   * Throw a readable error if featuring one more photo would exceed the strip's
+   * capacity. `excludeId` is the photo being edited, so it never counts itself.
+   * Counts drafts too: a featured draft would otherwise become the seventh the
+   * moment it is published.
+   */
+  assertFeaturedCapacity: async (excludeId = null) => {
+    const others = await ProductModel.countFeaturedGalleryPhotos(excludeId);
+    if (others >= MAX_FEATURED_GALLERY) {
+      throw new ValidationError(
+        `Only ${MAX_FEATURED_GALLERY} projects can be featured at once. Untick one of the featured projects first.`
+      );
+    }
+  },
+
+  /**
    * Get ALL gallery photos (published + draft) for the admin view. Not
    * cached (see routes/products.js — no publicShortCache here) and includes
    * drafts, unlike the public getGallery above.
@@ -244,7 +268,11 @@ const ProductService = {
    * @returns {Promise<Object>} Created photo record
    */
   uploadGalleryPhoto: async (data, adminId, mediaType = 'image') => {
-    const { image_url, category, finish, project_name, location, description, published } = data;
+    const { image_url, category, finish, project_name, location, description, published, featured } = data;
+
+    if (featured === true) {
+      await ProductService.assertFeaturedCapacity();
+    }
 
     const photo = await ProductModel.createGalleryPhoto({
       image_url,
@@ -254,6 +282,7 @@ const ProductService = {
       location: location || null,
       description: description || null,
       published,
+      featured: featured === true,
       uploaded_by: adminId,
       media_type: mediaType
     });
@@ -274,6 +303,7 @@ const ProductService = {
         category: photo.category,
         project_name: photo.project_name,
         published: photo.published,
+        featured: photo.featured,
         media_type: photo.media_type
       }
     };
@@ -362,6 +392,12 @@ const ProductService = {
       payload.finish = null;
     }
 
+    // Excluding this photo: re-saving one that is already featured must not
+    // count against itself.
+    if (payload.featured === true) {
+      await ProductService.assertFeaturedCapacity(photoId);
+    }
+
     const updated = await ProductModel.updateGalleryPhoto(photoId, payload);
     if (!updated) {
       throw new NotFoundError('Gallery photo not found');
@@ -383,6 +419,7 @@ const ProductService = {
         location: updated.location,
         description: updated.description,
         published: updated.published,
+        featured: updated.featured,
         media_type: updated.media_type
       }
     };

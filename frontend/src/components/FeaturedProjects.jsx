@@ -1,8 +1,8 @@
 // Featured Projects Component
-// 2x3 Grid layout - Admin controls which images are featured via backend
+// 2x3 Grid layout. The admin ticks "Featured" on a gallery photo (audit #128);
+// before that the flag did not exist and this showed the six newest photos.
 
-import { useQuery } from "@tanstack/react-query";
-import { productApi } from "../services/api.js";
+import useFeaturedGallery, { FEATURED_LIMIT } from "../hooks/useFeaturedGallery.js";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import {
   isGalleryVideo,
@@ -11,14 +11,9 @@ import {
   getGalleryImageSrc,
 } from "../utils/galleryMedia.js";
 
-export default function FeaturedProjects() {
-  const { data, isLoading } = useQuery({
-    queryKey: ["featured-gallery"],
-    queryFn: () =>
-      productApi
-        .getGallery({ limit: 6, featured: true })
-        .catch(() => ({ data: [] })),
-  });
+// `onOpen(index)` lets the page open its lightbox over the featured photos.
+export default function FeaturedProjects({ onOpen }) {
+  const { data, isLoading } = useFeaturedGallery();
 
   const featuredPhotos = data?.data?.data || [];
 
@@ -56,10 +51,24 @@ export default function FeaturedProjects() {
 
         {/* 2x3 Grid - Featured images controlled by admin */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-          {featuredPhotos.slice(0, 6).map((photo) => (
+          {featuredPhotos.slice(0, FEATURED_LIMIT).map((photo, idx) => (
             <div
               key={photo.id}
-              className="rounded-xl overflow-hidden bg-charcoal-800 border border-charcoal-700 group"
+              className={`rounded-xl overflow-hidden bg-charcoal-800 border border-charcoal-700 group ${
+                onOpen ? "cursor-pointer hover:border-cobalt/50 transition-colors" : ""
+              }`}
+              {...(onOpen && {
+                role: "button",
+                tabIndex: 0,
+                "aria-label": `View ${photo.project_name || "project"}`,
+                onClick: () => onOpen(idx),
+                onKeyDown: (e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onOpen(idx);
+                  }
+                },
+              })}
             >
               <div className="relative w-full overflow-hidden">
                 {photo.image_url ? (

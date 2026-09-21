@@ -110,10 +110,11 @@ const ProductModel = {
   /**
    * Get published gallery photos with optional filters.
    *
-   * @param {Object} options - { category, finish, search, limit, offset }
+   * @param {Object} options - { category, finish, search, featured, limit, offset }
+   *   `featured`: true → only featured, false → only NOT featured, undefined → both.
    * @returns {Promise<{data: Array, total: number}>}
    */
-  findGalleryPhotos: async ({ category, finish, search, limit = 20, offset = 0 } = {}) => {
+  findGalleryPhotos: async ({ category, finish, search, featured, limit = 20, offset = 0 } = {}) => {
     let query = db('gallery_photos')
       .select(
         'gallery_photos.*',
@@ -134,6 +135,13 @@ const ProductModel = {
     if (finish) {
       query = query.where('gallery_photos.finish', finish);
       countQuery = countQuery.where('finish', finish);
+    }
+
+    // Tri-state on purpose: `false` ("everything except the featured") is a real
+    // request, so test for undefined, not falsiness.
+    if (featured !== undefined) {
+      query = query.where('gallery_photos.featured', featured);
+      countQuery = countQuery.where('featured', featured);
     }
 
     if (search) {
@@ -238,6 +246,14 @@ const ProductModel = {
   deleteGalleryPhoto: async (id) => {
     const [photo] = await db('gallery_photos').where({ id }).del().returning('*');
     return photo;  // Returns the photo record or undefined
+  },
+
+  /** How many photos are featured, optionally ignoring one (the one being edited). */
+  countFeaturedGalleryPhotos: async (excludeId = null) => {
+    let query = db('gallery_photos').where('featured', true).count('id as total');
+    if (excludeId) query = query.whereNot('id', excludeId);
+    const row = await query.first();
+    return parseInt(row.total, 10);
   },
 
   updateGalleryPhoto: async (id, updates) => {

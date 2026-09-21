@@ -5,6 +5,7 @@ import { productApi } from "../services/api.js";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
 import FeaturedProjects from "../components/FeaturedProjects.jsx";
 import ImageGalleryItem from "../components/ImageGalleryItem.jsx";
+import useFeaturedGallery, { FEATURED_LIMIT } from "../hooks/useFeaturedGallery.js";
 import CustomSelect from "../components/CustomSelect.jsx";
 
 // Filter options come from the shared taxonomy. This page previously offered
@@ -93,7 +94,17 @@ export default function GalleryPage() {
   const search = searchParams.get("search") || "";
   const [page, setPage] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  // Which list the lightbox is stepping through: the gallery grid, or the
+  // featured strip above it.
+  const [lightboxSource, setLightboxSource] = useState("grid");
   const LIMIT = 16; // 16 images per page for 4x4 grid
+
+  // Featured photos are shown in the strip above, so the UNFILTERED grid leaves
+  // them out instead of repeating them (audit #128). Once the visitor filters or
+  // searches, everything matching is shown — otherwise a featured "windows"
+  // photo would vanish from the Windows filter. The lightbox list below uses the
+  // same rule, so a grid tile's position still maps to the right photo.
+  const excludeFeatured = !category && !finish && !search;
 
   // Query for paginated grid display
   const { data, isLoading, error } = useQuery({
@@ -104,6 +115,7 @@ export default function GalleryPage() {
           category: category || undefined,
           finish: finish || undefined,
           search: search || undefined,
+          featured: excludeFeatured ? false : undefined,
           limit: LIMIT,
           offset: page * LIMIT,
         })
@@ -143,14 +155,15 @@ export default function GalleryPage() {
   // placeholder data. Well beyond current scale (63), but it is a real ceiling
   // and is recorded in the handover notes.
   const { data: allGalleryData } = useQuery({
-    enabled: lightboxIndex !== null,
-    queryKey: ["gallery-all", category, finish, search],
+    enabled: lightboxIndex !== null && lightboxSource === "grid",
+    queryKey: ["gallery-all", category, finish, search, excludeFeatured],
     queryFn: () =>
       productApi
         .getGallery({
           category: category || undefined,
           finish: finish || undefined,
           search: search || undefined,
+          featured: excludeFeatured ? false : undefined,
           limit: 1000, // Get all images for lightbox
         })
         .catch(() => {
@@ -224,15 +237,27 @@ export default function GalleryPage() {
 
   const displayTotalPages = Math.ceil(displayTotal / LIMIT);
 
+  // The featured strip's photos, for opening the lightbox over them.
+  const { data: featuredData } = useFeaturedGallery();
+  const featuredPhotos = (featuredData?.data?.data || []).slice(0, FEATURED_LIMIT);
+
   // Lightbox uses ALL images for cross-page navigation
-  const allPhotos =
+  const gridPhotos =
     allGalleryData?.data?.data?.length > 0
       ? allGalleryData.data.data
       : generateLocalGalleryData()
           .filter((p) => !category || p.category === category)
           .filter((p) => !finish || p.finish === finish);
+  const allPhotos = lightboxSource === "featured" ? featuredPhotos : gridPhotos;
 
-  const openLightbox = (idx) => setLightboxIndex(idx);
+  const openLightbox = (idx) => {
+    setLightboxSource("grid");
+    setLightboxIndex(idx);
+  };
+  const openFeaturedLightbox = (idx) => {
+    setLightboxSource("featured");
+    setLightboxIndex(idx);
+  };
   const closeLightbox = () => setLightboxIndex(null);
   const prevPhoto = () =>
     setLightboxIndex((i) => (i > 0 ? i - 1 : allPhotos.length - 1));
@@ -258,7 +283,7 @@ export default function GalleryPage() {
       </section>
 
       {/* Featured Projects */}
-      <FeaturedProjects />
+      <FeaturedProjects onOpen={openFeaturedLightbox} />
 
       {/* Filters */}
       <section className="border-b border-charcoal-600 bg-charcoal-800 sticky top-16 z-20">

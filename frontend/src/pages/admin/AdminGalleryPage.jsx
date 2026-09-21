@@ -43,6 +43,7 @@ export default function AdminGalleryPage() {
     location: "",
     description: "",
     published: true,
+    featured: false,
   });
 
   // Page must be part of the key, or React Query serves cached page-1 data
@@ -123,8 +124,8 @@ export default function AdminGalleryPage() {
       toast.success("Media updated successfully");
       setEditingId(null);
     },
-    onError: () => {
-      toast.error("Failed to update image");
+    onError: (err) => {
+      toast.error(err.response?.data?.message || "Failed to update image");
     },
   });
 
@@ -137,6 +138,7 @@ export default function AdminGalleryPage() {
       location: "",
       description: "",
       published: true,
+      featured: false,
     });
     setSelectedFile(null);
     setPreviewUrl("");
@@ -176,6 +178,7 @@ export default function AdminGalleryPage() {
       if (formData.description)
         uploadData.append("description", formData.description);
       uploadData.append("published", formData.published);
+      uploadData.append("featured", formData.featured);
 
       uploadMutation.mutate(uploadData);
     } else {
@@ -197,6 +200,13 @@ export default function AdminGalleryPage() {
     });
   };
 
+  const handleToggleFeatured = (item) => {
+    updateMutation.mutate({
+      id: item.id,
+      data: { featured: !item.featured },
+    });
+  };
+
   const handleEdit = (item) => {
     setEditingId(item.id);
     setFormData({
@@ -207,6 +217,7 @@ export default function AdminGalleryPage() {
       location: item.location || "",
       description: item.description || "",
       published: item.published,
+      featured: !!item.featured,
     });
     setPreviewUrl(item.image_url || "");
   };
@@ -416,6 +427,20 @@ export default function AdminGalleryPage() {
                 Publish immediately
               </label>
             </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="featured"
+                checked={formData.featured}
+                onChange={(e) =>
+                  setFormData({ ...formData, featured: e.target.checked })
+                }
+                className="w-4 h-4"
+              />
+              <label htmlFor="featured" className="text-sm text-silver-400">
+                Feature on the gallery page (up to 6 at a time)
+              </label>
+            </div>
             <button
               type="submit"
               disabled={uploadMutation.isPending}
@@ -531,6 +556,23 @@ export default function AdminGalleryPage() {
                 Published
               </label>
             </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="edit-featured"
+                checked={formData.featured}
+                onChange={(e) =>
+                  setFormData({ ...formData, featured: e.target.checked })
+                }
+                className="w-4 h-4"
+              />
+              <label
+                htmlFor="edit-featured"
+                className="text-sm text-silver-400"
+              >
+                Feature on the gallery page (up to 6 at a time)
+              </label>
+            </div>
             <div className="flex gap-3">
               <button
                 type="submit"
@@ -602,6 +644,11 @@ export default function AdminGalleryPage() {
                 >
                   {item.published ? "Published" : "Draft"}
                 </span>
+                {item.featured && (
+                  <span className="px-2 py-0.5 text-xs rounded-full bg-gold-400/20 text-gold-400">
+                    Featured
+                  </span>
+                )}
                 {item.media_type && item.media_type !== "image" && (
                   <span className="px-2 py-0.5 text-xs rounded-full bg-blue-500/20 text-blue-400">
                     {item.media_type}
@@ -751,6 +798,31 @@ export default function AdminGalleryPage() {
                       />
                     </svg>
                   )}
+                </button>
+                <button
+                  onClick={() => handleToggleFeatured(item)}
+                  className={`p-2 bg-charcoal-700 rounded-full transition-colors ${
+                    item.featured
+                      ? "text-gold-400 hover:text-gold-300"
+                      : "text-silver-400 hover:text-warmwhite"
+                  }`}
+                  title={item.featured ? "Remove from featured" : "Feature on gallery page"}
+                  aria-pressed={!!item.featured}
+                >
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    className="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill={item.featured ? "currentColor" : "none"}
+                    stroke="currentColor"
+                    strokeWidth={2}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M11.48 3.5a.56.56 0 011.04 0l2.13 5.11a.56.56 0 00.48.35l5.52.44c.5.04.7.67.32.99l-4.2 3.6a.56.56 0 00-.18.56l1.28 5.39a.56.56 0 01-.84.61l-4.73-2.89a.56.56 0 00-.59 0l-4.73 2.89a.56.56 0 01-.84-.61l1.28-5.39a.56.56 0 00-.18-.56l-4.2-3.6a.56.56 0 01.32-.99l5.52-.44a.56.56 0 00.48-.35l2.13-5.11z"
+                    />
+                  </svg>
                 </button>
                 <button
                   onClick={() => handleEdit(item)}

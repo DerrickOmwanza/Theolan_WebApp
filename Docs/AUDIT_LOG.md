@@ -3886,3 +3886,87 @@ the WebP copy while the form value stayed the original.
 - The Gallery *edit* form has no image preview (only the URL field), so nothing
   there needed changing; the create form's preview shows a local file, which the
   helper passes through untouched.
+
+---
+
+### 128. "Featured Projects" was not featured anything — the flag did not exist ✅
+
+Started as a performance look at the strip (#125–#127 follow-ups). The strip's speed
+was fine (~200 KB after #126); what the measurement exposed was worse.
+
+**Diagnosis (live API).**
+`GET /products/gallery?limit=6&featured=true` returned `total: 58` — every photo —
+and its six items were **identical** to `?limit=6` with no filter, and identical
+to the first six tiles of the main grid directly below it. No `featured` column,
+query filter or admin control existed anywhere (`grep -i featured` across backend
+and frontend found only the strip itself). `galleryQuerySchema` runs with
+`stripUnknown: true`, so the parameter was silently dropped: HTTP 200, wrong data —
+the same class as #10 and #40. The component's comment, "Admin controls which
+images are featured via backend", described something that had never been built. So
+the section was mislabelled, showed the same six photos twice on one page, and the
+admin could not change it.
+
+**Decision (asked, not assumed).** Options were: make featuring real / relabel as
+"Latest" / remove. The owner chose to make it real.
+
+**Backend.**
+- **Migration 22** adds `gallery_photos.featured boolean NOT NULL DEFAULT false` and
+  backfills the six newest *published* photos as featured — exactly what the strip
+  showed — so nothing changes on screen at deploy. Idempotent (`hasColumn`); the
+  backfill runs only when the column is added, so a re-run never overwrites the
+  admin's later choices.
+- `galleryQuerySchema` accepts `featured` (true / false / omitted) — the model treats
+  it as tri-state (`!== undefined`) because `false` ("everything except featured") is
+  a real request. Upload and update schemas accept it too (rule 7: the form must not
+  send a field the schema drops).
+- **Cap of 6** (`MAX_FEATURED_GALLERY`), enforced in `ProductService.assertFeaturedCapacity`
+  with a readable 400: *"Only 6 projects can be featured at once. Untick one of the
+  featured projects first."* Why a hard cap and not a silent `LIMIT 6`: the grid now
+  leaves featured photos out, so a photo featured but not shown in the strip would
+  vanish from the page entirely. Drafts count towards the cap (a featured draft would
+  become a seventh on publish); an item being re-saved excludes itself. The upload
+  controller checks **before** the Cloudinary upload, otherwise a refused save would
+  leave an orphaned file.
+- `featured` is returned by the list, upload and update responses.
+
+**Frontend.**
+- The strip shows the admin's chosen photos; its cards are now **clickable** and open the
+  lightbox over the featured set (they were inert `div`s). `GalleryPage` tracks
+  `lightboxSource` (grid | featured). Shared `hooks/useFeaturedGallery.js`.
+- The **unfiltered** grid asks for `featured=false`, so the strip's photos are not
+  repeated. Once a category/finish/search filter is on, featured photos are included —
+  otherwise a featured "windows" photo would vanish from the Windows filter. The
+  lightbox list uses the identical rule, so `page × 16 + index` still points at the
+  right photo (this is why the hiding was not done client-side).
+- Admin Gallery: a **Featured** checkbox on the add and edit forms, a gold **Featured**
+  badge, and a one-click star on each tile. The update toast now shows the server's
+  reason instead of "Failed to update image" — otherwise the cap message would never be
+  seen.
+
+**Verified — scratch Postgres 16 (migrated to 21, then 22), local API, real browser.**
+- Backfill, predicted first: 10 rows, newest one a draft → expected the 6 newest
+  published (r4–r9), not the draft. Result matched exactly.
+- Service: `featured=true` → 6 items/total 6; `featured=false` → the rest; a 7th
+  featured is rejected and the count stays 6; re-saving an already-featured photo works;
+  a featured draft counts; an upload at the cap is rejected and creates **no** row; an
+  upload with room succeeds; an upload without the field defaults to false.
+- HTTP: `featured=true|false|omitted` behave; `featured=banana` → 400 "must be a
+  boolean"; admin PATCH/POST at the cap → 400 with the message; the full edit-form
+  payload on an already-featured photo → 200; `featured:"true"` as a string (what
+  FormData sends) converts; unauthenticated PATCH → 401.
+- Browser: strip = the 6 featured, grid = the other 6 (`featured=false` requested),
+  total consistent; filtered view shows all 10 matching and sends no `featured=false`;
+  featured card 2 opened as "Image 2 of 6" and the next arrow went to card 3; grid tile 3
+  opened the correct photo. Admin: star at the cap → server message and no change;
+  un-star → strip/grid update; edit checkbox reflects state; add form default off.
+- Existing backend tests (18) still pass — note they are pure-logic and do not exercise
+  this code; the evidence above is the ad-hoc DB/HTTP/browser testing, which was **not**
+  kept as an automated test (the repo's tests do not use a database).
+
+**Not verified / caveats.**
+- A logged-in admin session on the live site was not used; the admin UI was tested against
+  a local API and a scratch database with a locally-minted admin token.
+- The strip is hidden entirely when nothing is featured (existing behaviour) — an admin
+  who unticks all six removes the section from the page.
+- Public gallery responses are cached ~15 s, so a change can take that long to appear.
+- Production deploy and post-deploy check are recorded below.
