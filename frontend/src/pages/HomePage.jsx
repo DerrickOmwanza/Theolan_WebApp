@@ -45,7 +45,7 @@ export default function HomePage() {
       // A booking service type, NOT a product category (see data/taxonomy.js) —
       // /products?category=aluminium_fabrications is rejected by the API and
       // showed "Failed to load products". Custom work starts with a site visit.
-      to: "/booking",
+      to: "/booking?service=aluminium_fabrications",
       image: "/media/product_page/aluminium-fabrications-facade.webp",
     },
     {

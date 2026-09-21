@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useNavigate, Link } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import { bookingApi } from "../services/api.js";
 import { useAuth } from "../contexts/AuthContext.jsx";
 import LoadingSpinner from "../components/LoadingSpinner.jsx";
@@ -35,9 +35,22 @@ export default function BookingPage() {
 
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  // Deep links (e.g. the homepage "Aluminium Fabrications" card) can arrive
+  // with ?service=<type> to preselect a tile. The value comes from the URL, so
+  // it is only honoured when it is a real service type — anything else is
+  // ignored and the form starts empty, exactly as before. Note the values are
+  // SERVICE_TYPES, which differ from product categories (`curtain_wall` vs
+  // `curtain_walls`), so a category name will not match.
+  const requestedService = searchParams.get("service");
+  const initialService = SERVICE_TYPES.some((s) => s.value === requestedService)
+    ? requestedService
+    : "";
+
   const [step, setStep] = useState(0);
   const [form, setForm] = useState({
-    service_type: "",
+    service_type: initialService,
     property_type: "residential",
     location: "",
     scheduled_at: "",
