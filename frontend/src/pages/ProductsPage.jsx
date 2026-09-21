@@ -14,6 +14,7 @@ import {
   FINISH_FILTER_OPTIONS as FINISHES,
 } from "../data/taxonomy.js";
 import useDocumentTitle from "../hooks/useDocumentTitle.js";
+import catalogueImage from "../utils/catalogueImage.js";
 
 const SORT_OPTIONS = [
   { value: "", label: "Default" },
@@ -83,7 +84,8 @@ export default function ProductsPage() {
   // Extract data and map image_url to image for UI compatibility
   const products = (productsData?.data?.data || []).map(p => ({
     ...p,
-    image: p.image_url || p.image || null,
+    // Bundled photos are swapped for small WebP copies (audit #125).
+    image: catalogueImage(p.image_url || p.image) || null,
   }));
 
   const totalProducts = productsData?.data?.pagination?.total || 0;
@@ -357,6 +359,7 @@ export default function ProductsPage() {
                         alt={product.name}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         loading="lazy"
+                        decoding="async"
                       />
                     </div>
 

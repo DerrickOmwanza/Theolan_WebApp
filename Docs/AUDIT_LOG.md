@@ -3733,3 +3733,51 @@ cost each card used to pay.
   every repeat visit faster site-wide. Not done because it wasn't the complaint.
 - The catalogue pages still use the large original images.
 - The touch-pauses-the-carousel behaviour is unchanged.
+
+---
+
+### 125. Catalogue pages loaded ~7 MB of images per page; repeat visits re-checked every JS/CSS file — fixed ✅
+
+Follow-up to #124, which listed both as open.
+
+**Diagnosis (measured on production).** `GET /products` returns 23 products, each
+pointing at `/media/product_page/<name>.png` — 1024–1536px PNGs of 0.36–0.92 MB,
+shown in slots ≈340×256px. Page 1 (12 products) is **6.74 MB** of images; all
+23 are ~14 MB. Vercel served them, and the hashed JS/CSS bundles, with
+`max-age=0, must-revalidate`.
+
+**Fix (frontend only — the database is untouched).**
+- `frontend/public/media/catalogue/` — 800px-wide WebP (q74) copies of all 37
+  bundled photos, content-hashed filenames: **21.1 MB → 1.8 MB (92% smaller)**.
+  Compared originals against copies side by side for the three smallest outputs
+  (14–15 KB, smooth surfaces) and a detailed one (glass-wall fittings): no visible
+  difference.
+- **Why a lookup and not a data migration.** `frontend/src/data/catalogueImages.js`
+  maps each original path to its copy, applied by `utils/catalogueImage.js` at the
+  moment of display. The `products.image_url` values, the admin form (which sends
+  `image_url` back to the API — rule 7) and any old link keep working, and there
+  is no ordering hazard between the Vercel deploy and the manual VPS deploy.
+  Anything not in the map (Cloudinary uploads, placeholder) passes through
+  unchanged. Wired into `ProductsPage` (cards + modal) and the two admin
+  thumbnails. **If a new bundled photo is added, add it to the map** — otherwise
+  it simply displays at full size, nothing breaks.
+- The originals in `media/product_page/` are kept (they are what the DB stores).
+- `vercel.json`: `Cache-Control: public, max-age=31536000, immutable` for
+  `/media/catalogue/*` and for `/assets/*` (Vite emits content-hashed filenames
+  there, so a changed file always gets a new URL).
+
+**Verified.** Build clean. Locally against the real API data: 12/12 catalogue
+images decoded, all from `/media/catalogue/`, **zero** requests for
+`/media/product_page/`, 12 files = 0.69 MB (was 6.74 MB for the same page).
+Production verification is recorded below once deployed.
+
+**Not done / caveats.**
+- Cloudinary images an admin uploads later are not resized by this — they use
+  Cloudinary's own `quality: auto` on upload only. Serving them at display size
+  would need a URL transform (`w_800,f_auto`); not done, none exist yet.
+- No slow-network simulation, same limit as #124.
+- `/assets/*` immutable: after a deploy, a browser holding an *old* `index.html`
+  that requests a chunk hash which no longer exists gets the SPA fallback page
+  (existing behaviour) — that dead URL is now cached as long as the header
+  says. It was already broken; a reload fetches the fresh `index.html`.
+- `vitest` is not installed in this checkout, so no unit tests were run.

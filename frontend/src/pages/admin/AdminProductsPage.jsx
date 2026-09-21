@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 const ITEMS_PER_PAGE = 12;
 
 import { CATEGORIES, FINISHES } from "../../data/taxonomy.js";
+import catalogueImage from "../../utils/catalogueImage.js";
 
 export default function AdminProductsPage() {
   const { user } = useAuth();
@@ -348,7 +349,7 @@ export default function AdminProductsPage() {
           <div key={product.id} className="card flex gap-3">
             {product.image_url ? (
               <img
-                src={product.image_url}
+                src={catalogueImage(product.image_url)}
                 alt={product.name}
                 className="w-16 h-16 rounded object-cover flex-shrink-0"
               />
@@ -427,7 +428,7 @@ export default function AdminProductsPage() {
               >
                 <td className="px-4 py-3">
                   {product.image_url ? (
-                    <img src={product.image_url} alt={product.name} className="w-12 h-12 rounded object-cover" />
+                    <img src={catalogueImage(product.image_url)} alt={product.name} className="w-12 h-12 rounded object-cover" />
                   ) : (
                     <div className="w-12 h-12 rounded bg-charcoal-600 flex items-center justify-center">
                       <span className="text-xs text-silver-500">No Image</span>
