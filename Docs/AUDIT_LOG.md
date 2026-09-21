@@ -3769,7 +3769,17 @@ shown in slots ≈340×256px. Page 1 (12 products) is **6.74 MB** of images; all
 **Verified.** Build clean. Locally against the real API data: 12/12 catalogue
 images decoded, all from `/media/catalogue/`, **zero** requests for
 `/media/product_page/`, 12 files = 0.69 MB (was 6.74 MB for the same page).
-Production verification is recorded below once deployed.
+
+**Verified on production** (`theolanalumint.co.ke`, after Vercel deployed):
+`curl -I` on a catalogue WebP and on the hashed JS and CSS bundles shows
+`Cache-Control: public, max-age=31536000, immutable` with HSTS/`nosniff` still
+present; `index.html` is still `max-age=0, must-revalidate` (it must be, or
+visitors would never see new deploys). Real reload of `/products`
+(`navigationType: "reload"`): 12/12 cards painted, 0 `product_page` requests; first
+load pulled the 12 new files (0.71 MB); the **next reload cost 0 bytes** for
+them. The JS/CSS bundles showed 0 bytes on reload once stored under the new
+headers — bundles a browser cached *before* this deploy revalidate (300 bytes)
+one last time, then stop. That transition was observed, not assumed.
 
 **Not done / caveats.**
 - Cloudinary images an admin uploads later are not resized by this — they use
