@@ -3529,3 +3529,76 @@ block anyway.
 Verified by dispatching a real `ClipboardEvent` in the browser (not just
 reading the code) — pasting "177308" filled all six boxes correctly,
 screenshotted to confirm visually too. `npm run build` clean.
+
+---
+
+### 121. No favicon was declared, so Google and every browser tab showed a generic globe ✅
+
+Client shared a Google result for the site: the round icon beside the URL
+was a grey globe instead of the logo.
+
+**Root cause:** `index.html` had no `<link rel="icon">`, and `public/` had no
+favicon file. Browsers fall back to requesting `/favicon.ico`, which does not
+exist — but Vercel's SPA rewrite answers *every* unmatched path with
+`index.html`. Confirmed by `curl -I`: `200 OK`, `Content-Type: text/html`,
+`Content-Disposition: filename="index.html"`. A 200 that is not an image, so
+nothing rendered and the "OK" status hid the problem.
+
+**Fixed** by declaring `rel="icon"` and `apple-touch-icon` pointing at the
+existing `/images/logo.png` (206×206 PNG) instead of generating a new asset.
+Verified it serves as a real `image/png`. Google refreshes its own cached
+favicon on its own crawl schedule (days to a couple of weeks), so the search
+result will not change immediately.
+
+---
+
+### 122. Homepage slideshow: two cards reused another card's image, and one card led to an error ✅
+
+Client noticed "Aluminium Fabrications" and "Stainless Steel Railings" showed
+the same photo and asked for a suitable image for the former.
+
+**Audited the whole `products` array in `HomePage.jsx` rather than just the
+reported pair.** Two duplicate pairs, not one:
+- Aluminium Fabrications and Stainless Steel Railings — same railings photo
+  (reported).
+- Windows and Doors — same floor-to-ceiling sliding-*door* photo (not
+  reported; the Windows card was showing a door). Four window photos already
+  existed in `public/media/product_page/` (added Jul 18, after the homepage
+  mapping was written), so no new asset was needed: Windows now uses
+  `window-sliding-2panel-black.png`.
+
+**A worse bug behind the reported one.** The Aluminium Fabrications card
+linked to `/products?category=aluminium_fabrications`. The API rejects that
+value (`VALIDATION_ERROR`, allowed list excludes it) — confirmed against the
+live endpoint, and in the browser it showed "Failed to load products. Please
+try again later." `data/taxonomy.js` already documents why:
+`aluminium_fabrications` is a booking *service type*, not a product or gallery
+category — the same mistake fixed earlier on the Gallery pages, with this
+homepage card the last leftover. No products or gallery photos exist under it.
+
+**Where the card now goes.** Proposed the quote page first, then checked:
+`QuotePage` prices catalogue products per square metre and has no fabrication
+item, so it cannot quote custom work. `BookingPage` lists Aluminium
+Fabrications as a service and custom work starts with a site visit, so the
+card links to `/booking` (via a new optional `to` on the card data; other
+cards keep the category link). A follow-up could add `?service=` preselection
+to the booking form — not done, since it touches the booking flow.
+
+**New image.** Prompt written to match the existing set (photoreal, portrait
+2:3, bronze/champagne finishes, calm lower third because the card puts a dark
+gradient and title over the bottom ~40% and crops to a near-square). The
+generator's "Made with AI" badge sat in the top-right sky corner and clipped a
+sliver of the wall's diagonal edge. Removed with `sharp` in a scratch folder
+(not a project dependency): sky rebuilt from a quadratic gradient fitted to the
+surrounding sky pixels; the hidden stretch of wall edge fitted from 50 visible
+edge points (max residual 0.8px) and its highlight rim cloned from the visible
+part of the same edge. The first pass left a slightly wobbly edge — caught by
+viewing the corner at 3× and redone. Saved as
+`aluminium-fabrications-facade.webp` (1024×1536, 189KB) rather than PNG: the
+existing PNGs are palette-quantised, which would band on a photographic sky,
+and a full-colour PNG would be ~10× larger.
+
+**Verified** in a real browser locally, then on production: all 11 homepage
+cards have unique images (script check, zero duplicates), the new image serves
+as `image/webp` with the exact byte size, clicking the card opens "Schedule a
+Site Visit", no console errors. `npm run build` clean.
