@@ -3675,3 +3675,61 @@ the server afterwards.
 `.ai`, `.eps`, or a PDF) or a PNG at least ~1000px wide, from whoever designed
 it. That is the only way to get truly crisp results, in documents *and* on the
 website (whose header logo and favicon come from the same 206px file).
+
+---
+
+### 124. Homepage slideshow cards were blank on a fresh visit or refresh — fixed ✅
+
+Client report: on the phone, the slideshow images are blank when you refresh the
+homepage and scroll to that section; they show up after a wait, or when touched.
+
+**Diagnosis — what I could and could not reproduce.** I cannot throttle the
+network in this environment, so I did not reproduce the slow phone connection
+itself. What I measured on the live site instead:
+1. **Weight.** The 11 cards loaded **6.1 MB** of images — every one a
+   1024×1536 file shown at ≤384px wide (the "8-bit colormap" PNGs from the
+   original set, plus the new facade WebP).
+2. **Lazy loading.** Every card image was `loading="lazy"`, so on a phone each
+   image started downloading only as the section neared the screen — all
+   together, all heavy. (On desktop Chrome, on a fast link, the browser fetched
+   them early anyway, which is why this is not obvious on a laptop.)
+3. **Caching.** Vercel served them with `Cache-Control: max-age=0,
+   must-revalidate` (confirmed with `curl -I`), so on *every refresh* the
+   browser had to ask the server about each file before it could show it — even
+   though it already had it. The hashed JS bundle has the same header, so this is
+   site-wide, not specific to these images.
+The "shows when I touch it" symptom fits: `.carousel-container:hover` pauses the
+animation, and on a touch screen a tap counts as hover, so the cards stop moving
+and the still-arriving images get time to appear.
+
+**Fix (frontend only).**
+- Right-sized WebP copies for the cards only — `frontend/public/media/
+  home_cards/`, short side 768px (covers a 2× phone screen), quality 74 —
+  **6.08 MB → 0.51 MB (92% smaller)**. Checked the two most at-risk files (fine
+  tile veining, smooth ceiling gradients) by eye: no banding or blockiness. The
+  originals in `media/product_page/` are untouched (the catalogue uses them).
+- Each filename carries a content hash, so it can be cached forever safely: if an
+  image is ever changed, its filename changes.
+- `vercel.json`: `Cache-Control: public, max-age=31536000, immutable` for
+  `/media/home_cards/*`. Rule merges with the existing security-headers rule —
+  confirmed on production that HSTS and `nosniff` are still sent.
+- `HomePage.jsx`: removed `loading="lazy"` from the card images (they're ~50KB
+  each now, and the strip scrolls itself); added `decoding="async"`.
+
+**Verified.** Built clean; in a phone-sized layout locally, all 22 card images
+(the strip is duplicated for the loop) were loaded and decoded on arrival while
+the section was still below the fold, none lazy, no console errors. Then on
+production after a real reload (`navigationType: "reload"`): all 11 card files
+served **from cache with no network request**, 22 of 22 painted at once — while
+`logo.png` (old headers) still made a 300-byte revalidation round trip, the exact
+cost each card used to pay.
+
+**Not done, and worth knowing:**
+- No slow-network simulation — the evidence is the payload/caching numbers and
+  the zero-network refresh, not a measured phone-on-3G before/after. The first
+  visit on a slow connection still has to download ~0.5MB, just no longer 6MB.
+- The same `max-age=0, must-revalidate` applies to the site's JS/CSS bundles and
+  its other images. A one-line rule for the hashed `/assets/*` files would make
+  every repeat visit faster site-wide. Not done because it wasn't the complaint.
+- The catalogue pages still use the large original images.
+- The touch-pauses-the-carousel behaviour is unchanged.
