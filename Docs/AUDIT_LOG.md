@@ -3602,3 +3602,22 @@ and a full-colour PNG would be ~10× larger.
 cards have unique images (script check, zero duplicates), the new image serves
 as `image/webp` with the exact byte size, clicking the card opens "Schedule a
 Site Visit", no console errors. `npm run build` clean.
+
+**Follow-up to #122 — booking preselection (done).** `BookingPage` now reads
+`?service=` and seeds `form.service_type` from it, and the homepage card links
+to `/booking?service=aluminium_fabrications`. The value comes from the URL, so
+it is checked against `SERVICE_TYPES` and ignored if it does not match — the
+form then starts empty exactly as before. Note the allow-list is service types,
+not product categories: `curtain_walls` (category) does not match
+`curtain_wall` (service type), which is the same mix-up that broke the card in
+the first place.
+
+Tested in a real browser, not by reading the code: valid value → one tile
+highlighted of 13 and Continue advances with no "Select a service type" error;
+a made-up value and the category spelling `curtain_walls` → nothing selected; a
+plain `/booking` visit → starts empty and a manual pick still works. Then
+end-to-end on production by clicking the actual card. Two of my own test
+scripts were wrong along the way (one tested an in-page URL change that the form
+never re-reads; one navigated away before returning its result) — both were
+redone properly rather than counted. Not done: other homepage cards still go to
+the product catalogue, since they are real product categories.
