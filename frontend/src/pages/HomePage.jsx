@@ -12,7 +12,7 @@ export default function HomePage() {
       title: "Windows",
       desc: "Fixed, sliding, casement, and top-hung aluminium windows",
       cat: "windows",
-      image: "/media/product_page/door-sliding-3panel.png",
+      image: "/media/product_page/window-sliding-2panel-black.png",
     },
     {
       title: "Doors",
@@ -42,7 +42,11 @@ export default function HomePage() {
       title: "Aluminium Fabrications",
       desc: "Custom aluminium fabrication and structural works",
       cat: "aluminium_fabrications",
-      image: "/media/product_page/railings-stainless-steel.png",
+      // A booking service type, NOT a product category (see data/taxonomy.js) —
+      // /products?category=aluminium_fabrications is rejected by the API and
+      // showed "Failed to load products". Custom work starts with a site visit.
+      to: "/booking",
+      image: "/media/product_page/aluminium-fabrications-facade.webp",
     },
     {
       title: "Stainless Steel Railings",
@@ -194,7 +198,7 @@ export default function HomePage() {
                 {[...products, ...products].map((product, index) => (
                   <Link
                     key={`${product.cat}-${index}`}
-                    to={`/products?category=${product.cat}`}
+                    to={product.to ?? `/products?category=${product.cat}`}
                     className="product-card flex-shrink-0 w-72 sm:w-80 lg:w-96 h-full mx-3 group"
                   >
                     <div className="relative h-full overflow-hidden rounded-xl bg-charcoal-700">
