@@ -1,6 +1,7 @@
 import ProductModel from '../models/productModel.js';
 import { NotFoundError, ValidationError } from '../middlewares/errorHandler.js';
 import logger from '../middlewares/logger.js';
+import { parseCloudinaryUrl, deleteCloudinaryAsset } from './cloudinaryAssets.js';
 
 const VIDEO_URL_PATTERN = /\/video\/upload\/|\.(mp4|webm|mov|avi|mkv)(\?|$)/i;
 
@@ -221,6 +222,36 @@ const ProductService = {
   },
 
   /**
+   * Remove the Cloudinary asset behind an image_url that no row uses any more.
+   *
+   * Call it AFTER the database change that dropped the reference has succeeded,
+   * and do not await it in a request path: it never throws and only does storage
+   * housekeeping. It keeps the asset if any product or gallery photo still points
+   * at it (two rows can legitimately share one file), and only ever touches
+   * Cloudinary assets — local /media paths and other hosts are ignored.
+   *
+   * @returns {Promise<{released: boolean, reason?: string}>}
+   */
+  releaseImage: async (imageUrl, context = {}) => {
+    try {
+      const parsed = parseCloudinaryUrl(imageUrl);
+      if (!parsed) return { released: false, reason: 'not-a-cloudinary-asset' };
+
+      const stillUsedBy = await ProductModel.countImageReferences(parsed.publicId);
+      if (stillUsedBy > 0) {
+        logger.info('Keeping Cloudinary asset: still referenced', { ...context, publicId: parsed.publicId, stillUsedBy });
+        return { released: false, reason: 'still-referenced' };
+      }
+
+      const outcome = await deleteCloudinaryAsset(imageUrl, context);
+      return { released: outcome.deleted, reason: outcome.deleted ? undefined : outcome.result };
+    } catch (error) {
+      logger.warn('Could not release Cloudinary asset', { ...context, error: error.message });
+      return { released: false, reason: 'error' };
+    }
+  },
+
+  /**
    * Throw a readable error if featuring one more photo would exceed the strip's
    * capacity. `excludeId` is the photo being edited, so it never counts itself.
    * Counts drafts too: a featured draft would otherwise become the seventh the
@@ -316,9 +347,6 @@ const ProductService = {
    * @returns {Promise<Object>} Success response
    */
   deleteGalleryPhoto: async (photoId) => {
-    // Import Cloudinary delete function (dynamic import to avoid circular deps)
-    const { deleteImage } = await import('./cloudinary.js');
-
     // Fetch the photo record BEFORE deletion to get image_url
     const photo = await ProductModel.findGalleryPhotoById(photoId);
     if (!photo) {
@@ -328,45 +356,8 @@ const ProductService = {
     // Delete from database (model now returns the deleted record)
     await ProductModel.deleteGalleryPhoto(photoId);
 
-    // Extract public_id from image_url for Cloudinary deletion (non-blocking)
-    // image_url could be a Cloudinary URL or a local path like /media/...
-    if (photo.image_url) {
-      const isCloudinaryUrl = photo.image_url.startsWith('http') && photo.image_url.includes('cloudinary');
-
-      if (isCloudinaryUrl) {
-        // Extract public_id from Cloudinary URL
-        // Format: https://res.cloudinary.com/<cloud_name>/image/upload/<path>/<public_id>.<format>
-        try {
-          const urlParts = photo.image_url.split('/');
-          const uploadIndex = urlParts.findIndex((part, i) => 
-            i > 0 && urlParts[i-1] === 'upload'
-          );
-          
-          if (uploadIndex !== -1 && uploadIndex < urlParts.length - 1) {
-            // Get everything after 'upload' and before extension
-            const publicIdWithExtension = urlParts.slice(uploadIndex + 1).join('/');
-            // Remove file extension
-            const dotIndex = publicIdWithExtension.lastIndexOf('.');
-            const publicId = dotIndex > -1 ? publicIdWithExtension.substring(0, dotIndex) : publicIdWithExtension;
-
-            // Non-blocking Cloudinary deletion
-            deleteImage(publicId).catch((err) => {
-              logger.warn('Cloudinary delete failed for gallery photo (non-blocking)', {
-                photoId,
-                publicId,
-                error: err.message
-              });
-            });
-
-            logger.info('Scheduled Cloudinary deletion for gallery photo', { photoId, publicId });
-          }
-        } catch (err) {
-          logger.warn('Failed to extract/execute Cloudinary delete', { photoId, error: err.message });
-        }
-      } else {
-        logger.info('Gallery photo has non-Cloudinary image, skipping remote delete', { photoId, image_url: photo.image_url });
-      }
-    }
+    // Free the Cloudinary asset (non-blocking; never throws).
+    ProductService.releaseImage(photo.image_url, { photoId, source: 'gallery-delete' });
 
     logger.info('Gallery photo deleted', { photoId });
 
@@ -398,9 +389,18 @@ const ProductService = {
       await ProductService.assertFeaturedCapacity(photoId);
     }
 
+    // Only an image_url change can strand an asset, so only then look up the old one.
+    const before = payload.image_url !== undefined
+      ? await ProductModel.findGalleryPhotoById(photoId)
+      : null;
+
     const updated = await ProductModel.updateGalleryPhoto(photoId, payload);
     if (!updated) {
       throw new NotFoundError('Gallery photo not found');
+    }
+
+    if (before && before.image_url && before.image_url !== updated.image_url) {
+      ProductService.releaseImage(before.image_url, { photoId, source: 'gallery-image-replaced' });
     }
 
     logger.info('Gallery photo updated', { photoId, fields: Object.keys(payload) });
@@ -523,9 +523,6 @@ const ProductService = {
    * @returns {Promise<Object>} Success response
    */
   deleteProduct: async (productId) => {
-    // Dynamic import to avoid circular deps
-    const { deleteImage } = await import('./cloudinary.js');
-
     // Fetch the product record BEFORE deletion to get image_url
     const product = await ProductModel.findProductById(productId);
     if (!product) {
@@ -536,42 +533,8 @@ const ProductService = {
     // product_rates row is auto-deleted via ON DELETE CASCADE FK
     await ProductModel.deleteProduct(productId);
 
-    // Handle Cloudinary cleanup for product image (non-blocking)
-    if (product.image_url) {
-      const isCloudinaryUrl = product.image_url.startsWith('http') && product.image_url.includes('cloudinary');
-
-      if (isCloudinaryUrl) {
-        try {
-          const urlParts = product.image_url.split('/');
-          const uploadIndex = urlParts.findIndex((part, i) => 
-            i > 0 && urlParts[i-1] === 'upload'
-          );
-          
-          if (uploadIndex !== -1 && uploadIndex < urlParts.length - 1) {
-            const publicIdWithExtension = urlParts.slice(uploadIndex + 1).join('/');
-            const dotIndex = publicIdWithExtension.lastIndexOf('.');
-            const publicId = dotIndex > -1 ? publicIdWithExtension.substring(0, dotIndex) : publicIdWithExtension;
-
-            // Non-blocking Cloudinary deletion
-            deleteImage(publicId).catch((err) => {
-              logger.warn('Cloudinary delete failed for product image (non-blocking)', {
-                productId,
-                publicId,
-                error: err.message
-              });
-            });
-
-            logger.info('Scheduled Cloudinary deletion for product image', { productId, publicId });
-          }
-        } catch (err) {
-          logger.warn('Failed to extract/execute Cloudinary delete for product', {
-            productId,
-            image_url: product.image_url,
-            error: err.message
-          });
-        }
-      }
-    }
+    // Free the Cloudinary asset (non-blocking; never throws).
+    ProductService.releaseImage(product.image_url, { productId, source: 'product-delete' });
 
     logger.info('Product deleted', { productId });
 

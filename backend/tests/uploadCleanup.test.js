@@ -37,7 +37,9 @@ jest.unstable_mockModule('../src/services/cloudinary.js', () => ({
     call.fileExistedAfterWait = fs.existsSync(filePath);
     return { success: true, url: 'https://res.cloudinary.com/x/image/upload/v1/uploaded.jpg' };
   },
-  uploadVideo: async () => ({ success: true, url: 'https://res.cloudinary.com/x/video/upload/v1/uploaded.mp4' })
+  uploadVideo: async () => ({ success: true, url: 'https://res.cloudinary.com/x/video/upload/v1/uploaded.mp4' }),
+  // cloudinaryAssets.js imports the SDK object itself; nothing here deletes.
+  default: { uploader: { destroy: async () => ({ result: 'ok' }) } }
 }));
 
 const { uploadSingleFile } = await import('../src/middlewares/uploadMiddleware.js');

@@ -248,6 +248,24 @@ const ProductModel = {
     return photo;  // Returns the photo record or undefined
   },
 
+  /**
+   * How many products + gallery photos still point at this Cloudinary asset.
+   *
+   * Matches on the public_id appearing anywhere in image_url (not the exact URL
+   * string), so a second row that references the same asset through a different
+   * URL variant — another version segment, a transformation — still counts. Any
+   * false positive only means an asset is KEPT, which is the safe direction.
+   * `%`, `_` and `\` are escaped so the id is matched literally.
+   */
+  countImageReferences: async (publicId) => {
+    const pattern = `%${publicId.replace(/[\\%_]/g, '\\$&')}%`;
+    const [products, gallery] = await Promise.all([
+      db('products').whereILike('image_url', pattern).count('id as total').first(),
+      db('gallery_photos').whereILike('image_url', pattern).count('id as total').first()
+    ]);
+    return parseInt(products.total, 10) + parseInt(gallery.total, 10);
+  },
+
   /** How many photos are featured, optionally ignoring one (the one being edited). */
   countFeaturedGalleryPhotos: async (excludeId = null) => {
     let query = db('gallery_photos').where('featured', true).count('id as total');

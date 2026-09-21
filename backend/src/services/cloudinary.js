@@ -142,25 +142,6 @@ export const uploadDocument = async (buffer, options = {}) => {
 };
 
 /**
- * Delete an image from Cloudinary
- * @param {string} publicId - Cloudinary public_id
- * @returns {Promise<boolean>} - Whether deletion was successful
- */
-export const deleteImage = async (publicId) => {
-  if (!CLOUD_NAME || !API_KEY || !API_SECRET) {
-    throw new Error('Cloudinary not configured');
-  }
-
-  try {
-    const result = await cloudinary.uploader.destroy(publicId);
-    return result.result === 'ok';
-  } catch (error) {
-    console.error('Cloudinary delete error:', error);
-    return false;
-  }
-};
-
-/**
  * Generate a Cloudinary image URL with transformations
  * @param {string} publicId - Cloudinary public_id
  * @param {Object} transformations - Transformation options

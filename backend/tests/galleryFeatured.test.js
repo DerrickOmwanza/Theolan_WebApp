@@ -69,7 +69,9 @@ jest.unstable_mockModule('../src/services/cloudinary.js', () => ({
   uploadVideo: async (...args) => {
     cloudinaryCalls.push(['video', ...args]);
     return { success: true, url: 'https://res.cloudinary.com/x/video/upload/v1/uploaded.mp4' };
-  }
+  },
+  // cloudinaryAssets.js imports the SDK object itself; nothing here deletes.
+  default: { uploader: { destroy: async () => ({ result: 'ok' }) } }
 }));
 
 // Imported AFTER the mocks are registered so they receive the fakes.

@@ -4,6 +4,7 @@ import { QuoteService, ProductService, inferGalleryMediaType } from '../services
 import ProductModel from '../models/productModel.js';
 import { asyncHandler, ValidationError, NotFoundError } from '../middlewares/errorHandler.js';
 import { uploadImage, uploadVideo } from '../services/cloudinary.js';
+import { deleteCloudinaryAsset } from '../services/cloudinaryAssets.js';
 import logger from '../middlewares/logger.js';
 
 // ============================================================
@@ -299,6 +300,9 @@ const ProductController = {
 
     let imageUrl = data.image_url;
     let mediaType = 'image';
+    // The asset THIS request put on Cloudinary (not a pasted URL) — removed again
+    // if the row can't be saved, or it would sit in storage with nothing pointing at it.
+    let uploadedUrl = null;
 
     // Handle file upload if present
     if (req.file) {
@@ -334,6 +338,7 @@ const ProductController = {
 
         imageUrl = result.url;
         mediaType = isVideo ? 'video' : 'image';
+        uploadedUrl = result.url;
 
         logger.info('Media uploaded to Cloudinary', {
           url: imageUrl,
@@ -395,14 +400,22 @@ const ProductController = {
     }
 
     // Create the gallery photo record
-    const result = await ProductService.uploadGalleryPhoto(
-      {
-        ...data,
-        image_url: imageUrl
-      },
-      req.user.id,
-      mediaType
-    );
+    let result;
+    try {
+      result = await ProductService.uploadGalleryPhoto(
+        {
+          ...data,
+          image_url: imageUrl
+        },
+        req.user.id,
+        mediaType
+      );
+    } catch (error) {
+      if (uploadedUrl) {
+        await deleteCloudinaryAsset(uploadedUrl, { source: 'gallery-upload-failed' });
+      }
+      throw error;
+    }
 
     res.status(201).json(result);
   }),
@@ -442,6 +455,7 @@ const ProductController = {
     const data = validate(createProductSchema, req.body);
 
     let imageUrl = data.image_url;
+    let uploadedUrl = null; // see uploadGalleryPhoto: undone if the product can't be saved
 
     // Handle file upload if present
     if (req.file) {
@@ -459,6 +473,7 @@ const ProductController = {
         }
 
         imageUrl = result.url;
+        uploadedUrl = result.url;
 
         logger.info('Product image uploaded to Cloudinary', {
           url: imageUrl,
@@ -488,10 +503,19 @@ const ProductController = {
     }
 
     // Create product with initial rates
-    const { product, rate } = await ProductService.createProduct({
-      ...data,
-      image_url: imageUrl
-    });
+    let product;
+    let rate;
+    try {
+      ({ product, rate } = await ProductService.createProduct({
+        ...data,
+        image_url: imageUrl
+      }));
+    } catch (error) {
+      if (uploadedUrl) {
+        await deleteCloudinaryAsset(uploadedUrl, { source: 'product-create-failed' });
+      }
+      throw error;
+    }
 
     res.status(201).json({
       success: true,
@@ -596,48 +620,24 @@ const ProductController = {
     if (data.published !== undefined) updateData.published = data.published;
     if (imageUrl !== undefined) updateData.image_url = imageUrl;
 
-    const product = await ProductService.updateProduct(req.params.id, updateData);
-    
-    // Clean up old Cloudinary image if a new one was uploaded
-    if (newImageUrl && oldImageUrl) {
-      const isCloudinaryUrl = oldImageUrl.startsWith('http') && oldImageUrl.includes('cloudinary');
-      if (isCloudinaryUrl) {
-        try {
-          const urlParts = oldImageUrl.split('/');
-          const uploadIndex = urlParts.findIndex((part, i) => 
-            i > 0 && urlParts[i-1] === 'upload'
-          );
-          
-          if (uploadIndex !== -1 && uploadIndex < urlParts.length - 1) {
-            const publicIdWithExtension = urlParts.slice(uploadIndex + 1).join('/');
-            const dotIndex = publicIdWithExtension.lastIndexOf('.');
-            const publicId = dotIndex > -1 ? publicIdWithExtension.substring(0, dotIndex) : publicIdWithExtension;
-            
-            // Non-blocking Cloudinary deletion
-            const { deleteImage } = await import('./cloudinary.js');
-            deleteImage(publicId).catch(err => {
-              logger.warn('Cloudinary delete failed for old product image (non-blocking)', {
-                productId: req.params.id,
-                oldPublicId: publicId,
-                error: err.message
-              });
-            });
-            
-            logger.info('Deleting old product image from Cloudinary', {
-              productId: req.params.id,
-              oldPublicId: publicId
-            });
-          }
-        } catch (err) {
-          logger.warn('Failed to extract/execute Cloudinary delete for old image', {
-            productId: req.params.id,
-            oldImageUrl,
-            error: err.message
-          });
-        }
+    let product;
+    try {
+      product = await ProductService.updateProduct(req.params.id, updateData);
+    } catch (error) {
+      // The new upload is on Cloudinary but no row will ever point at it.
+      if (newImageUrl) {
+        await deleteCloudinaryAsset(newImageUrl, { productId: req.params.id, source: 'product-update-failed' });
       }
+      throw error;
     }
-    
+
+    // The previous image is unused once it has been replaced — by a new file OR by a
+    // pasted URL (only the file case was handled before). releaseImage keeps it if
+    // another row still points at it, and never throws.
+    if (oldImageUrl && updateData.image_url !== undefined && updateData.image_url !== oldImageUrl) {
+      ProductService.releaseImage(oldImageUrl, { productId: req.params.id, source: 'product-image-replaced' });
+    }
+
     res.status(200).json({
       success: true,
       message: 'Product updated successfully',
