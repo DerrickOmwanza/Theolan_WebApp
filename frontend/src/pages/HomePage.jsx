@@ -12,31 +12,31 @@ export default function HomePage() {
       title: "Windows",
       desc: "Fixed, sliding, casement, and top-hung aluminium windows",
       cat: "windows",
-      image: "/media/product_page/window-sliding-2panel-black.png",
+      image: "/media/home_cards/window-sliding-2panel-black.4e55b422.webp",
     },
     {
       title: "Doors",
       desc: "Sliding, French, and hinged aluminium doors",
       cat: "doors",
-      image: "/media/product_page/door-sliding-3panel.png",
+      image: "/media/home_cards/door-sliding-3panel.8a62e2cd.webp",
     },
     {
       title: "Curtain Walls",
       desc: "Structural glazing and stick curtain wall systems",
       cat: "curtain_walls",
-      image: "/media/product_page/curtain-wall-structural.png",
+      image: "/media/home_cards/curtain-wall-structural.1274bdc1.webp",
     },
     {
       title: "Balustrades",
       desc: "Frameless glass and post-system balustrades",
       cat: "balustrades",
-      image: "/media/product_page/balustrade-post-system.png",
+      image: "/media/home_cards/balustrade-post-system.530c7c6a.webp",
     },
     {
       title: "Partitions",
       desc: "Single and double-glazed office partitions",
       cat: "partitions",
-      image: "/media/product_page/partition-glass-frameless.png",
+      image: "/media/home_cards/partition-glass-frameless.19f480ef.webp",
     },
     {
       title: "Aluminium Fabrications",
@@ -46,37 +46,37 @@ export default function HomePage() {
       // /products?category=aluminium_fabrications is rejected by the API and
       // showed "Failed to load products". Custom work starts with a site visit.
       to: "/booking?service=aluminium_fabrications",
-      image: "/media/product_page/aluminium-fabrications-facade.webp",
+      image: "/media/home_cards/aluminium-fabrications-facade.b5de04ad.webp",
     },
     {
       title: "Stainless Steel Railings",
       desc: "Premium stainless steel railings and balusters",
       cat: "stainless_steel_railings",
-      image: "/media/product_page/railings-stainless-steel.png",
+      image: "/media/home_cards/railings-stainless-steel.614e1018.webp",
     },
     {
       title: "Frameless Glass & Sunroofs",
       desc: "Modern frameless glass systems and sunroofs",
       cat: "frameless_glass",
-      image: "/media/product_page/glass-sunroof-pergola.png",
+      image: "/media/home_cards/glass-sunroof-pergola.f8f26a50.webp",
     },
     {
       title: "Gypsum Walls & Ceilings",
       desc: "Professional gypsum wall and ceiling installations",
       cat: "gypsum_ceilings",
-      image: "/media/product_page/gypsum-ceiling-led.png",
+      image: "/media/home_cards/gypsum-ceiling-led.67564973.webp",
     },
     {
       title: "Kitchen & Wardrobe Cabinets",
       desc: "Custom kitchen cabinets and wardrobe solutions",
       cat: "kitchen_cabinets",
-      image: "/media/product_page/cabinetry-kitchen-wardrobe.png",
+      image: "/media/home_cards/cabinetry-kitchen-wardrobe.dc4a98f7.webp",
     },
     {
       title: "Floor Tiling",
       desc: "Professional floor tiling and installation services",
       cat: "floor_tiling",
-      image: "/media/product_page/floor-tiling-porcelain.png",
+      image: "/media/home_cards/floor-tiling-porcelain.7ba74090.webp",
     },
   ];
 
@@ -206,7 +206,13 @@ export default function HomePage() {
                         src={product.image}
                         alt={product.title}
                         className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                        loading="lazy"
+                        // Not lazy: this strip scrolls itself, and lazy-loading made
+                        // every card start downloading only when it reached the
+                        // screen — blank cards on a phone connection (audit #124).
+                        // The files are now ~50KB each, so loading them all up
+                        // front is cheap. decoding=async keeps the decode off the
+                        // main thread.
+                        decoding="async"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-charcoal-900/95 via-charcoal-800/60 to-transparent" />
                       <div className="absolute bottom-0 left-0 right-0 p-6 text-warmwhite">
