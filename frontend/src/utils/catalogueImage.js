@@ -9,8 +9,12 @@ import { getGalleryImageSrc } from "./galleryMedia.js";
  * - Anything else — a placeholder, an empty value — is returned unchanged, so
  *   this is always safe to wrap around an image_url.
  *
+ * `width` only affects Cloudinary uploads (bundled copies come in one size, ~50 KB).
+ * Use a small one for thumbnails; leave 800 where the picture is large, so the
+ * same URL is shared with the public pages and served from cache.
+ *
  * DISPLAY ONLY: never feed the result back into a form or the API.
  */
-export default function catalogueImage(url) {
-  return (url && CATALOGUE_IMAGES[url]) || getGalleryImageSrc(url, 800);
+export default function catalogueImage(url, width = 800) {
+  return (url && CATALOGUE_IMAGES[url]) || getGalleryImageSrc(url, width);
 }

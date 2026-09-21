@@ -218,7 +218,7 @@ export default function AdminProductsPage() {
                 {previewUrl && (
                   <div className="mt-2">
                     <img
-                      src={previewUrl}
+                      src={catalogueImage(previewUrl)}
                       alt="Preview"
                       className="max-h-40 w-full rounded object-cover"
                     />
@@ -349,9 +349,13 @@ export default function AdminProductsPage() {
           <div key={product.id} className="card flex gap-3">
             {product.image_url ? (
               <img
-                src={catalogueImage(product.image_url)}
+                src={catalogueImage(product.image_url, 160)}
                 alt={product.name}
                 className="w-16 h-16 rounded object-cover flex-shrink-0"
+                // Both this list and the table below are rendered and one is hidden by CSS;
+                // a hidden non-lazy image still downloads, so every thumbnail was fetched twice.
+                loading="lazy"
+                decoding="async"
               />
             ) : (
               <div className="w-16 h-16 rounded bg-charcoal-600 flex items-center justify-center flex-shrink-0">
@@ -428,7 +432,7 @@ export default function AdminProductsPage() {
               >
                 <td className="px-4 py-3">
                   {product.image_url ? (
-                    <img src={catalogueImage(product.image_url)} alt={product.name} className="w-12 h-12 rounded object-cover" />
+                    <img src={catalogueImage(product.image_url, 128)} alt={product.name} className="w-12 h-12 rounded object-cover" loading="lazy" decoding="async" />
                   ) : (
                     <div className="w-12 h-12 rounded bg-charcoal-600 flex items-center justify-center">
                       <span className="text-xs text-silver-500">No Image</span>

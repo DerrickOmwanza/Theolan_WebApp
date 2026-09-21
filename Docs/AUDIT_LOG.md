@@ -3841,3 +3841,48 @@ inputs. Production check recorded below.
   was not measured — I have no access to the Cloudinary usage dashboard.
 - Not addressed: the admin gallery/product pages still show the original URL in
   their small thumbnails.
+
+---
+
+### 127. Admin thumbnails loaded full-size images, and every product thumbnail twice ✅
+
+Follow-up to #125/#126 (which listed the admin pages as not done).
+
+**Cause.** The admin Gallery and Products pages used the raw `image_url` for their
+tiles and thumbnails: a 48px product thumbnail pulled a 0.4–0.9 MB PNG, and a
+gallery tile pulled the full Cloudinary upload. On top of that,
+`AdminProductsPage` renders both a phone card list and a desktop table and hides
+one with CSS; a hidden image that is not `loading="lazy"` still downloads, so every
+thumbnail was fetched **twice** (24 `<img>` for 12 products).
+
+**Fix (frontend, display only).**
+- Admin gallery tiles → `getGalleryImageSrc(url, 800)` — deliberately the *same*
+  URL the public gallery uses, so a photo seen in one place is a browser-cache hit
+  in the other.
+- Admin product thumbnails → `catalogueImage(url, 128 | 160)`: bundled photos map
+  to the WebP copies (#125); Cloudinary uploads are requested at thumbnail size.
+  The form preview uses the default 800.
+- Both product thumbnail lists get `loading="lazy"` + `decoding="async"`.
+- **Not touched:** what the forms hold and submit. Checked that the edit form's
+  `image_url` field still contains the original value
+  (`/media/product_page/…png` for a bundled photo, the plain Cloudinary URL for a
+  gallery item) — rule 7 (a form must never send altered fields).
+
+**Verified.** Build clean. Real admin login is not something I use, so I mounted
+both admin pages in a throwaway harness (deleted, never committed) with an admin
+context and only the two read methods stubbed from production's public data:
+gallery — 11/11 photos requested with the transform and painted (+1 video poster),
+0 "No media available" fallbacks visible; products — 24 thumbnails all `loading=lazy`,
+all sourced from `/media/catalogue/`, zero `/media/product_page/` requests, the 12
+visible ones painted and the 12 hidden ones stayed unloaded; edit form preview used
+the WebP copy while the form value stayed the original.
+
+**Not verified / caveats.**
+- Not seen on the live admin site (needs a logged-in admin session). The public
+  equivalents of these changes were verified on production in #125/#126.
+- The harness pane could not run the browser's own lazy-load scheduling, so "hidden
+  thumbnails no longer download" rests on the `lazy` attribute plus standard
+  browser behaviour, not on a measured before/after request count.
+- The Gallery *edit* form has no image preview (only the URL field), so nothing
+  there needed changing; the create form's preview shows a local file, which the
+  helper passes through untouched.

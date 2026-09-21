@@ -18,6 +18,7 @@ import {
   isGalleryVideo,
   getGalleryVideoSrc,
   getGalleryVideoPoster,
+  getGalleryImageSrc,
 } from "../../utils/galleryMedia.js";
 
 // Matches the public Gallery and Admin Products pages
@@ -303,7 +304,7 @@ export default function AdminGalleryPage() {
                       />
                     ) : (
                       <img
-                        src={previewUrl}
+                        src={getGalleryImageSrc(previewUrl, 800)}
                         alt="Preview"
                         className="max-h-40 w-full rounded object-cover"
                       />
@@ -670,7 +671,7 @@ export default function AdminGalleryPage() {
 
                   return (
                     <img
-                      src={item.image_url}
+                      src={getGalleryImageSrc(item.image_url, 800)}
                       alt={item.project_name || "Gallery item"}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                       loading="lazy"
