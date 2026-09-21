@@ -24,9 +24,24 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // file directly. A base64 data URI sidesteps its resolver entirely — no
 // filesystem or network access at render time, which also means one less
 // thing that can fail on the production host.
-const LOGO_DATA_URI = `data:image/png;base64,${fs
-  .readFileSync(path.join(__dirname, '../assets/logo.png'))
-  .toString('base64')}`;
+//
+// Logo clarity (audit #123). The only logo the client has ever supplied is
+// 206x206px (every version in git history), and only ~47% of that canvas is
+// artwork — the rest is transparent padding — so at the old 44pt box the mark
+// was ~30pt wide and its wordmark ("THE OLAN / ALUM-INT LTD") an illegible
+// smear. logo-document.png is that same file with the padding trimmed and
+// upscaled 3x (Lanczos + light sharpen), so the artwork fills its box and PDF
+// viewers don't have to stretch a tiny image. It adds no real detail: the real
+// fix is the original high-resolution or vector logo from the client — drop it
+// in here as logo-document.png and nothing else needs to change, because the
+// box is sized from the file's own aspect ratio below.
+const LOGO_BUFFER = fs.readFileSync(path.join(__dirname, '../assets/logo-document.png'));
+const LOGO_DATA_URI = `data:image/png;base64,${LOGO_BUFFER.toString('base64')}`;
+// PNG IHDR: width is the big-endian uint32 at byte 16, height at byte 20.
+const LOGO_HEIGHT = 84;
+const LOGO_WIDTH = Math.round(
+  (LOGO_HEIGHT * LOGO_BUFFER.readUInt32BE(16)) / LOGO_BUFFER.readUInt32BE(20)
+);
 
 const h = React.createElement;
 
@@ -39,7 +54,7 @@ const COMPANY = {
   contactPerson: 'Fredrick',
   addressLines: ['P.o box 50710-00200', 'Nairobi', 'Kenya'],
   phones: '0712916504, 0104687552',
-  emails: 'theolanalumint25@gmail.com, theolanaluminiumandglass@gmail.com',
+  emails: 'info@theolanalumint.co.ke',
   kraPin: 'PIN NO. P052438239L'
 };
 
@@ -67,7 +82,7 @@ const styles = StyleSheet.create({
   page: { padding: 36, fontSize: 10, fontFamily: 'Helvetica', color: '#1a1a1a' },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 },
   companyBlock: { flexDirection: 'row' },
-  logo: { width: 44, height: 44, marginRight: 10 },
+  logo: { width: LOGO_WIDTH, height: LOGO_HEIGHT, marginRight: 14 },
   companyText: { fontSize: 9, lineHeight: 1.4 },
   companyName: { fontSize: 13, fontFamily: 'Helvetica-Bold', marginBottom: 2 },
   docTitle: { fontSize: 18, fontFamily: 'Helvetica-Bold' },
