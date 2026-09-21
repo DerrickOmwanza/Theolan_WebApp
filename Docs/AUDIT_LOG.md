@@ -4069,6 +4069,14 @@ suite: 108 tests, 8 suites, all passing.
 - Auth is skipped in the test app (it runs before multer on the real routes).
 - A client aborting mid-upload is covered by the `close` event by design but is not
   simulated in a test.
-- **Files already leaked before this fix are not cleaned up** — see the VPS check below.
+- **Files already leaked before this fix are not cleaned up** — none needed cleaning: after the deploy
+  a read-only look at the VPS's `backend/uploads/` found **0** leftover `image-…`/`video-…` temp files
+  (44 KB in the folder), so the leak had not yet accumulated anything in production.
 - A separate, pre-existing gap: if a product save fails *after* its image reached
   Cloudinary, that image is orphaned in Cloudinary. Not touched.
+
+**Deployed and checked.** Backend deployed to the VPS (`cdf7717`), health check passed, the new
+middleware is present on the server, and the three file-accepting routes still answer an
+unauthenticated multipart request with 401 (auth runs before multer, as before). The admin upload
+screens themselves were not exercised on the live site (no admin session used); the behaviour is
+covered by the HTTP-level tests above.
