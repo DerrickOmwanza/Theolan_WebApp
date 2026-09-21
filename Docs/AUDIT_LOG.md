@@ -4080,3 +4080,74 @@ middleware is present on the server, and the three file-accepting routes still a
 unauthenticated multipart request with 401 (auth runs before multer, as before). The admin upload
 screens themselves were not exercised on the live site (no admin session used); the behaviour is
 covered by the HTTP-level tests above.
+
+---
+
+### 131. Orphaned Cloudinary assets — the leaks are fixed; 12 stranded videos (69 MB) await a decision ✅ (partial)
+
+Follow-up to #130, which flagged "if a product save fails after its image reached
+Cloudinary, that image is orphaned". Investigating that led to a bigger finding.
+
+**Every path that puts something into, or removes something from, Cloudinary was checked.**
+Leaks found:
+1. **Deleting a gallery VIDEO never removed it.** `deleteImage()` called `destroy(id)` with no
+   `resource_type`; Cloudinary keeps image/video/raw in separate namespaces, so it answered
+   "not found" and the video stayed. *Proven on the live account with a throwaway video:*
+   old-style `destroy(id)` → `{"result":"not found"}`, video still present; `destroy(id,
+   {resource_type:"video"})` → `{"result":"ok"}`, gone.
+2. **Failures were invisible.** `deleteImage` returned `false` on failure (never threw) and callers
+   only reacted to a throw, so "not found" was logged as "Scheduled Cloudinary deletion".
+3. **Upload succeeded, row save failed** (create product, update product, gallery upload) → the new
+   asset was never removed.
+4. **Replaced images were never freed** for a gallery photo's `image_url` edit, nor for a product
+   whose URL was *pasted* (only a new file upload triggered cleanup).
+5. **Wrong id for some URL shapes** — a URL with a transformation, no version segment, or a
+   percent-encoded name. *Corrected diagnosis:* my first hypothesis (that the version segment was
+   kept in the id, making every delete a no-op) was **wrong** — for ordinary uploaded URLs the old
+   code derived the right id and image deletes did work (confirmed: `destroy` returned `ok`).
+   Only hand-pasted URLs of the shapes above were affected.
+6. The URL-slicing block was copy-pasted three times.
+
+**Fix (backend).**
+- New `services/cloudinaryAssets.js`: `parseCloudinaryUrl` (URL → resource type + public id; skips
+  transformation and version segments, decodes escapes, ignores local paths / other hosts /
+  non-`upload` delivery types, leaves raw ids alone) and `deleteCloudinaryAsset` (destroys with the
+  right type, `invalidate: true`, never throws, reports **`deleted` only when Cloudinary says "ok"**,
+  refuses another Cloudinary account). Replaces the three copies; the old `deleteImage` is removed.
+- `ProductService.releaseImage`: keeps an asset if any product or gallery photo still references it
+  (matched on public id, LIKE wildcards escaped — checked in real Postgres — false positives only
+  keep an asset); used on gallery delete, product delete, gallery `image_url` edit, and product image
+  replacement **by file or pasted URL**. Non-blocking, never throws.
+- Controllers **undo their own upload** if the save fails (`uploadedUrl` is set only for a file this
+  request uploaded — a pasted URL is never deleted).
+
+**Tests.** 169 backend tests pass (was 108). `cloudinaryAssets.test.js` (39: 13 URL shapes, the
+null cases, delete behaviour, orphan detection incl. "never report anything under an hour old"),
+`orphanedAssets.test.js` (22: real multer + real controllers over HTTP). 13 deliberate bugs were
+introduced one at a time — including "no `resource_type`", "not found reported as deleted",
+"deletes a pasted URL", "ignores other references" — each caught; sources restored after each.
+
+**Verified against real Cloudinary from the deployed code** (throwaway assets in
+`theolan-diagnostics/`, removed afterwards — confirmed none left): an image and a video were each
+uploaded, parsed to the correct id/type, deleted by `deleteCloudinaryAsset` (`ok`), and confirmed gone.
+
+**Existing orphans — measured, NOT deleted.** New `scripts/cloudinary-orphans.js` (report-only unless
+`--delete --yes`; never touches raw PDFs; skips anything under an hour old; re-checks the database per
+asset before deleting; `--prefix` to limit; needs `NODE_OPTIONS=--no-network-family-autoselection`
+on the VPS). On production: Cloudinary holds 59 images (7.4 MB), 13 videos (72.1 MB), 3 documents;
+**12 videos (69.4 MB, 96% of video storage) + 1 image (0.04 MB) are orphans**; 0 dangling references
+(no broken images). Cross-checked independently: none of the 13 ids appears in **any** of the 74 text
+columns of the live database. They split into two groups:
+- **6 under `theolan/gallery/`** (34.9 MB, Aug–Sep 2026): referenced nowhere, code or database.
+- **6 legacy `Video1–6_…` (33.5 MB, July)**: not in the live database, but still referenced by
+  `backend/backups/gallery_photos_2026-07-27.sql` and `backend/uploads/insert-videos.sql` — deleting
+  them would make those restore/insert scripts point at missing files.
+Storage is 79.5 MB in total, far below the free tier, so this is tidiness and future headroom, not
+an emergency.
+
+**Not covered / caveats.**
+- The admin upload/delete screens were not exercised on the live site (no admin session); the
+  behaviour is covered by HTTP-level tests and the real-Cloudinary smoke test of the helper.
+- `raw` documents (emailed PDFs) are never deleted by any of this: they are customer records.
+- If a database write succeeds and the process dies before the (non-blocking) release runs, that
+  asset is still orphaned — the report script is the safety net for that.
