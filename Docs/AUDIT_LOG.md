@@ -3834,8 +3834,10 @@ inputs. Production check recorded below.
   ever enabled on the Cloudinary account, these URLs would return 401 and images
   would break; the fix would be to allow `f_auto,q_auto,w_*,c_limit`.
 - First view of each size makes Cloudinary generate it (slightly slower once, then
-  cached at their CDN). Each distinct transformation counts against Cloudinary's
-  free-tier transformation quota — see `HANDOVER_OPERATIONS.md`; two sizes per
-  photo is small for 58 photos.
+  cached at their CDN). Cloudinary's free tier is metered in shared credits
+  (storage, bandwidth and transformations — `HANDOVER_OPERATIONS.md`). Smaller
+  deliveries cut *bandwidth*, the credit that grows with visitors; the cost is a
+  small number of extra derived files (two sizes per photo). Net effect on credits
+  was not measured — I have no access to the Cloudinary usage dashboard.
 - Not addressed: the admin gallery/product pages still show the original URL in
   their small thumbnails.
