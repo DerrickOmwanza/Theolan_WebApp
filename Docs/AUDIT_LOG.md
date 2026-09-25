@@ -4218,3 +4218,10 @@ that look signed off but are not.
 - The repository is private (anonymous GitHub request → 404), so the file is not public, but anyone with
   repository access can see it — it lives beside the logo.
 - Not tested: how it looks in specific email clients / on a physical print.
+
+**Deployed and checked on production (2026-09-25).** Backend deployed to the VPS (`0950feb`), health
+check passed, `signature.png` present on the server (26,325 bytes, identical to the repo). Rendered a
+sample quotation, invoice and receipt **in memory on the server** with the deployed template — no
+database rows, no email, nothing stored: each drew exactly 2 images (the 496×340 signature and the
+429×453 logo) and came to 194 KB. The admin "download/send document" screens were not exercised on the
+live site (no admin session used).
