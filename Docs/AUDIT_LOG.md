@@ -4273,3 +4273,14 @@ the legend and red warning appeared, Save was blocked with **no API call**, and 
 **Deployed (2026-09-25).** Backend on the VPS at `1a5cb3c` (health check passed, rule present on the
 server); the live frontend's Admin Orders chunk contains the new editor text. The admin screen itself was
 not exercised on the live site (no admin session) — it was verified in the harness described above.
+
+**Considered and deliberately deferred (owner's decision, 2026-09-25): pre-fill line items from the
+customer's measurements.** The quote calculator already computes area (width × height × quantity), so a new
+order's first line item could start as *Qty = area, Unit = sqm*, removing the hand arithmetic that caused the
+`1 6` mistake. Not built. If it is picked up later, what was found: orders currently store only free text
+(`product_summary`, `dimensions_notes` — "Area: 6.00 m² per unit, quantity 1"), not width/height/quantity as
+data, so it needs a migration and a small change to the quote page and order creation (new orders only —
+parsing the old notes text is not trustworthy). The pre-fill must be an editable starting point: the
+customer's price is an estimate replaced by the confirmed price after the site visit, so the line's price
+per sqm should be *confirmed total ÷ area*, and it should apply only to area-priced products (windows,
+doors, partitions, curtain walls), not railings, cabinets, tiling or lump-sum work.
