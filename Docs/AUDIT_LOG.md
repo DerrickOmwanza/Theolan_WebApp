@@ -4284,3 +4284,32 @@ parsing the old notes text is not trustworthy). The pre-fill must be an editable
 customer's price is an estimate replaced by the confirmed price after the site visit, so the line's price
 per sqm should be *confirmed total ÷ area*, and it should apply only to area-priced products (windows,
 doors, partitions, curtain walls), not railings, cabinets, tiling or lump-sum work.
+
+---
+
+### 134. Issued documents are re-rendered from LIVE line items — and a correction to #132/#133 ⚠️ (open)
+
+**Found while planning the correction of OQ-0004 / OI-0006** (both `sent`, same order, nothing paid).
+
+**What the code actually does.** `DocumentService.renderPdf` rebuilds a document's PDF **every time** from
+the frozen `order_documents` row (number, date, `grand_total_kes`, notes) **plus the order's current
+line items** and the current template. The "immutable copy" (`pdf_url`, uploaded to Cloudinary when a
+document is emailed) is only stored — it is never used to show a document. Both the admin download and
+the customer's download button go through `renderPdf`.
+
+**Correction to what #132 and #133 said.** Both stated that an already-emailed document "keeps its original
+look" because it is an immutable copy. That is true only of the **email attachment the customer already
+received** (and the stored Cloudinary copy). The **portal download** of an old sent document is regenerated:
+it now shows the current template (so the signature appears on OQ-0001, OI-0001, OI-0002 when downloaded from
+the portal) and the order's current line items.
+
+**The integrity gap.** Because the total is frozen but the line items are live, editing an order's line items
+after a document was issued changes what that old document shows when re-downloaded, while its grand total
+stays as issued — the table and the total can then disagree, on a document that has already been sent. The
+docstring's claim that a later edit "does not retroactively change a document already issued" is therefore
+not true of the rendered PDF. For OQ-0004 / OI-0006 it is harmless (the corrected line still totals 60,720,
+and both are being replaced), but it is a real weakness for documents meant to carry legal weight.
+
+**Not fixed here.** The proper fix is to snapshot the line items into the document at generation time
+(a `document_line_items` table or JSON column), render issued documents only from that snapshot, and serve the
+stored copy for sent ones — a design change with a migration, decided separately.
