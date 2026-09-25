@@ -4151,3 +4151,12 @@ an emergency.
 - `raw` documents (emailed PDFs) are never deleted by any of this: they are customer records.
 - If a database write succeeds and the process dies before the (non-blocking) release runs, that
   asset is still orphaned — the report script is the safety net for that.
+
+**Cleanup done (2026-09-25), with the owner's go-ahead.** Re-ran the report first — same 6 videos,
+same 34.88 MB, confirming nothing had changed since the scan above — then
+`node scripts/cloudinary-orphans.js --prefix=theolan/gallery/ --delete --yes` removed exactly those
+6: **34.88 MB freed, 0 kept, 0 failed**. A follow-up report shows 0 dangling references and the live
+gallery API still serves 55 photos normally (1 video). The 6 legacy `Video1–6_…` files (33.5 MB) were
+deliberately left alone — `backend/backups/gallery_photos_2026-07-27.sql` and
+`backend/uploads/insert-videos.sql` still reference them — as was the one small orphaned image
+(`Image54_xonhk0`, 0.04 MB), not worth a special case. Cloudinary video storage: 72.1 MB → 37.2 MB.
