@@ -6,12 +6,28 @@ import { DOCUMENT_TYPES, LINE_ITEMS_MAX } from '../constants/documents.js';
 // Kept intentionally permissive on `unit` (free text) and `quantity`/
 // `unit_price_kes` (any non-negative number) — the client's real quotations
 // mix square-foot areas, m², and bare counts, decided per line by the admin.
+//
+// One exception: a unit is a LABEL ("sqm", "m²", "pcs"), never a number. The
+// template prints `quantity unit`, so a number typed into the Unit box came out as
+// "1 6" on a real quotation and invoice — quantity 1, unit "6" — which reads as a
+// bug. Only digits/spaces/punctuation is refused; "4 Meter Sqr" and "sq ft" pass.
+// Audit #133.
+const NUMBER_ONLY = /^[\d\s.,]+$/;
 const lineItemSchema = Joi.object({
   description: Joi.string().trim().min(1).max(500).required(),
   quantity: Joi.number().positive().required().messages({
     'number.positive': 'Quantity must be greater than zero'
   }),
-  unit: Joi.string().trim().max(30).allow('', null).optional(),
+  unit: Joi.string()
+    .trim()
+    .max(30)
+    .allow('', null)
+    .custom((value, helpers) => (NUMBER_ONLY.test(value) ? helpers.error('string.unitIsNumber') : value))
+    .messages({
+      'string.unitIsNumber':
+        'Unit must be a label such as sqm, m² or pcs. Enter the number in the Qty box.'
+    })
+    .optional(),
   unit_price_kes: Joi.number().min(0).required()
 });
 

@@ -340,6 +340,11 @@ export default function AdminOrdersPage() {
     setLineItemsDraft((prev) => prev.filter((_, i) => i !== index));
   };
 
+  // A unit is a label (sqm, m², pcs) — never a number. The document prints
+  // "quantity unit", so a number typed into the Unit box came out as "1 6" on a real
+  // quotation. The API refuses it too (audit #133); this catches it before saving.
+  const isNumberOnlyUnit = (unit) => /^[\d\s.,]+$/.test(unit || "");
+
   const draftGrandTotal = lineItemsDraft.reduce((sum, row) => {
     const qty = Number(row.quantity) || 0;
     const price = Number(row.unit_price_kes) || 0;
@@ -347,6 +352,14 @@ export default function AdminOrdersPage() {
   }, 0);
 
   const handleSaveLineItems = (order) => {
+    if (lineItemsDraft.some((row) => isNumberOnlyUnit(row.unit))) {
+      alert(
+        "A line has a number in the Unit box. The unit is a word such as sqm, m² or pcs — " +
+          "put the number in the Qty box instead.",
+      );
+      return;
+    }
+
     const items = lineItemsDraft
       .filter(
         (row) =>
@@ -699,6 +712,11 @@ export default function AdminOrdersPage() {
                           {/* Line items editor */}
                           <div>
                             <p className="input-label text-xs mb-2">Line Items</p>
+                            <p className="text-[11px] text-silver-500 mb-2">
+                              Each row: <strong>Description</strong> · <strong>Qty</strong> (a number,
+                              e.g. 6) · <strong>Unit</strong> (a word, e.g. sqm or pcs — not a number) ·{" "}
+                              <strong>Price per unit</strong> (KES). It prints as &quot;6 sqm&quot;.
+                            </p>
                             {lineItemsLoading ? (
                               <p className="text-xs text-silver-500">Loading…</p>
                             ) : (
@@ -742,7 +760,8 @@ export default function AdminOrdersPage() {
                                       onChange={(e) =>
                                         updateLineItemField(index, "unit", e.target.value)
                                       }
-                                      placeholder="Unit (M², sq ft)"
+                                      placeholder="Unit: sqm, pcs…"
+                                      aria-label="Unit — a word such as sqm or pcs, not a number"
                                       className="input-field py-1 px-2 text-xs w-28"
                                     />
                                     <input
@@ -768,6 +787,12 @@ export default function AdminOrdersPage() {
                                     >
                                       ✕
                                     </button>
+                                    {isNumberOnlyUnit(row.unit) && (
+                                      <p className="w-full text-[11px] text-red-400">
+                                        Unit should be a word like sqm or pcs. Put the number
+                                        &quot;{row.unit.trim()}&quot; in the Qty box.
+                                      </p>
+                                    )}
                                   </div>
                                 ))}
                                 <div className="flex items-center justify-between pt-1">

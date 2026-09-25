@@ -4225,3 +4225,47 @@ sample quotation, invoice and receipt **in memory on the server** with the deplo
 database rows, no email, nothing stored: each drew exactly 2 images (the 496×340 signature and the
 429×453 logo) and came to 194 KB. The admin "download/send document" screens were not exercised on the
 live site (no admin session used).
+
+---
+
+### 133. Quotation quantity printed as "1 6" — a data-entry mistake the form allowed, not a rendering bug ✅
+
+**Report.** The latest generated quotation showed `QTY 1 6` for a single window.
+
+**Diagnosis (checked against the real stored data, read-only).** The template prints
+`quantity unit`, and the stored row was `quantity = 1.0000`, `unit = "6"`. Someone had typed the
+number 6 (the window's 2.0 m × 3.0 m = 6 m² area) into the **Unit** box. The renderer did exactly
+what it was asked. It was not a one-off: the previous draft invoice (OI-0005) has units `"9"` and
+`"8"` beside quantities 48 and 50 (`"48 9"`, `"50 8"`), and an older draft has `"4 Meter Sqr"`. The
+admin editor made this easy: each row was four bare inputs identified only by placeholders
+("Qty", "Unit…"), which vanish as soon as you type, and the API accepted any text as a unit.
+Reproduced through the real template: `1 × unit "6"` prints `1 6`; `6 × unit "sqm" @ 10,120` prints
+`6 sqm … Ksh 10,120.00 … Ksh 60,720.00` — the same total, read correctly.
+
+**Fix.**
+- **API** (`documentController.js`): a `unit` made only of digits, spaces and `. ,` is refused with
+  *"Unit must be a label such as sqm, m² or pcs. Enter the number in the Qty box."* Real free text is
+  still accepted — the client's quotes mix units, so `sq ft`, `m²`, `pcs`, `4 Meter Sqr` all pass — and
+  an empty unit (a bare count) is still fine.
+- **Editor** (`AdminOrdersPage.jsx`): a one-line legend under "Line Items" says what each box is and
+  shows the result (`prints as "6 sqm"`); the Unit placeholder now reads `Unit: sqm, pcs…`; a red note
+  appears on the row the moment a number is typed into Unit; and Save is blocked with the same message
+  before anything is sent.
+
+**Tests.** `tests/documentLineItems.test.js` (18): eight number-only units refused (`6`, `9`, `48`,
+`6.5`, `1,200`, ` 12 `, `1 6`, `.5`) with the message and **nothing written**; eight real units
+accepted and passed through unchanged; empty/blank/null/missing units still fine; the zero-quantity
+rule unchanged. Mutation-checked: removing the rule, making it too strict (refuses any digit), and
+making it too lenient (pure digits only) were each caught. Full backend suite passes.
+In a throwaway harness (deleted, never committed) the editor was run on the **real** stored row:
+the legend and red warning appeared, Save was blocked with **no API call**, and after correcting the row
+(Qty 6, Unit sqm, Price 10120) the warning cleared and it saved with exactly that payload.
+
+**Not changed / to know.**
+- **Documents already emailed keep the old text.** OQ-0004 and OI-0006 were sent with `1 6`, and a sent
+  document is an immutable copy by design. Correcting them means fixing the line item and issuing new
+  documents — not done here, as it changes real, already-sent paperwork.
+- **The draft OI-0005 still has units "9" and "8".** Under the new rule it cannot be re-saved until
+  those are corrected (the admin sees the message above).
+- The unit is a free-text label, so nothing stops a wrong *word* (e.g. `sqft` vs `sqm`); this only
+  removes the number-in-the-unit-box mistake.
