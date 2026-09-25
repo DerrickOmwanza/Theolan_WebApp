@@ -4160,3 +4160,61 @@ gallery API still serves 55 photos normally (1 video). The 6 legacy `Video1–6_
 deliberately left alone — `backend/backups/gallery_photos_2026-07-27.sql` and
 `backend/uploads/insert-videos.sql` still reference them — as was the one small orphaned image
 (`Image54_xonhk0`, 0.04 MB), not worth a special case. Cloudinary video storage: 72.1 MB → 37.2 MB.
+
+---
+
+### 132. The authorised signature now appears on quotations, invoices and receipts ✅
+
+**Request.** The client supplied two photos of their handwritten signature, to be integrated
+into the generated documents "for legality and authenticity".
+
+**Where.** `documentTemplate.js` already had the slot: `For, THE OLAN ALUM-INT LTD` / a blank 36 pt
+gap / `AUTHORIZED SIGNATURE` (matching the client's own sample documents). The blank gap is now the
+signature image, ~81 × 58 pt, centred. The template is shared, so **all three document types**
+(quotation, invoice, receipt) carry it. The footer block is also `wrap={false}`, so it can never be
+split across a page break — the signature always sits with its label and the payment instructions.
+
+**The asset (`src/assets/signature.png`).** Made from photo 2 (the full-frame shot) rather than the
+close-up: the close-up is soft and blooms the strokes into a heavy, blobby line, while photo 2 keeps the
+real ballpoint line weight. Extraction is per-pixel "how much of this is blue ink" — grey paper and
+shadows become transparent, 2 isolated specks were dropped, the ink is one colour sampled from the
+photo (≈ RGB 18,23,111), and **no stroke was redrawn, smoothed or moved**. Checked against the original
+at 3× zoom with two thresholds; the more sensitive one was kept because it preserves the faint pen-lift
+tails. Result: 496 × 340 px RGBA PNG, 26 KB, ≈ 440 dpi at its printed size. A 2× upscale was tried
+and dropped — it added 140 KB to every emailed PDF for no visible gain (a document is 195 KB, was 190 KB).
+`scripts/extract-signature.cjs` is the exact tool used (needs `sharp`, not a project dependency);
+run with the documented settings it reproduces the shipped file byte-for-byte.
+
+**Same drop-in rule as the logo**: replace `signature.png` and the box resizes from the file's own
+aspect ratio. It is read with **no fallback on purpose** — if the file were ever missing the API
+would fail to start and the deploy health check would catch it, instead of silently issuing documents
+that look signed off but are not.
+
+**Verified.**
+- Rendered a quotation, invoice, receipt and a 22-line quotation (2 pages) through the real template and
+  viewed the result at 3× in PDF.js: crisp, natural, no paper background or stray marks, in proportion
+  to the text either side.
+- Inspected every page programmatically: each single-page document draws exactly 2 images (logo +
+  signature) with the label on the same page; on the 2-page document the signature is drawn once, on the
+  page carrying the `AUTHORIZED SIGNATURE` label, the payment instructions and the grand total — never
+  stranded.
+- `tests/documentSignature.test.js` (7 tests): asset is a real RGBA PNG of sensible size/ratio; each
+  document type embeds an image of the signature's exact pixel size (the logo's size is the control,
+  proving images are detectable); the document draws exactly 2 images. Mutation-checked: putting the old
+  blank spacer back, showing the signature on quotations only, and drawing it twice were **each caught**.
+  The last one initially *survived* — react-pdf embeds identical images once and references them
+  repeatedly, so counting image objects cannot see a duplicate; the test now counts the page's actual
+  draw commands. Full backend suite: 176 tests, 11 suites, all passing.
+
+**Things to know / not covered.**
+- **Documents already emailed keep their original look.** An emailed document stores an immutable
+  copy (`pdf_url`) by design — OQ-0001, OI-0001 and OI-0002 have no signature. Anything not yet sent, and
+  any document downloaded fresh, is regenerated and now has it. Re-issuing the three is a separate step.
+- **The signature is applied automatically to every generated document**, with no per-document approval.
+  The signatory should be aware and agree to that.
+- A pasted signature *image* identifies the signatory but is not tamper-evident and can be copied. If
+  the client needs stronger assurance for high-value contracts, a certificate-based digital signature on
+  the PDF is a different (and larger) piece of work. This is a technical note, not legal advice.
+- The repository is private (anonymous GitHub request → 404), so the file is not public, but anyone with
+  repository access can see it — it lives beside the logo.
+- Not tested: how it looks in specific email clients / on a physical print.

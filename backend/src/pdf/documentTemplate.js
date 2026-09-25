@@ -43,6 +43,23 @@ const LOGO_WIDTH = Math.round(
   (LOGO_HEIGHT * LOGO_BUFFER.readUInt32BE(16)) / LOGO_BUFFER.readUInt32BE(20)
 );
 
+// The authorised signatory's signature (audit #132), printed above "AUTHORIZED
+// SIGNATURE" on every document. signature.png is the client's handwritten signature
+// lifted from a photo of it on paper: only the blue ink is kept (transparent
+// background, no paper tint), with nothing redrawn or smoothed, so it reads as a
+// pen signature on any paper. Same drop-in rule as the logo — replace the file and
+// the box resizes itself from the file's own aspect ratio.
+//
+// Deliberately read with no fallback: if the file were ever missing the API would
+// fail to start and the deploy health check would catch it at once, instead of
+// silently issuing quotations and invoices that look signed-off but are not.
+const SIGNATURE_BUFFER = fs.readFileSync(path.join(__dirname, '../assets/signature.png'));
+const SIGNATURE_DATA_URI = `data:image/png;base64,${SIGNATURE_BUFFER.toString('base64')}`;
+const SIGNATURE_HEIGHT = 58;
+const SIGNATURE_WIDTH = Math.round(
+  (SIGNATURE_HEIGHT * SIGNATURE_BUFFER.readUInt32BE(16)) / SIGNATURE_BUFFER.readUInt32BE(20)
+);
+
 const h = React.createElement;
 
 // ============================================================
@@ -113,7 +130,7 @@ const styles = StyleSheet.create({
   footerRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24 },
   footerLeft: { fontSize: 9, lineHeight: 1.5 },
   footerRight: { fontSize: 9, textAlign: 'center', width: 160 },
-  signatureSpace: { height: 36 },
+  signature: { width: SIGNATURE_WIDTH, height: SIGNATURE_HEIGHT, alignSelf: 'center', marginTop: 2, marginBottom: 2 },
   bold: { fontFamily: 'Helvetica-Bold' }
 });
 
@@ -254,9 +271,11 @@ export function buildDocumentPdfElement({ document, lineItems, recipient }) {
           )
         : null,
       // ---- Payment instructions + signature ----
+      // wrap={false}: never split this block across a page break, or the
+      // signature could land on a page without the document it authorises.
       h(
         View,
-        { style: styles.footerRow },
+        { style: styles.footerRow, wrap: false },
         h(
           View,
           { style: styles.footerLeft },
@@ -270,7 +289,7 @@ export function buildDocumentPdfElement({ document, lineItems, recipient }) {
           View,
           { style: styles.footerRight },
           h(Text, { style: styles.bold }, `For, ${COMPANY.name}`),
-          h(View, { style: styles.signatureSpace }),
+          h(Image, { src: SIGNATURE_DATA_URI, style: styles.signature }),
           h(Text, null, 'AUTHORIZED SIGNATURE')
         )
       )
