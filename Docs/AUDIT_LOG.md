@@ -4269,3 +4269,7 @@ the legend and red warning appeared, Save was blocked with **no API call**, and 
   those are corrected (the admin sees the message above).
 - The unit is a free-text label, so nothing stops a wrong *word* (e.g. `sqft` vs `sqm`); this only
   removes the number-in-the-unit-box mistake.
+
+**Deployed (2026-09-25).** Backend on the VPS at `1a5cb3c` (health check passed, rule present on the
+server); the live frontend's Admin Orders chunk contains the new editor text. The admin screen itself was
+not exercised on the live site (no admin session) — it was verified in the harness described above.
