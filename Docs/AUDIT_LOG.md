@@ -4378,3 +4378,57 @@ preload. A real load of the live homepage (a 1024 px pane, first visit for these
 JavaScript did not finish until **3,387 ms**, so the photo was ready ~1.9 s before the code that used to be
 the *start* of its download. Both `<img>`s used the same file; the old PNG was never requested. The pane did
 not report a Largest Contentful Paint time, so no paint-time figure is claimed.
+
+---
+
+### 136. Fonts are now self-hosted — and the heading font the design names has never loaded ✅ (finding open)
+
+**Why.** #135 listed it as the next item: `index.html` loaded Google Fonts through a **render-blocking**
+stylesheet plus two extra connections (their CSS host, then their file host). On a slow first visit no text
+could paint until that answered, and our CSP's `script-src 'self'` rules out the usual non-blocking
+`onload` trick, so self-hosting was the real fix.
+
+**What the site actually loaded (measured, not assumed).** The request asked for two families at four weights.
+Google's answer contained **only DM Sans**. The other family, **"Cormorant Garant", does not exist on Google
+Fonts** — asking for it alone returns HTTP 400; "Cormorant Garamond" does exist and is almost certainly what was
+meant. So `font-heading` has *never* loaded: every heading has always rendered in the next name in its stack,
+**Georgia** (or the device's default serif on Android, where Georgia is absent). Also: DM Sans is a **variable
+font**, so all four weights are one file per subset — the site never needed four downloads, only one.
+
+**Change (frontend only).**
+- One file, `public/fonts/dm-sans-latin.c57593e0.woff2` (36.9 KB, the unmodified Latin subset Google served, so
+  rendering is identical), with a `README.md` carrying DM Sans's SIL Open Font License attribution.
+- One `@font-face` in `src/styles/index.css`: `font-weight: 400 700`, `font-display: swap`, same `unicode-range`.
+- `index.html`: the Google `<link>`s and both preconnects are gone; a
+  `<link rel="preload" as="font" type="font/woff2" crossorigin>` starts the file when the HTML arrives.
+  (`crossorigin` is required even same-origin, or the font is fetched twice.)
+- `vercel.json`: `/fonts/*` cached a year, immutable (hashed name); the **CSP no longer trusts Google's font
+  hosts** (`style-src 'self' 'unsafe-inline'`, `font-src 'self' data:`) — a smaller attack surface as a side effect.
+  `SECURITY_HEADERS.md` updated. `LIGHTHOUSE_AUDIT.md` still mentions Google Fonts: it is a historical report, left.
+- Deliberately **not changed**: the heading stack. Loading a real serif there would restyle every heading — a
+  design decision. `tailwind.config.js` and `index.css` now carry comments saying what the heading font really is.
+- Not included: `latin-ext` (Central/Eastern European, Vietnamese letters). Anything outside Latin falls back to
+  the system font instead of failing. Add a second file if ever needed.
+
+**Verified.**
+- Rendering is byte-for-byte the same font: the same sentence measured at weights 400/500/600/700 gives
+  **1008.729 / 1026.063 / 1047.698 / 1064.188 px** on the Google-hosted live site and on the self-hosted build —
+  identical to three decimals, and all four different from each other and from the fallback (so the variable font
+  really delivers four weights).
+- Locally: zero requests to Google; `DM Sans 400 700` registered and loaded; no console errors.
+  *Not settled locally:* the preload and the CSS use each appear in the timing list, both with zero bytes
+  transferred (the dev server caches), so a double download could not be ruled in or out there — checked on
+  production instead (below).
+
+**Tests.** `tests/selfHostedFonts.test.js` (12): no Google font URL in `index.html` or anywhere under `src/`; the CSP
+does not trust Google's hosts; the `@font-face` is one woff2, weights 400–700, `swap`; the preload names **exactly**
+the file the `@font-face` uses and carries `crossorigin`; the file is a real WOFF2 (< 60 KB, content-hashed name);
+the licence note ships with it; the cache rule exists; and **every font the design names has an `@font-face`** — the
+guard that would have caught the phantom heading font, with the one known case ("Cormorant Garant") listed
+explicitly so a *new* phantom font fails immediately and fixing this one forces the list to shrink. Seven
+deliberate breakages (Google link back, preload/`@font-face` mismatch, missing `crossorigin`, CSP re-trusting
+Google, a typo'd family name, the `@font-face` deleted, cache rule removed) were each caught.
+
+**Open — needs a decision.** Should headings use the font the design seems to have intended (Cormorant Garamond),
+a different serif, or stay as the current Georgia look? The choice restyles every heading site-wide; loading it
+would also add one more font file. Nothing was changed pending an answer.

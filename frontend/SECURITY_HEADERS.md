@@ -23,8 +23,8 @@ and until now they carried no security headers at all. Audit log #61.
 ```
 default-src 'self'
 script-src  'self'
-style-src   'self' 'unsafe-inline' https://fonts.googleapis.com
-font-src    'self' data: https://fonts.gstatic.com
+style-src   'self' 'unsafe-inline'
+font-src    'self' data:
 img-src     'self' data: blob: https:
 media-src   'self' blob: https:
 connect-src 'self' https:

@@ -75,9 +75,12 @@
       imagesizes="(min-width: 1024px) 600px, 100vw"
       fetchpriority="high"
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garant:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!-- Fonts are self-hosted (audit #136): there is no request to Google any more, so no
+         render-blocking stylesheet and no extra connection. The preload starts the one
+         DM Sans file as soon as the HTML arrives. `crossorigin` is REQUIRED on a font
+         preload even for the same origin, or the browser fetches the file twice. The href
+         must match the @font-face in src/styles/index.css. -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/dm-sans-latin.c57593e0.woff2" />
 
     <!-- LocalBusiness structured data. This is what puts a business into
          Google's local results and the map pack for searches like

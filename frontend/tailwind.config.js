@@ -73,6 +73,10 @@ export default {
       },
       // Typography from 01_SYSTEM_ANALYSIS.md
       fontFamily: {
+        // "Cormorant Garant" is NOT a real Google font (Google returns HTTP 400 for it) and
+        // has never loaded, so headings have always rendered in Georgia / the device's
+        // serif. Kept as-is so the look is unchanged; the likely intent was "Cormorant
+        // Garamond". Changing it restyles every heading — a design decision (audit #136).
         heading: ["Cormorant Garant", "Georgia", "serif"],
         body: ["DM Sans", "system-ui", "sans-serif"],
       },
