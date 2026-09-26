@@ -41,13 +41,13 @@ export default function HomePage() {
       title: "Balustrades",
       desc: "Frameless glass and post-system balustrades",
       cat: "balustrades",
-      image: "/media/home_cards/balustrade-post-system.530c7c6a.webp",
+      image: "/media/home_cards/balustrade-glass-staircase.c688c0d1.webp",
     },
     {
       title: "Partitions",
       desc: "Single and double-glazed office partitions",
       cat: "partitions",
-      image: "/media/home_cards/partition-office-glass.16154bb3.webp",
+      image: "/media/home_cards/partition-office-black-frame.c1d927b0.webp",
     },
     {
       title: "Aluminium Fabrications",

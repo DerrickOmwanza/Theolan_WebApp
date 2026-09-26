@@ -4621,7 +4621,7 @@ trap, dvh before vh, a dropped dvh line, body losing dvh, a public layout and a 
 
 ---
 
-### 141. Owner's final corrections: logo plate on documents, real Partitions photo on the slideshow ✅ (Balustrades photo still open)
+### 141. Owner's final corrections: logo plate on documents, new Balustrades and Partitions slideshow photos ✅
 
 **Request.** (1) On the homepage slideshow, replace the Balustrades and Partitions images with the right ones. (2) On quotations and
 invoices, make the logo darker/bolder — clarified as a dark background behind the logo so its light wordmark reads clearly.
@@ -4631,12 +4631,15 @@ invoices, make the logo darker/bolder — clarified as a dark background behind 
 Applies to quotation, invoice and receipt (one shared header). Checked by rendering a sample quotation and looking at it: wordmark and
 building are clearly legible. **Note:** documents already emailed keep their old copy; portal downloads re-render with the plate (audit #134).
 
-**Partitions.** The old card was a stock/AI picture of a *sliding door* onto a pool — not a partition. Replaced with a real project photo
-already in the gallery (`Image22`, a glass office partition with door), cropped 768×1152 WebP, content-hashed
-(`partition-office-glass.16154bb3.webp`); the old file was removed.
+**Slideshow photos.** The old Partitions card was a picture of a *sliding door* onto a pool, and the Balustrades card was a generic stock
+image. The gallery had no balustrade photo and no partition photo suited to a card, so the owner generated both from prompts I supplied
+(1024×1536, each carrying a "Made with AI" badge in the top-right). The top 96 px was cropped off to remove the badge, the sides trimmed
+to keep 2:3, and each saved as 768×1152 WebP with a content hash: `balustrade-glass-staircase.c688c0d1.webp` (glass panel, steel
+handrail and base channel on an oak staircase) and `partition-office-black-frame.c1d927b0.webp` (black-framed glass office partition with
+door). Both were viewed after cropping: no badge remains, subjects intact. Old files removed (an interim real-gallery partition photo
+used for a few hours was replaced by the owner's image). **Caveat:** these are AI-generated illustrations, not photographs of Olan's own
+work — the owner chose this; the real gallery photos remain the honest option if that matters to customers.
 
-**Balustrades — NOT done.** The gallery has no balustrade photo (its only railing entries are two building exteriors), so there is no
-real image to use. The owner will supply/generate one; a prompt was provided. Drop-in: add a hashed WebP to `home_cards/` and change one line in `HomePage.jsx`.
-
-**Tests.** `logoPlateAndHomeCards.test.js` (5): each document type paints the dark plate colour before the logo image; the Partitions card
-file exists and isn't the old one; every slideshow image exists. Mutation (plate colour removed) → 3 failures, restored. Suite 239 green.
+**Tests.** `logoPlateAndHomeCards.test.js` (7): each document type paints the dark plate colour before the logo image; the
+Balustrades and Partitions cards point at existing, hashed, distinct files that are not the old images and are exactly 768×1152 WebP; every
+slideshow image exists. Mutation (plate colour removed) → 3 failures, restored. Suite 241 green.
