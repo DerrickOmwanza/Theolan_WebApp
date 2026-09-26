@@ -4432,3 +4432,14 @@ Google, a typo'd family name, the `@font-face` deleted, cache rule removed) were
 **Open — needs a decision.** Should headings use the font the design seems to have intended (Cormorant Garamond),
 a different serif, or stay as the current Georgia look? The choice restyles every heading site-wide; loading it
 would also add one more font file. Nothing was changed pending an answer.
+
+**Deployed and verified on production (2026-09-26).** Live: `/fonts/dm-sans-latin.c57593e0.woff2` is `font/woff2`,
+36,932 bytes, `Cache-Control: public, max-age=31536000, immutable`; the CSP now reads `style-src 'self'
+'unsafe-inline'; font-src 'self' data:`; the homepage HTML has **no** Google references and carries the font preload.
+A cold first load in a real browser (this pane had never fetched the file): **exactly one** font request — started by
+the preload, 36.4 KB, 517→934 ms — reused by the CSS (no second download, which settles the point left open locally);
+zero requests to Google; `DM Sans 400 700` loaded; the same sentence measured **1008.729 / 1026.063 / 1047.698 /
+1064.188 px** at weights 400/500/600/700, identical to the Google-hosted baseline; **no console errors and no CSP
+violations**. Spot-checked six more routes (`/products`, `/gallery`, `/quote`, `/booking`, `/about`, `/contact`):
+all rendered, no violations, no Google requests. (The login page is `/auth/login`.) No paint-time figure is claimed —
+the pane does not report one.
