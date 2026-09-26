@@ -4539,3 +4539,8 @@ sub-label without it. Suite: 225 tests.
 **Noticed, not caused by this and not changed.** On the Analytics dashboard the money tiles wrap ("KES" on one line, the
 figure on the next) at 1280 px with the sidebar open and on phones — those figures are DM Sans, unchanged by the font work.
 It looks acceptable but is a layout choice someone may want to revisit.
+
+**Deployed and spot-checked on production (2026-09-26).** The footer fix is in the live JavaScript bundle. On the live
+`/quote` page: the footer column titles ("Quick Links", "Contact") compute to **DM Sans, 14 px**; **0** headings at
+≤ 15 px are in the display font; the large headings are still Cormorant; no console errors. The admin screens themselves
+were not opened on production (they need a login) — they were verified in the harness described above, against stubbed data.
