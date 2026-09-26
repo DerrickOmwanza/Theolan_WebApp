@@ -4544,3 +4544,29 @@ It looks acceptable but is a layout choice someone may want to revisit.
 `/quote` page: the footer column titles ("Quick Links", "Contact") compute to **DM Sans, 14 px**; **0** headings at
 ≤ 15 px are in the display font; the large headings are still Cormorant; no console errors. The admin screens themselves
 were not opened on production (they need a login) — they were verified in the harness described above, against stubbed data.
+
+---
+
+### 139. Customer dashboard and sign-in pages checked with the new fonts — no problems found ✅
+
+**Why.** Follow-up to #138 (admin screens): the same check for what customers see. No code change was needed.
+
+**How.** The same throwaway-harness method (deleted, never committed): the **real app** booted with a fake local **customer**
+session and a stubbed network, plus a signed-out mode for the pages that need no login. Stub data: three orders (quoted,
+mid-fabrication with a deposit, fully paid), one order's full detail (progress bar, four-event timeline, assigned technician,
+payment summary, two issued documents), three bookings and a profile. Nothing could reach the real API.
+
+**Screens covered.** Signed in: My Orders, Order Detail (two different orders), My Bookings, Profile, Security. Signed out:
+Login, Sign up, Verify phone (OTP), Forgot password, Reset password, and the 403 and 404 pages — 13 in all, each at **1280 px and
+375 px (2× density)**.
+
+**Result.** Every screen rendered. **0 clipped headings, no horizontal page overflow, no label-sized heading left in the display
+font** on any of them. Looked at directly: My Orders, Order Detail (the six card sub-labels are DM Sans from #138; the title
+"ORD002" and page headings are Cormorant), Security (18 px card titles read well) and the 404 page (a large ghosted "404" with
+lining numerals). One thing the checker flagged on the phone — three "Ready / Installed / Cancelled" chips past the right edge of
+My Orders — is the status filter strip **scrolling sideways by design**, made of buttons that use the body font, so unrelated.
+
+**Not verified.** Stubbed data, not real customers' orders (long product summaries or unusual text could wrap differently);
+the payment flow (M-Pesa) and the document-download buttons were not exercised. Also seen, not caused by fonts: the Order
+Detail payment card tells the customer "Online payment isn't available yet. Call 0712916504 to arrange payment" — existing
+behaviour, worth knowing customers see it.
