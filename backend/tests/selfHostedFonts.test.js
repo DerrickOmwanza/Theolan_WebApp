@@ -164,3 +164,36 @@ describe('every font the design names actually loads', () => {
     expect(neverLoaded).toEqual([]);
   });
 });
+
+describe('label-sized headings use the body font (audit #138)', () => {
+  // Every <h1>-<h6> gets the display font (Cormorant Garamond) from the base stylesheet. That is right
+  // for titles, but a heading that is only styled as a small LABEL (text-xs / text-sm, 12-14px) — an
+  // analytics tile caption, a footer column title, a sub-label — becomes thin and faint in a display serif.
+  // Those must opt out with `font-body`. Card titles at text-base and up are real titles and stay as they are.
+  const walk = (dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const p = path.join(dir, e.name);
+      return e.isDirectory() ? walk(p) : [p];
+    });
+
+  it('no heading tag is set at text-xs or text-sm without font-body', () => {
+    const offenders = [];
+    for (const file of walk(path.join(frontend, 'src')).filter((f) => f.endsWith('.jsx'))) {
+      const source = fs.readFileSync(file, 'utf8');
+      for (const m of source.matchAll(/<h[1-6]\b[^>]*\bclassName="([^"]*)"/g)) {
+        const classes = m[1].split(/\s+/);
+        const small = classes.some((c) => c === 'text-xs' || c === 'text-sm');
+        if (small && !classes.includes('font-body') && !classes.includes('font-heading')) {
+          const line = source.slice(0, m.index).split('\n').length;
+          offenders.push(`${path.relative(frontend, file)}:${line}  ${m[1].slice(0, 70)}`);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('the analytics tile label (the case that prompted this rule) opts out', () => {
+    const analytics = read('src/pages/admin/AnalyticsPage.jsx');
+    expect(analytics).toMatch(/<h3 className="font-body text-xs sm:text-sm/);
+  });
+});

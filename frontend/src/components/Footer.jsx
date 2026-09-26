@@ -36,7 +36,7 @@ export default function Footer() {
 
           {/* Quick Links */}
           <div>
-            <h4 className="text-sm font-medium text-silver-300 uppercase tracking-wider mb-3">
+            <h4 className="font-body text-sm font-medium text-silver-300 uppercase tracking-wider mb-3">
               Quick Links
             </h4>
             <ul className="space-y-2">
@@ -62,7 +62,7 @@ export default function Footer() {
 
           {/* Contact */}
           <div>
-            <h4 className="text-sm font-medium text-silver-300 uppercase tracking-wider mb-3">
+            <h4 className="font-body text-sm font-medium text-silver-300 uppercase tracking-wider mb-3">
               Contact
             </h4>
             <ul className="space-y-2 text-sm text-silver-500">

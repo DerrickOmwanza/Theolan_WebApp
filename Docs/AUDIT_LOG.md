@@ -4500,3 +4500,42 @@ cached in that pane, also shows a single entry with nothing transferred; zero re
 `Cormorant Garamond 400 700` both loaded; the `h1` computed stack is `"Cormorant Garamond", Georgia, serif` with `"lnum"` applied
 and its text measures differently from Georgia (so it really renders in the web font); **no console errors**. The live hero was viewed
 and matches the local build. The admin screens were not visually checked (they need a login).
+
+---
+
+### 138. Admin screens checked with the new heading font — 12 label-sized headings moved to the body font ✅
+
+**Why.** #137 changed every heading site-wide to Cormorant Garamond but could not look at the admin screens (they need a
+login). This is that check.
+
+**How, without a login.** A throwaway harness (deleted, never committed) booted the **real app** — its real router, admin
+layout and every admin page — with a fake local admin session and the network stubbed at the HTTP-adapter level. Data was
+realistic: real products and gallery photos pulled from the public site, plus plausible orders (including ORD003's
+line item and the sent quotation), bookings, technicians, administrators, settings and analytics figures. Nothing in it
+could reach the real API. **Limits:** stubbed data, not production data; the stub knew every endpoint the screens called,
+but the orders screen only rendered its first open panel, and the harness's synthetic navigation left the sidebar
+highlight on "Analytics" (an artefact of the test, not the app).
+
+**Result across all 11 admin screens** (Analytics, Orders, Bookings, Calendar, Settings, Gallery, Products, Technicians,
+Administrators, My Profile, Security), at **1280 px and 375 px (2× density)**: every screen rendered; **0 clipped
+headings, no horizontal page overflow**. One real problem:
+
+**Problem: small labels in a display face.** The base stylesheet gives every `h1`–`h6` the heading font. The Analytics
+tiles' captions ("Revenue Received", "Still Owed", "Order Book", "Repeat Customers"…) are `<h3>`s only structurally — they are
+styled 14 px, grey on dark — and in a thin display serif they read faint. The same pattern exists in a few places:
+footer column titles, order-detail sub-labels, "Live Price Calculation", the product "Description" label and the admin
+gallery card caption — **12 headings in 6 files**, all `text-xs`/`text-sm`.
+
+**Fix.** Those 12 headings get `font-body` (DM Sans), which overrides the base rule. **Deliberately not changed:** card titles at
+`text-base` and above (gallery cards, featured projects, product cards) — real titles that read well in semibold at ~18 px
+effective. Re-checked after the change: all 12 tile labels compute to DM Sans 14 px, and all 10 section headings on the
+dashboard remain Cormorant.
+
+**Test.** `tests/selfHostedFonts.test.js` gains two: no heading tag anywhere under `src/` may be set at `text-xs`/`text-sm`
+without `font-body` (a new small heading fails it with its file and line), and the Analytics tile label specifically opts
+out. Three mutations were caught: the tile label losing the fix, a new footer heading without it, and an order-detail
+sub-label without it. Suite: 225 tests.
+
+**Noticed, not caused by this and not changed.** On the Analytics dashboard the money tiles wrap ("KES" on one line, the
+figure on the next) at 1280 px with the sidebar open and on phones — those figures are DM Sans, unchanged by the font work.
+It looks acceptable but is a layout choice someone may want to revisit.

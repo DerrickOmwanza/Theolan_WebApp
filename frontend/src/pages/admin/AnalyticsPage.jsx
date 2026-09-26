@@ -20,7 +20,7 @@ function ChartPlaceholder({ title, value, subtitle, color = "cobalt" }) {
        to two lines ("Repeat Customers" did, its neighbour didn't). Text scales
        down on phones — text-3xl made "KES 0" dominate a narrow card. */
     <div className="card flex flex-col justify-between min-h-[7rem] sm:min-h-[8rem]">
-      <h3 className="text-xs sm:text-sm font-medium text-silver-500 leading-snug">
+      <h3 className="font-body text-xs sm:text-sm font-medium text-silver-500 leading-snug">
         {title}
       </h3>
       <div>

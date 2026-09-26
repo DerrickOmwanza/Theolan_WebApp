@@ -515,7 +515,7 @@ export default function ProductsPage() {
               {/* Description */}
               {selectedProduct.description && (
                 <div className="mb-4">
-                  <h4 className="text-sm font-medium text-silver-300 mb-2">Description</h4>
+                  <h4 className="font-body text-sm font-medium text-silver-300 mb-2">Description</h4>
                   <p className="text-sm text-warmwhite leading-relaxed">
                     {selectedProduct.description}
                   </p>

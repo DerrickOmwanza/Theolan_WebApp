@@ -437,7 +437,7 @@ export default function QuotePage() {
           {/* Live Price Calculation Display */}
           {liveQuote && (
             <div className="mt-6 p-4 bg-charcoal-800 rounded-lg border border-gold/20">
-              <h3 className="text-sm font-semibold text-silver-300 mb-3">Live Price Calculation</h3>
+              <h3 className="font-body text-sm font-semibold text-silver-300 mb-3">Live Price Calculation</h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
                 <div>
                   <p className="text-xs text-silver-500">Area</p>

@@ -745,7 +745,7 @@ export default function AdminGalleryPage() {
                   The admin had to open Edit to tell one photo from another.
                   Always shown below sm; hover-reveal from sm up. */}
               <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-charcoal-900 via-charcoal-900/80 to-transparent p-2 sm:p-4 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                <h4 className="text-warmwhite font-semibold text-xs sm:text-base leading-tight truncate">
+                <h4 className="font-body text-warmwhite font-semibold text-xs sm:text-base leading-tight truncate">
                   {item.project_name}
                 </h4>
                 <p className="text-silver-300 text-[11px] sm:text-sm capitalize truncate">

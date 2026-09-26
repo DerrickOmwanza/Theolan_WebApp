@@ -776,7 +776,7 @@ export default function OrderDetailPage() {
         <div className="lg:col-span-2 space-y-6">
           {/* Status Stepper */}
           <div className="card">
-            <h3 className="text-sm font-medium text-silver-300 mb-4">
+            <h3 className="font-body text-sm font-medium text-silver-300 mb-4">
               Order Progress
             </h3>
             <StatusStepper
@@ -788,7 +788,7 @@ export default function OrderDetailPage() {
           {/* Timeline */}
           {order.timeline && order.timeline.length > 0 && (
             <div className="card">
-              <h3 className="text-sm font-medium text-silver-300 mb-4">
+              <h3 className="font-body text-sm font-medium text-silver-300 mb-4">
                 Timeline
               </h3>
               <OrderTimeline events={order.timeline} />
@@ -798,7 +798,7 @@ export default function OrderDetailPage() {
           {/* Dimensions / Notes */}
           {order.dimensions_notes && (
             <div className="card">
-              <h3 className="text-sm font-medium text-silver-300 mb-2">
+              <h3 className="font-body text-sm font-medium text-silver-300 mb-2">
                 Dimensions & Notes
               </h3>
               <p className="text-sm text-silver-400 whitespace-pre-wrap">
@@ -812,7 +812,7 @@ export default function OrderDetailPage() {
         <div className="space-y-6">
           {/* Payment Summary */}
           <div className="card">
-            <h3 className="text-sm font-medium text-silver-300 mb-4">
+            <h3 className="font-body text-sm font-medium text-silver-300 mb-4">
               Payment Summary
             </h3>
 
@@ -941,7 +941,7 @@ export default function OrderDetailPage() {
 
           {/* Order Details */}
           <div className="card">
-            <h3 className="text-sm font-medium text-silver-300 mb-4">
+            <h3 className="font-body text-sm font-medium text-silver-300 mb-4">
               Order Details
             </h3>
             <div className="space-y-3 text-sm">
@@ -1000,7 +1000,7 @@ export default function OrderDetailPage() {
               hasn't finished, or one that was voided, never shows up here. */}
           {documents.length > 0 && (
             <div className="card">
-              <h3 className="text-sm font-medium text-silver-300 mb-4">
+              <h3 className="font-body text-sm font-medium text-silver-300 mb-4">
                 Documents
               </h3>
               <div className="space-y-2">
