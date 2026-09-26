@@ -45,7 +45,12 @@
       content="Aluminium windows, doors, curtain walls and partitions, plus glazing, ceilings, cabinets, railings and tiling in Nairobi. Free site visits and instant online quotes."
     />
     <meta property="og:url" content="https://theolanalumint.co.ke/" />
-    <meta property="og:image" content="https://theolanalumint.co.ke/images/hero_image.png" />
+    <!-- 1200x630, ~126 KB. It pointed at the 2.3 MB hero photo, which WhatsApp
+         is liable to skip for a link preview (they want roughly under 300 KB). -->
+    <meta property="og:image" content="https://theolanalumint.co.ke/images/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Modern glass and aluminium home at sunset — The Olan Alum-int Ltd" />
     <meta property="og:locale" content="en_KE" />
 
     <meta name="twitter:card" content="summary_large_image" />
@@ -54,8 +59,22 @@
       name="twitter:description"
       content="Aluminium windows, doors, curtain walls and partitions, plus glazing, ceilings, cabinets, railings and tiling in Nairobi. Free site visits and instant online quotes."
     />
-    <meta name="twitter:image" content="https://theolanalumint.co.ke/images/hero_image.png" />
+    <meta name="twitter:image" content="https://theolanalumint.co.ke/images/og-image.jpg" />
 
+    <!-- Start downloading the hero photo NOW. The <img> only exists once React has
+         downloaded and run, so without this the biggest image on the page waited for all
+         of the app's JavaScript first. The three values MUST match HERO_SRCSET / HERO_SIZES /
+         HERO_FALLBACK in src/pages/HomePage.jsx, or the browser fetches a different file
+         and this becomes a wasted download. (Costs ~40-130 KB on other pages, which never
+         use it — the homepage is the landing page, so that is the better side of the trade.) -->
+    <link
+      rel="preload"
+      as="image"
+      href="/media/hero/hero-1024.43c73c64.webp"
+      imagesrcset="/media/hero/hero-640.0610a2db.webp 640w, /media/hero/hero-1024.43c73c64.webp 1024w, /media/hero/hero-1536.e6c1cb3e.webp 1536w"
+      imagesizes="(min-width: 1024px) 600px, 100vw"
+      fetchpriority="high"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garant:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -80,7 +99,7 @@
           "https://www.linkedin.com/in/fredrick-omondi-b653a6419"
         ],
         "logo": "https://theolanalumint.co.ke/images/logo.png",
-        "image": "https://theolanalumint.co.ke/images/hero_image.png",
+        "image": "https://theolanalumint.co.ke/images/og-image.jpg",
         "telephone": "+254712916504",
         "email": "info@theolanalumint.co.ke",
         "foundingDate": "2018",

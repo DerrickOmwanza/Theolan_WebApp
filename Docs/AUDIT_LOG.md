@@ -4313,3 +4313,59 @@ and both are being replaced), but it is a real weakness for documents meant to c
 **Not fixed here.** The proper fix is to snapshot the line items into the document at generation time
 (a `document_line_items` table or JSON column), render issued documents only from that snapshot, and serve the
 stored copy for sent ones — a design change with a migration, decided separately.
+
+---
+
+### 135. Homepage hero image took a first-time visitor 2.3 MB — the biggest thing on the page ✅
+
+**Report.** For a first-time visitor the homepage media (hero photo and the right-to-left slideshow) loaded
+slowly. #124 had already fixed the slideshow *cards* for repeat visits; the hero had never been looked at.
+
+**Measured on the live site** (what a first-time visitor downloads, compressed):
+homepage JavaScript ~170 KB, CSS 8 KB, the 11 slideshow cards ~0.5 MB (after #124) — and
+**`/images/hero_image.png`: 2,412,131 bytes** (a 1536×1024 PNG), about 5× the entire slideshow and 15× the
+rest of the page together. On the machine used for measuring (a slow link — the 50 KB script took 4.6 s) the
+hero alone took **21.7 s**. Contributing causes:
+1. **Size and format** — an unoptimised PNG, shown at ~600 px wide on desktop and full-width on a phone.
+2. **Discovered late** — the `<img>` only exists after React has downloaded and run, so the hero could not
+   start downloading until all of the app's JavaScript had.
+3. **No long-term caching** — `Cache-Control: max-age=0, must-revalidate`, so it was re-checked on every visit.
+4. **Competition** — since #124 the 11 slideshow cards load eagerly and were fighting the hero for bandwidth.
+5. **The share preview** (`og:image`, `twitter:image`, JSON-LD) pointed at the same 2.3 MB file; WhatsApp is
+   liable to skip a link-preview image much over ~300 KB (not verified against WhatsApp itself).
+
+**Fix (frontend only).**
+- Three WebP widths, q74, content-hashed: `hero-640` **37 KB**, `hero-1024` **75 KB**, `hero-1536` **133 KB**
+  (were 2,300 KB). Compared with the original at display size: no banding in the sky gradient, no visible loss.
+  The browser picks the smallest sharp for the screen (`srcset` + `sizes`); both hero `<img>`s share one set of
+  constants so a visitor downloads **one** file, not two.
+- `<link rel="preload" as="image" … fetchpriority="high">` in `index.html` starts the download as soon as the HTML
+  arrives, before any JavaScript. The hero `<img>`s are `fetchpriority="high"`, the slideshow cards `low` (still
+  not lazy — #124's lesson stands). Cost of the preload: ~40–130 KB on non-homepage entry pages that never use it.
+- `vercel.json`: `/media/hero/*` cached for a year, immutable (hashed names).
+- New 1200×630 **126 KB** `images/og-image.jpg` for `og:image` / `twitter:image` / JSON-LD; the old
+  `hero_image.png` is left on disk (previews already cached elsewhere) but nothing references it.
+
+**Verified in a real browser.** Desktop-width (no emulation): the preload fetched `hero-640` once, both `<img>`s
+reused it, the old PNG was never requested, the photo rendered crisp with the curved edge intact. Phone width
+(375 px, 2× density): one request, `hero-1024` **75 KB** (was 2,400 KB, **97% smaller**), loaded, no horizontal
+overflow. A first run at a 1280 px *emulated* viewport showed the preload fetching `hero-640` while the page chose
+`hero-1024` (two downloads); without emulation they always agreed, so I believe the emulation changed the pixel
+ratio after the preload had decided — but a real-device case cannot be ruled out, and would only cost one
+extra small image.
+
+**Tests.** `tests/homepageHero.test.js` (11): the preload's `srcset`/`sizes`/`href` must equal the page's
+constants (a drift silently wastes a download — nothing else would notice), both `<img>`s use the shared
+constants and high priority, every listed file exists, **each declared width is the file's real width**, each file
+< 200 KB, the cache rule exists, the share image is set, < 300 KB, agrees with `twitter:image`, and is not the
+old photo. Five deliberate regressions were each caught. Full backend suite passes.
+
+**Not done / to know.**
+- **Google Fonts** — `index.html` loads a *render-blocking* stylesheet for two families at four weights each. On a
+  slow first visit text waits for it. The usual `onload` trick is blocked by our CSP (`script-src 'self'`);
+  self-hosting the fonts (and trimming unused weights) is the proper fix, not started.
+- The hero still **fades in** after a deliberate ~1.1 s (0.3 s delay + 0.8 s animation) on desktop.
+- The slideshow cards still load up front (~50 KB each, 0.5 MB together) — fine after #124, but they are the next
+  largest item.
+- No slow-network simulation was possible here; the evidence is byte counts, request behaviour and one slow-link
+  timing of the old file.

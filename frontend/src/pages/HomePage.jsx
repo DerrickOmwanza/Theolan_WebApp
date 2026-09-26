@@ -1,6 +1,17 @@
 import { Link } from "react-router-dom";
 import useDocumentTitle from "../hooks/useDocumentTitle.js";
 
+// The hero photo, in three widths (audit #135). It used to be one 2.3 MB PNG — 15x
+// the size of everything else on the page — shown at ~600px wide on a desktop and
+// full-width on a phone. The browser picks the smallest file that is sharp at the
+// size and screen density it needs. The SAME srcset/sizes go on both <img>s below (one
+// is hidden by CSS at any given width) so a visitor downloads one file, not two, and
+// on index.html's <link rel="preload"> — keep all three identical.
+const HERO_SRCSET =
+  "/media/hero/hero-640.0610a2db.webp 640w, /media/hero/hero-1024.43c73c64.webp 1024w, /media/hero/hero-1536.e6c1cb3e.webp 1536w";
+const HERO_SIZES = "(min-width: 1024px) 600px, 100vw";
+const HERO_FALLBACK = "/media/hero/hero-1024.43c73c64.webp";
+
 export default function HomePage() {
   useDocumentTitle(
     "Aluminium & Interior Solutions in Nairobi",
@@ -130,9 +141,14 @@ export default function HomePage() {
               style={{ animationDelay: "0.3s" }}
             >
               <img
-                src="/images/hero_image.png"
+                src={HERO_FALLBACK}
+                srcSet={HERO_SRCSET}
+                sizes={HERO_SIZES}
                 alt="Modern aluminium sliding door installation"
                 className="absolute inset-0 w-full h-full hero-image-curved"
+                decoding="async"
+                // lowercase: React 18.2 does not know the camelCase prop
+                fetchpriority="high"
               />
             </div>
           </div>
@@ -170,9 +186,13 @@ export default function HomePage() {
               style={{ animationDelay: "0.2s" }}
             >
               <img
-                src="/images/hero_image.png"
+                src={HERO_FALLBACK}
+                srcSet={HERO_SRCSET}
+                sizes={HERO_SIZES}
                 alt="Modern aluminium sliding door installation"
                 className="w-full h-full object-cover rounded-lg"
+                decoding="async"
+                fetchpriority="high"
               />
             </div>
           </div>
@@ -213,6 +233,9 @@ export default function HomePage() {
                         // front is cheap. decoding=async keeps the decode off the
                         // main thread.
                         decoding="async"
+                        // Below the fold: the hero should download first on a slow
+                        // first visit. Still not lazy (audit #124) — just lower priority.
+                        fetchpriority="low"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-charcoal-900/95 via-charcoal-800/60 to-transparent" />
                       <div className="absolute bottom-0 left-0 right-0 p-6 text-warmwhite">
