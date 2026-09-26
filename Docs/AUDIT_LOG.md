@@ -4618,3 +4618,25 @@ trap, dvh before vh, a dropped dvh line, body losing dvh, a public layout and a 
 - Browsers without `dvh` (Safari before 15.4, Chrome before 108) keep the old behaviour.
 - **Not done, by choice:** `overscroll-behavior: contain` on `<main>` would stop scroll chaining to the page outright, but on
   Android Chrome it also disables pull-to-refresh from inside the dashboards — a behaviour change I did not want to make unasked.
+
+---
+
+### 141. Owner's final corrections: logo plate on documents, real Partitions photo on the slideshow ✅ (Balustrades photo still open)
+
+**Request.** (1) On the homepage slideshow, replace the Balustrades and Partitions images with the right ones. (2) On quotations and
+invoices, make the logo darker/bolder — clarified as a dark background behind the logo so its light wordmark reads clearly.
+
+**Logo.** The logo PNG is transparent with a light-toned wordmark, so on white paper it looked washed out. In `documentTemplate.js` the
+`<Image>` now sits in a `logoPlate` View (`#1a1f26`, the site's charcoal, 6 pt padding, 4 pt corners). The artwork file is untouched.
+Applies to quotation, invoice and receipt (one shared header). Checked by rendering a sample quotation and looking at it: wordmark and
+building are clearly legible. **Note:** documents already emailed keep their old copy; portal downloads re-render with the plate (audit #134).
+
+**Partitions.** The old card was a stock/AI picture of a *sliding door* onto a pool — not a partition. Replaced with a real project photo
+already in the gallery (`Image22`, a glass office partition with door), cropped 768×1152 WebP, content-hashed
+(`partition-office-glass.16154bb3.webp`); the old file was removed.
+
+**Balustrades — NOT done.** The gallery has no balustrade photo (its only railing entries are two building exteriors), so there is no
+real image to use. The owner will supply/generate one; a prompt was provided. Drop-in: add a hashed WebP to `home_cards/` and change one line in `HomePage.jsx`.
+
+**Tests.** `logoPlateAndHomeCards.test.js` (5): each document type paints the dark plate colour before the logo image; the Partitions card
+file exists and isn't the old one; every slideshow image exists. Mutation (plate colour removed) → 3 failures, restored. Suite 239 green.

@@ -99,7 +99,9 @@ const styles = StyleSheet.create({
   page: { padding: 36, fontSize: 10, fontFamily: 'Helvetica', color: '#1a1a1a' },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 },
   companyBlock: { flexDirection: 'row' },
-  logo: { width: LOGO_WIDTH, height: LOGO_HEIGHT, marginRight: 14 },
+  // Dark plate behind the logo (audit #141): the wordmark is light-toned and washed out on white paper.
+  logoPlate: { backgroundColor: '#1a1f26', padding: 6, borderRadius: 4, marginRight: 14, alignSelf: 'flex-start' },
+  logo: { width: LOGO_WIDTH, height: LOGO_HEIGHT },
   companyText: { fontSize: 9, lineHeight: 1.4 },
   companyName: { fontSize: 13, fontFamily: 'Helvetica-Bold', marginBottom: 2 },
   docTitle: { fontSize: 18, fontFamily: 'Helvetica-Bold' },
@@ -196,7 +198,7 @@ export function buildDocumentPdfElement({ document, lineItems, recipient }) {
         h(
           View,
           { style: styles.companyBlock },
-          h(Image, { src: LOGO_DATA_URI, style: styles.logo }),
+          h(View, { style: styles.logoPlate }, h(Image, { src: LOGO_DATA_URI, style: styles.logo })),
           h(
             View,
             null,

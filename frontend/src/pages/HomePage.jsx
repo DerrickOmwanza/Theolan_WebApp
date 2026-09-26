@@ -47,7 +47,7 @@ export default function HomePage() {
       title: "Partitions",
       desc: "Single and double-glazed office partitions",
       cat: "partitions",
-      image: "/media/home_cards/partition-glass-frameless.19f480ef.webp",
+      image: "/media/home_cards/partition-office-glass.16154bb3.webp",
     },
     {
       title: "Aluminium Fabrications",
