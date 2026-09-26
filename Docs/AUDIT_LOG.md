@@ -4443,3 +4443,52 @@ zero requests to Google; `DM Sans 400 700` loaded; the same sentence measured **
 violations**. Spot-checked six more routes (`/products`, `/gallery`, `/quote`, `/booking`, `/about`, `/contact`):
 all rendered, no violations, no Google requests. (The login page is `/auth/login`.) No paint-time figure is claimed —
 the pane does not report one.
+
+---
+
+### 137. Headings now use Cormorant Garamond — the font the design meant all along ✅
+
+**Decision (owner, 2026-09-26).** Answering the open question in #136: use **Cormorant Garamond** for headings, "as it was
+first intended though it had captured the wrong font name".
+
+**What was wrong.** The Tailwind heading stack named `"Cormorant Garant"` — a misspelling, not a real font (Google returns
+HTTP 400), so it never loaded and every heading had been rendering in Georgia (or the device's default serif). Corrected
+to `"Cormorant Garamond"` and self-hosted the same way as DM Sans in #136.
+
+**Change (frontend only).**
+- `public/fonts/cormorant-garamond-latin.74db058f.woff2` — 37.6 KB, the unmodified Latin subset Google served. It is a
+  **variable** font, so this one file covers every weight; headings use 700 (73 places) and 600 (19), no italics.
+  Licence note (SIL OFL 1.1) added to `public/fonts/README.md`.
+- One `@font-face`, `font-weight: 400 700`, `font-display: swap`, and a `<link rel="preload">` in `index.html` (the hero
+  `<h1>` is the first thing on the page). Tailwind `heading` family name corrected.
+- **Two design corrections found by looking at the result**, each in one place rather than across ~93 heading classes:
+  1. **Lining numerals.** Cormorant's default figures are old-style: the statistics row read "I+ Years Experience" (the 1
+     looks like a capital I) and figures sit at uneven heights. `font-feature-settings: "lnum"` on `h1–h6` and `.font-heading`
+     (which also covers the animated stat counters, that set `tabular-nums`) gives ordinary even figures. Confirmed the
+     subsetted file really contains the feature (width changes when it is switched on) and that the stats now read
+     **8+ · 500+ · 98% · 24/7**.
+  2. **`size-adjust: 112%`** on the Cormorant `@font-face`. Every heading size was chosen while the site showed *Georgia*, and
+     Cormorant's x-height is much smaller, so at the same size it read noticeably smaller. Same words measure 22% narrower than
+     Georgia unadjusted, 13% narrower adjusted — closer to the scale the layouts were built for, and still narrower, so nothing
+     gets wider. DM Sans is not scaled.
+
+**Verified (local build, real browser).** Both fonts load from our origin, zero requests to Google; `h1` computed stack
+`"Cormorant Garamond", Georgia, serif` at 700; the hero now sets in 4 lines at 1024 px instead of 5 with comparable presence.
+Swept **all 11 public pages at 1024 px and again at 375 px (2× density)**: every heading in Cormorant, **0 clipped headings,
+no horizontal page overflow** on any. *Not visually checked:* the admin screens (they use the same headings but need a login)
+and PDFs, which use Helvetica and are unaffected.
+
+**Tests.** `tests/selfHostedFonts.test.js` is now 18 tests: both families declared once each with a swap fallback and a
+matching, `crossorigin` preload and a real WOFF2; the Tailwind config must name **exactly** "DM Sans" and "Cormorant Garamond"
+and every named font must have an `@font-face` (the "known gap" allowance from #136 is now **empty**, so any phantom font
+fails immediately); Cormorant has a `size-adjust` in a sane range and DM Sans has none; the lining-numeral rule covers all six
+heading levels and `.font-heading`. Seven regressions were each caught: the misspelling coming back, the `@font-face` deleted,
+the preload removed, `size-adjust` removed, the numeral rule removed, the numeral rule losing `.font-heading` (stat counters),
+and `size-adjust` leaking onto the body font. (The first run of the new numeral test was itself wrong — its selector parser was
+fooled by my own explanatory comment, and the baseline failed — so its first "caught" result meant nothing; fixed by stripping
+comments and re-running until the baseline was green, then re-running every mutation.)
+
+**Judgement calls to know about.** The 112% is my by-eye estimate from screenshots at two widths, not a measurement against a
+design mock-up — easy to change in one place if the client wants headings a touch smaller or larger. `size-adjust` is
+ignored by very old browsers (Safari before 17), which then show headings at the unadjusted, slightly smaller size — still
+correct, just less prominent.

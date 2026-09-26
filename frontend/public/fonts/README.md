@@ -4,12 +4,16 @@
 |---|---|---|
 | `dm-sans-latin.<hash>.woff2` | **DM Sans**, variable (weight axis 100–1000 as served by Google; the site uses 400–700) | the Latin subset: U+0000–00FF (all of Latin‑1: English, Swahili, accented names), typographic quotes and dashes, €, ™ |
 
+| `cormorant-garamond-latin.<hash>.woff2` | **Cormorant Garamond**, variable (site headings; weights 600 and 700 are used) | the same Latin subset |
+
 **Source:** Google Fonts (`fonts.gstatic.com`, DM Sans v17), downloaded unmodified, so the site renders
 exactly as it did when the file came from Google.
 
-**Licence:** DM Sans is © 2014 The DM Sans Project Authors (<https://github.com/googlefonts/dm-fonts>) and is
-licensed under the **SIL Open Font License, Version 1.1** (<https://openfontlicense.org>), which permits
-self-hosting and redistribution with this notice. The font itself is not sold on its own or renamed.
+**Licences:** both fonts are under the **SIL Open Font License, Version 1.1**
+(<https://openfontlicense.org>), which permits self-hosting and redistribution with this notice; neither is
+sold on its own or renamed.
+- **DM Sans** — © 2014 The DM Sans Project Authors (<https://github.com/googlefonts/dm-fonts>).
+- **Cormorant Garamond** — © 2015 The Cormorant Project Authors (<https://github.com/CatharsisFonts/Cormorant>).
 
 **Changing it:** the hash in the filename is what lets Vercel cache it for a year. If you replace the font,
 save it under a NEW hashed name and update the `@font-face` in `src/styles/index.css` and the `<link rel="preload">`

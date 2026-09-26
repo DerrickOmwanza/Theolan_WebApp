@@ -12,7 +12,11 @@
    `font-display: swap`: text shows at once in the system font and switches when the
    file arrives (it is preloaded, so that is normally immediate).
 
-   If you change the file, give it a NEW hashed name and update this rule AND the
+   HEADINGS use Cormorant Garamond (audit #137) — a second variable file, same rules:
+   one @font-face covers every weight (the site's headings use 600 and 700), and it is
+   preloaded because the hero <h1> is the first thing on the page.
+
+   If you change a file, give it a NEW hashed name and update its rule AND its
    <link rel="preload"> in index.html — tests/selfHostedFonts.test.js checks they agree.
    ============================================================ */
 @font-face {
@@ -21,6 +25,20 @@
   font-weight: 400 700;
   font-display: swap;
   src: url("/fonts/dm-sans-latin.c57593e0.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* size-adjust: the site's heading sizes were all chosen while looking at Georgia (the real
+   font never loaded), and Cormorant Garamond has a much smaller x-height, so at the same
+   font-size it reads noticeably smaller. 112% restores the visual scale without touching a
+   single heading's CSS; it is still narrower than Georgia, so nothing gets wider. */
+@font-face {
+  font-family: "Cormorant Garamond";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  size-adjust: 112%;
+  src: url("/fonts/cormorant-garamond-latin.74db058f.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -44,10 +62,9 @@
     @apply bg-charcoal-800 text-warmwhite min-h-screen;
   }
 
-  /* Headings use the `heading` family. NOTE: that family is "Cormorant Garant", which
-     is not a real Google font (its request returns HTTP 400) and was never loaded, so
-     headings have always rendered in the fallback — Georgia, or the device's default
-     serif. Left exactly as it was so the site's look does not change; see audit #136. */
+  /* Headings use the `heading` family: Cormorant Garamond, self-hosted (audit #137).
+     Before that the family was misspelt "Cormorant Garant" — not a real font, so it never
+     loaded and every heading fell back to Georgia / the device's default serif. */
   h1,
   h2,
   h3,
@@ -55,6 +72,21 @@
   h5,
   h6 {
     @apply font-heading font-semibold tracking-tight;
+  }
+
+  /* LINING numerals for the heading font. Cormorant Garamond's default figures are old-style —
+     they sit at different heights and the 1 looks like a capital I, so a statistics row read
+     "I+ Years" and prices in a heading were hard to scan. `lnum` gives ordinary, even figures.
+     `.font-heading` covers non-heading elements that use the family (e.g. the animated
+     stat counters, which also set tabular-nums — the two features combine). */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  .font-heading {
+    font-feature-settings: "lnum" 1;
   }
 
   h1 {
