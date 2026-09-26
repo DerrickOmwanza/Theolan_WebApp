@@ -58,8 +58,18 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /* Full-screen height: 100vh first, then 100dvh. 100vh is the height with a phone's browser toolbar
+     HIDDEN, so while the toolbar shows it is TALLER than the visible screen and the whole document
+     becomes scrollable by the difference — on the dashboards (a shell pinned to the screen that scrolls
+     <main> inside) that is the "reached the bottom, but a second swipe moves the page" bug. dvh is the
+     VISIBLE height; browsers that lack it ignore that line and keep vh. Written out here, not as
+     @apply min-h-screen min-h-dvh, and not as two utility classes on an element: Tailwind emits
+     .h-dvh BEFORE .h-screen, so on one element the vh rule would win and the fix would silently
+     do nothing. Audit #140. */
   body {
-    @apply bg-charcoal-800 text-warmwhite min-h-screen;
+    @apply bg-charcoal-800 text-warmwhite;
+    min-height: 100vh;
+    min-height: 100dvh;
   }
 
   /* Headings use the `heading` family: Cormorant Garamond, self-hosted (audit #137).
@@ -300,6 +310,19 @@
     clip-path: ellipse(95% 100% at 50% 50%);
     object-fit: cover;
     object-position: center;
+  }
+}
+
+/* Full-screen height that follows the VISIBLE screen (see the note on body above).
+   h-app-screen pins a dashboard shell; min-h-app-screen is for full-screen pages/loaders. */
+@layer utilities {
+  .h-app-screen {
+    height: 100vh;
+    height: 100dvh;
+  }
+  .min-h-app-screen {
+    min-height: 100vh;
+    min-height: 100dvh;
   }
 }
 

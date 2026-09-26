@@ -72,7 +72,7 @@ export default function AdminLayout() {
     }`;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-charcoal-800">
+    <div className="flex h-app-screen overflow-hidden bg-charcoal-800">
       {/* Sidebar — desktop */}
       <aside className="hidden lg:flex lg:flex-col w-64 h-full bg-charcoal-900 border-r border-charcoal-600 overflow-y-auto">
         <div className="p-6">

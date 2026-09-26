@@ -13,7 +13,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
+      <div className="flex items-center justify-center min-h-app-screen">
         <LoadingSpinner size="lg" />
       </div>
     );

@@ -4570,3 +4570,51 @@ My Orders — is the status filter strip **scrolling sideways by design**, made 
 the payment flow (M-Pesa) and the document-download buttons were not exercised. Also seen, not caused by fonts: the Order
 Detail payment card tells the customer "Online payment isn't available yet. Call 0712916504 to arrange payment" — existing
 behaviour, worth knowing customers see it.
+
+---
+
+### 140. Dashboards: "reached the bottom, but it needs a second scroll" — full-screen height was 100vh, not the visible screen ✅ (needs a check on a real phone)
+
+**Report.** On both dashboards (customer and admin), on every page: scroll down, think you have reached the bottom, and the page
+seems stuck; forcing another scroll continues. It made the app feel non-seamless.
+
+**Hypotheses checked first (measured, customer screens, stubbed data).** (a) Content growing after load: no page changed height
+between 0.6 s and 5 s. (b) A nested scroll region capturing the wheel: none inside `<main>` on any customer screen. (c) A desktop
+geometry fault: at 1280×800 the page cannot scroll at all and `<main>` reaches its true end. All three ruled out.
+
+**Cause.** Both layouts pin the shell to the screen (`h-screen overflow-hidden`) and scroll `<main>` inside it, while `body` has
+`min-h-screen`. Both are **100vh**, which on a phone is the height with the browser toolbar *hidden* — so while the toolbar shows, it
+is **taller than the visible screen**. Two consequences: (1) the last stretch of `<main>` sits under the toolbar even when `<main>` is
+scrolled to its very end; (2) the *document* becomes scrollable by the same difference, and browsers only chain a scroll to the page
+as a **new** gesture once the inner area has ended — so the first swipe stops at the end of `<main>` ("stuck"), and the next one
+moves the whole page. It only appears on phones/tablets with a collapsing toolbar, which is why desktop tests never showed it.
+
+**Demonstrated by simulation, not observed live.** I could not reproduce a real toolbar in the test pane (100vh always equals the
+visible height there). I simulated the mismatch on the real customer layout by making the shell 112 px taller than a 700 px screen:
+the document's scroll range became **112 px**, and **112 px of the bottom of the page sat below the screen with `<main>` fully
+scrolled**; with the shell equal to the visible height both were **0**. The simulated "second swipe" did not move the page in that pane
+(its viewport emulation does not let the document scroll) — a limit of the test setup, stated here so it isn't read as proof.
+
+**Fix (frontend only).** One shared pair of classes, `h-app-screen` and `min-h-app-screen` (`src/styles/index.css`), each declaring
+`100vh` then `100dvh` (`dvh` = the visible height; a browser without it ignores that line and keeps `vh`). Used by both dashboard
+shells, the public layout and the three full-screen loaders (App ×2, ProtectedRoute); `body` gets the same two declarations.
+
+**A near-miss worth recording.** The obvious fix — `h-screen h-dvh` on the same element — **does nothing**: Tailwind compiles
+`.h-dvh` *before* `.h-screen` (checked in the built CSS), so on one element the `vh` rule wins. It only works as a single rule with
+the declarations in that order, which is why the classes are custom and why `body` is written out instead of `@apply`-ing two utilities.
+
+**Verified.** Built CSS: `.h-app-screen{height:100vh;height:100dvh}`, `.min-h-app-screen{min-height:100vh;min-height:100dvh}`, body
+`min-height:100vh` then `100dvh`. In the real layouts (throwaway harness, deleted): customer — 5 screens at 375×700; admin — 6
+screens at 375×700 and 3 at 1280×800: every shell uses the new class, shell height = visible height, **document scroll range 0**,
+nothing hidden below the screen, `<main>` reaches its end, the sidebar stays pinned. **Tests:** `tests/dashboardScroll.test.js` (9):
+the declaration order in each class and in `body`; both dashboards use `h-app-screen` and still scroll `<main>` inside; no `className`
+anywhere uses `h-screen`/`min-h-screen`; no element carries the ineffective pair. Eight mutations were caught (each shell reverted, the
+trap, dvh before vh, a dropped dvh line, body losing dvh, a public layout and a loader reintroducing `min-h-screen`). Suite: 234.
+
+**Not verified / to know.**
+- **Not seen on a real phone.** The fix follows the documented behaviour of mobile browsers and the measured geometry, but the
+  actual two-stage scroll was not watched. **Please test on a phone after deploy.** If the problem also occurs on a *desktop* computer,
+  this is not the whole cause — desktop showed nothing in these measurements.
+- Browsers without `dvh` (Safari before 15.4, Chrome before 108) keep the old behaviour.
+- **Not done, by choice:** `overscroll-behavior: contain` on `<main>` would stop scroll chaining to the page outright, but on
+  Android Chrome it also disables pull-to-refresh from inside the dashboards — a behaviour change I did not want to make unasked.

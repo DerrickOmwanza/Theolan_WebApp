@@ -78,7 +78,7 @@ export default function App() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-charcoal-800">
+      <div className="flex items-center justify-center min-h-app-screen bg-charcoal-800">
         <div className="animate-spin rounded-full h-12 w-12 border-2 border-cobalt/30 border-t-cobalt" />
       </div>
     );
@@ -91,7 +91,7 @@ export default function App() {
        nothing. */
     <Suspense
       fallback={
-        <div className="flex items-center justify-center min-h-screen bg-charcoal-800">
+        <div className="flex items-center justify-center min-h-app-screen bg-charcoal-800">
           <div className="animate-spin rounded-full h-12 w-12 border-2 border-cobalt/30 border-t-cobalt" />
         </div>
       }

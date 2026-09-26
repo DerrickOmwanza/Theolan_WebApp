@@ -5,7 +5,7 @@ import WhatsAppButton from '../components/WhatsAppButton.jsx';
 
 export default function PublicLayout() {
   return (
-    <div className="flex flex-col min-h-screen">
+    <div className="flex flex-col min-h-app-screen">
       <Header />
       {/* pb-20 on mobile: the floating WhatsApp button is fixed at bottom-6
           right-6 and sat on top of page content — on the booking form it
