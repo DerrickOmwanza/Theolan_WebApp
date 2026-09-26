@@ -4492,3 +4492,11 @@ comments and re-running until the baseline was green, then re-running every muta
 design mock-up — easy to change in one place if the client wants headings a touch smaller or larger. `size-adjust` is
 ignored by very old browsers (Safari before 17), which then show headings at the unadjusted, slightly smaller size — still
 correct, just less prominent.
+
+**Deployed and verified on production (2026-09-26).** Live: `cormorant-garamond-latin.74db058f.woff2` is `font/woff2`, 37,640
+bytes, `max-age=31536000, immutable`; the homepage HTML has no Google references and carries both font preloads. A cold first load in a
+real browser: Cormorant fetched **once** (37.1 KB, 509→711 ms, started by the preload — no second download); DM Sans, already
+cached in that pane, also shows a single entry with nothing transferred; zero requests to Google; `DM Sans 400 700` and
+`Cormorant Garamond 400 700` both loaded; the `h1` computed stack is `"Cormorant Garamond", Georgia, serif` with `"lnum"` applied
+and its text measures differently from Georgia (so it really renders in the web font); **no console errors**. The live hero was viewed
+and matches the local build. The admin screens were not visually checked (they need a login).
