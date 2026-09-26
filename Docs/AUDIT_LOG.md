@@ -4369,3 +4369,12 @@ old photo. Five deliberate regressions were each caught. Full backend suite pass
   largest item.
 - No slow-network simulation was possible here; the evidence is byte counts, request behaviour and one slow-link
   timing of the old file.
+
+**Deployed and verified on production (2026-09-26).** Live: `hero-640` 37,692 / `hero-1024` 76,760 /
+`hero-1536` 135,796 bytes, each `Cache-Control: public, max-age=31536000, immutable` with the security headers
+intact; `og-image.jpg` 128,844 bytes (`image/jpeg`); the homepage HTML now carries the new `og:image` and the
+preload. A real load of the live homepage (a 1024 px pane, first visit for these files): **one** hero request,
+`hero-1024` 75 KB, initiated by the preload at **873 ms** and finished at **1,525 ms** — while the app's
+JavaScript did not finish until **3,387 ms**, so the photo was ready ~1.9 s before the code that used to be
+the *start* of its download. Both `<img>`s used the same file; the old PNG was never requested. The pane did
+not report a Largest Contentful Paint time, so no paint-time figure is claimed.
