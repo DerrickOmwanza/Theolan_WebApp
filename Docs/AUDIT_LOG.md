@@ -4664,3 +4664,17 @@ trimmed the sides to the card's 2:3 frame, saved as 768×1152 WebP with a conten
 Checked the cropped result: no badge, balustrade and glass fully visible. Old file removed. Existing tests (audit #141) cover this —
 they check the Balustrades card points at an existing, hashed, non-stock file — and all passed without changes. Suite: 244.
 Frontend-only change; no backend deploy needed.
+
+---
+
+### 144. Aluminium Fabrications slideshow image replaced with an AI-generated workshop shot ✅
+
+The owner supplied a real workshop photo of stacked white window frames but asked for a cleaner AI-generated equivalent (prompt
+provided, drawing on the composition of the real photo: frames leaning against a roller shutter, workbench in the background).
+Cropped the "Made with AI" badge off the top, trimmed to the card's 2:3 frame, saved as 768×1152 WebP with a content hash
+(`aluminium-fabrications-workshop.98844102.webp`). Checked the cropped result: no badge, frames and workshop fully visible. Replaces
+the old facade photo — old file removed. Extended the audit #141 test to also cover this card (existing, hashed, not the old file;
+all three cards distinct files, all 768×1152 WebP). Suite: 245. Frontend-only change; no backend deploy needed.
+
+**Note:** the owner's real workshop photo was not used for this card — the owner asked for the AI-generated equivalent instead. It
+remains available if a real photo is wanted here later.

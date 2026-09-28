@@ -57,7 +57,7 @@ export default function HomePage() {
       // /products?category=aluminium_fabrications is rejected by the API and
       // showed "Failed to load products". Custom work starts with a site visit.
       to: "/booking?service=aluminium_fabrications",
-      image: "/media/home_cards/aluminium-fabrications-facade.b5de04ad.webp",
+      image: "/media/home_cards/aluminium-fabrications-workshop.98844102.webp",
     },
     {
       title: "Stainless Steel Railings",

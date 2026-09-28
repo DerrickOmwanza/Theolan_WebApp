@@ -70,20 +70,20 @@ describe('the document logo sits on a dark plate', () => {
 describe('the homepage Balustrades and Partitions cards (real-looking replacements, no stock leftovers)', () => {
   const page = fs.readFileSync(path.join(frontend, 'src/pages/HomePage.jsx'), 'utf8');
   const cardFor = (title) => page.match(new RegExp(`title: "${title}"[\\s\\S]*?image: "([^"]+)"`))[1];
-  const OLD = /partition-glass-frameless|balustrade-post-system\./;
+  const OLD = /partition-glass-frameless|balustrade-post-system\.|aluminium-fabrications-facade\./;
+  const TITLES = ['Balustrades', 'Partitions', 'Aluminium Fabrications'];
 
-  it.each(['Balustrades', 'Partitions'])('%s points at an existing, content-hashed file that is not the old image', (title) => {
+  it.each(TITLES)('%s points at an existing, content-hashed file that is not the old image', (title) => {
     const card = cardFor(title);
     expect(fs.existsSync(path.join(frontend, 'public', card))).toBe(true);
     expect(card).not.toMatch(OLD);
     expect(card).toMatch(/\.[0-9a-f]{8}\.webp$/);
   });
 
-  it('the two cards use different files, and both are 768x1152 WebP (no cropped-off badge strip left over)', () => {
-    const a = cardFor('Balustrades');
-    const b = cardFor('Partitions');
-    expect(a).not.toBe(b);
-    for (const card of [a, b]) {
+  it('the three cards use different files, and all are 768x1152 WebP (no cropped-off badge strip left over)', () => {
+    const files = TITLES.map(cardFor);
+    expect(new Set(files).size).toBe(files.length);
+    for (const card of files) {
       const f = fs.readFileSync(path.join(frontend, 'public', card));
       expect(f.toString('latin1', 8, 12)).toBe('WEBP');
       expect(f.length).toBeLessThan(100 * 1024);
