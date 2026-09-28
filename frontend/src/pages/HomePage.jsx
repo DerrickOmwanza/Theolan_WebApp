@@ -41,7 +41,7 @@ export default function HomePage() {
       title: "Balustrades",
       desc: "Frameless glass and post-system balustrades",
       cat: "balustrades",
-      image: "/media/home_cards/balustrade-glass-staircase.c688c0d1.webp",
+      image: "/media/home_cards/balustrade-glass-balcony.2ba19150.webp",
     },
     {
       title: "Partitions",

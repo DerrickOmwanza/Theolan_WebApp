@@ -4653,3 +4653,14 @@ One-line fix in `documentTemplate.js`. Test decodes the PDF's text-drawing opera
 strings whose byte pairs are the literal WinAnsi character codes) to read the actual words on the page, for all three document
 types; mutated back to "Mam" to confirm the test catches it. Suite: 244. Deployed to the backend (documents are generated
 server-side); portal downloads render with the fix immediately, already-emailed copies are unchanged.
+
+---
+
+### 143. Balustrades slideshow image replaced with the owner's supplied photo ✅
+
+The owner supplied a real balcony glass-balustrade photo (steel spigots, glass panel, sliding door background) to replace the
+AI-generated staircase image used in audit #141. The source photo carried a "Made with AI" strip across the top; cropped it off,
+trimmed the sides to the card's 2:3 frame, saved as 768×1152 WebP with a content hash (`balustrade-glass-balcony.2ba19150.webp`).
+Checked the cropped result: no badge, balustrade and glass fully visible. Old file removed. Existing tests (audit #141) cover this —
+they check the Balustrades card points at an existing, hashed, non-stock file — and all passed without changes. Suite: 244.
+Frontend-only change; no backend deploy needed.
