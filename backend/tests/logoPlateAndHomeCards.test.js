@@ -35,6 +35,24 @@ const render = (type) =>
     })
   );
 
+// The page text, in reading order. react-pdf's standard-font text operators are hex strings whose
+// byte pairs ARE the WinAnsi character codes (e.g. <5448> = "TH"), so decoding each <..> run and
+// concatenating recovers the words. TJ's numeric kerning adjustments between runs are just spacing
+// and carry no characters, so they are dropped.
+const pageText = (pdf) =>
+  streams(pdf)
+    .filter((s) => s.includes('BT'))
+    .map((s) => [...s.matchAll(/<([0-9a-f]+)>/g)].map((m) => Buffer.from(m[1], 'hex').toString('latin1')).join(''))
+    .join(' ');
+
+describe('the salutation greets both genders (a typo shipped "Dear Sir/Mam")', () => {
+  it.each(['quotation', 'invoice', 'receipt'])('a %s reads "Dear Sir/Madam,"', async (type) => {
+    const text = pageText(await render(type));
+    expect(text).toMatch(/Dear Sir\/Madam,/);
+    expect(text).not.toMatch(/Sir\/Mam\b/);
+  });
+});
+
 describe('the document logo sits on a dark plate', () => {
   // #1a1f26 = 26/255, 31/255, 38/255 = 0.102 0.122 0.149 (react-pdf writes fills as "r g b scn")
   const DARK_FILL = /0\.10\d*\s+0\.12\d*\s+0\.14\d*\s+scn/;

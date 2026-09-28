@@ -4643,3 +4643,13 @@ work — the owner chose this; the real gallery photos remain the honest option 
 **Tests.** `logoPlateAndHomeCards.test.js` (7): each document type paints the dark plate colour before the logo image; the
 Balustrades and Partitions cards point at existing, hashed, distinct files that are not the old images and are exactly 768×1152 WebP; every
 slideshow image exists. Mutation (plate colour removed) → 3 failures, restored. Suite 241 green.
+
+---
+
+### 142. "Dear Sir/Mam" → "Dear Sir/Madam" on quotations, invoices and receipts ✅
+
+Reported by the owner. The document header's salutation had a typo — "Mam" instead of "Madam" — since the template was written.
+One-line fix in `documentTemplate.js`. Test decodes the PDF's text-drawing operators (react-pdf's standard-font `TJ` runs are hex
+strings whose byte pairs are the literal WinAnsi character codes) to read the actual words on the page, for all three document
+types; mutated back to "Mam" to confirm the test catches it. Suite: 244. Deployed to the backend (documents are generated
+server-side); portal downloads render with the fix immediately, already-emailed copies are unchanged.

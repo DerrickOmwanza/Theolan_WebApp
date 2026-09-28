@@ -227,7 +227,7 @@ export function buildDocumentPdfElement({ document, lineItems, recipient }) {
         )
       ),
       // ---- Salutation ----
-      h(Text, { style: styles.intro }, 'Dear Sir/Mam,'),
+      h(Text, { style: styles.intro }, 'Dear Sir/Madam,'),
       h(Text, { style: styles.introBody }, intro),
       // ---- Line items table ----
       h(
