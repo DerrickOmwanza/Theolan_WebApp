@@ -4739,3 +4739,77 @@ alternative — upgrading the Neon plan — is the owner's decision (a purchase)
 future month if traffic keeps the same or grows. Worth the owner reviewing Neon's paid tier before it does, so customers never see
 this error live. (Distinct from the free-tier *database expiry/deletion* issue in audit #30 — that was inactivity-based project
 deletion; this is a monthly active-usage cap on a project that is very much alive.)
+
+---
+
+### 148. Database moved off Neon onto the VPS itself — self-hosted, with Neon kept as a warm standby ✅
+
+**Why.** Audit #147: Neon's free-tier monthly compute quota was exhausted, and the whole site
+went down for anything database-backed (Products, Gallery, Booking, Quotes, Orders, admin) for
+~30 hours until the automatic reset. The owner already pays HostAfrica monthly for the VPS the
+backend runs on, so moving the database there removes the Neon quota as a failure mode
+entirely and adds no new monthly cost.
+
+**What changed.**
+- **PostgreSQL 16 installed on the VPS** (matching Neon's version exactly, via the official
+  PGDG apt repo — Debian's own repo only offers 15). A dedicated database (`theolan_production`)
+  and role (`theolan_app`) were created, with a generated password stored only on the VPS.
+  Confirmed locked down: listens on `127.0.0.1`/`::1` only, and the VPS firewall doesn't even
+  open port 5432 to the internet — no new exposure versus before.
+- **`knexfile.js` fix, found while doing this.** The connection config always forced SSL —
+  correct for Neon, but a local Postgres on the same box doesn't speak SSL at all. Cutting over
+  without fixing this would have broken the connection outright the moment `DB_HOST` changed,
+  with a confusing "server does not support SSL" error. SSL is now decided by whether the host
+  is local, in one place, covering both the `DATABASE_URL` and `DB_*`-variable code paths.
+  8 tests (`tests/knexfileSsl.test.js`), one mutation caught. Deployed ahead of the cutover
+  since it's backward compatible (no behavior change while `DB_HOST` still pointed at Neon).
+- **Data migration.** `deploy/migrate-from-neon.sh` (new) dumps from Neon and restores into the
+  new local database, then prints a row-count comparison. The Neon password never passed
+  through me — pulling it via the Neon API was correctly refused by the sandbox as credential
+  exposure, so the owner ran the dump/restore themselves over SSH, following a runbook. Row
+  counts matched exactly on every checked table: `users` 4/4, `orders` 3/3, `bookings` 2/2,
+  `payments` 1/1, `products` 23/23.
+- **Cutover.** `backend/.env` on the VPS updated (`DB_HOST`/`DB_PORT`/`DB_USER`/`DB_PASSWORD`/
+  `DB_NAME`), `.env` backed up first, PM2 restarted. Verified on three independent signals, not
+  just "the health check says healthy": the startup log line changed from
+  `ep-curly-wave-azh71noe-pooler.c-3.ap-southeast-1.aws.neon.tech:5432/neondb` to
+  `127.0.0.1:5432/theolan_production`; `pg_stat_activity` on the local database showed a live
+  connection from `theolan_app`; and the live public API (`/api/v1/products`,
+  `/api/v1/products/gallery` — the two endpoints the owner had reported broken in #147) both
+  returned real data, in ~200ms instead of Neon's 2.5s+ cold-start latency.
+- **Backups.** `deploy/backup-db.sh` (new) — a daily local `pg_dump`, 14-day rotation. Self-hosting
+  means Neon's managed backups no longer apply; this is the replacement. Installed as a cron job
+  (`cron` itself had to be installed — not present on this minimal VPS image).
+
+**Neon as a warm standby, not a live failover (owner's explicit choice — see `Docs/DB_FAILOVER.md`).**
+The owner initially asked for automatic failover to Neon so the app is "never offline". Two
+things made that the wrong thing to build: (1) the backend (Node, via PM2) runs on the *same*
+VPS as the database — if the VPS or HostAfrica itself goes down, there is no server left
+running that could fail over to Neon on its own, so this only ever helps if Postgres
+specifically fails while the VPS stays up; (2) a database that both the VPS and Neon could
+accept writes to at the same time would let the two disagree with each other — for an app
+whose own rules (CLAUDE.md #10) exist because two code paths handling money already caused
+bugs, two entire *writable databases* handling money was a materially worse version of the
+same risk. Given the choice between that risk, a synced-but-manual switch, or no fallback at
+all, the owner chose the middle option: `deploy/sync-to-neon.sh` (new) refreshes Neon from the
+VPS every 6 hours (one-way, `--clean` so Neon always matches exactly rather than drifting), and
+`Docs/DB_FAILOVER.md` has the exact manual steps to point `.env` at Neon if Postgres fails —
+never automatic, so the two databases can never both be live at once.
+
+**Documentation.** `CLAUDE.md`'s stack table corrected — it still said "Backend: Render
+(free tier)" though every deploy this whole engagement has gone to the VPS via SSH; likely went
+stale when the backend itself moved, before this audit. `Docs/HANDOVER_OPERATIONS.md`'s Neon
+row updated to reflect its new role. **Not fixed here, flagged for later:** `CLAUDE.md`'s hard
+rule #1 (`SMTP_PORT` must stay 2525, "Render blocks outbound 25/465/587") and the "Render sleeps
+when idle" notes are written as if the backend is still on Render — they may well be obsolete
+now, but changing an email-delivery rule needs its own real test, not an assumption made while
+doing something else.
+
+**Verified.** Backend suite: 253 tests (245 + 8 new), all passing. Both new scripts
+(`backup-db.sh`, `sync-to-neon.sh`) run manually before being trusted to cron. Live smoke test
+of the two previously-broken endpoints, from the public domain, confirmed working.
+
+**Not verified / known gaps.** The Neon standby itself has not been failed over to and tested
+end-to-end (only the sync direction — VPS → Neon — has run). A VPS disk failure would lose the
+database *and* its local backups together, since both live on the same disk — the periodic
+Neon sync is the real protection against that specific scenario, and it is now in place.

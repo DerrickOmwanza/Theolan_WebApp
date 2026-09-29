@@ -20,12 +20,17 @@ them are code problems, and none produce an obvious error message.
 | **Africa's Talking** | SMS OTPs, booking confirmations | **Prepaid balance** | SMS silently stops. Users report "no code received". Check the balance first. |
 | **Brevo** | Email OTPs, contact notifications | **300 emails/day**, free forever | Emails stop until midnight UTC. Signups by email fail. |
 | **Cloudinary** | Gallery images and videos | Free tier storage/bandwidth credits | Uploads fail, or images stop loading for visitors. Videos consume this fastest. |
-| **Neon** | The database | Free tier storage/compute | Slow queries, or connection failures. |
+| **Neon** | Warm standby only (audit #148) — the live database is self-hosted on the VPS | Free tier storage/compute | Only matters if the site has already failed over to Neon (see `Docs/DB_FAILOVER.md`). The automated sync refreshing it uses very little of the free tier on its own. |
 | **Render** | Backend hosting | Free tier | See §2. |
 | **Vercel** | Frontend hosting | Generous free tier | Unlikely to be hit. |
 
 **Set a calendar reminder to check the Africa's Talking balance.** It is prepaid
 and gives no warning.
+
+**The database moved off Neon onto the VPS itself in audit #148** — see
+`Docs/DB_FAILOVER.md` for what that changed, the new backup story (a daily local
+`pg_dump`, since Neon's managed backups no longer apply), and the manual steps
+for switching to the Neon standby if Postgres on the VPS fails.
 
 ---
 

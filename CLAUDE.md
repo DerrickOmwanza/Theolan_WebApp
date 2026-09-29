@@ -19,8 +19,8 @@ what runs out, and what breakage looks like when it does.
 | Part | Tech | Hosted |
 |---|---|---|
 | Frontend | React + Vite, Tailwind, React Query v5, react-hook-form + Zod | Vercel |
-| Backend | Node + Express, Knex, Joi | Render (free tier) |
-| Database | PostgreSQL | Neon |
+| Backend | Node + Express, Knex, Joi | HostAfrica VPS (PM2 + Nginx) |
+| Database | PostgreSQL 16 | Self-hosted on the same VPS as the backend. Neon kept as a warm standby — see `Docs/DB_FAILOVER.md` (audit #148) |
 | Media | Cloudinary | — |
 | SMS | Africa's Talking | — |
 | Email | Brevo (SMTP) | — |
