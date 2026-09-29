@@ -4716,3 +4716,26 @@ per tier (82/78/68 for 640/1024/1536) to fit the budget; viewed the 1536w result
 artefacts — a clear improvement over #145's upscaled version.
 
 **Tests.** All 11 existing tests (audit #135) passed unmodified. Suite: 245. Frontend-only change; no backend deploy needed.
+
+---
+
+### 147. "Failed to load products" / empty gallery — Neon free-tier compute quota exceeded for September ✅ self-resolving, not a code issue
+
+Reported by the owner: Products page showed "Failed to load products", Gallery showed no images or videos. `/health` and a direct
+call to `/api/v1/products` both returned the same Postgres error: `"Your account or project has exceeded the quota. Upgrade your
+plan to increase limits."` (error 53000). Backend and DNS are healthy; only the database connection is blocked.
+
+**Cause.** The Neon project (`olan-alumint`, free plan) used ~293,643 seconds (~82 hours) of compute time in the September billing
+period (1–30 Sep), checked directly via the Neon API/MCP — exceeding the free plan's monthly compute-hour allowance. Not a stuck
+always-on instance: the compute endpoint's own record shows it correctly suspending when idle (`current_state: "idle"`,
+`suspended_at: 2026-09-29T05:12:16Z`) — this is accumulated usage across the month, from real production traffic plus a fair amount
+of my own diagnostic API calls this session while sourcing images.
+
+**Resolution.** Self-resolving — Neon resets the quota automatically at the start of each billing period.
+`consumption_period_end: 2026-10-01T00:00:00Z`. No deploy, no code change; the site recovers on its own at that time. The
+alternative — upgrading the Neon plan — is the owner's decision (a purchase), not made here.
+
+**Not fixed here, and won't recur on its own:** this is a capacity ceiling of the free plan, not a bug — it will happen again in a
+future month if traffic keeps the same or grows. Worth the owner reviewing Neon's paid tier before it does, so customers never see
+this error live. (Distinct from the free-tier *database expiry/deletion* issue in audit #30 — that was inactivity-based project
+deletion; this is a monthly active-usage cap on a project that is very much alive.)
