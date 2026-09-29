@@ -8,9 +8,9 @@ import useDocumentTitle from "../hooks/useDocumentTitle.js";
 // is hidden by CSS at any given width) so a visitor downloads one file, not two, and
 // on index.html's <link rel="preload"> — keep all three identical.
 const HERO_SRCSET =
-  "/media/hero/hero-640.0610a2db.webp 640w, /media/hero/hero-1024.43c73c64.webp 1024w, /media/hero/hero-1536.e6c1cb3e.webp 1536w";
+  "/media/hero/hero-640.888f6585.webp 640w, /media/hero/hero-1024.4126510f.webp 1024w, /media/hero/hero-1536.b39f8636.webp 1536w";
 const HERO_SIZES = "(min-width: 1024px) 600px, 100vw";
-const HERO_FALLBACK = "/media/hero/hero-1024.43c73c64.webp";
+const HERO_FALLBACK = "/media/hero/hero-1024.4126510f.webp";
 
 export default function HomePage() {
   useDocumentTitle(
@@ -144,7 +144,7 @@ export default function HomePage() {
                 src={HERO_FALLBACK}
                 srcSet={HERO_SRCSET}
                 sizes={HERO_SIZES}
-                alt="Modern aluminium sliding door installation"
+                alt="Modern home with expansive aluminium glazing and curtain walls, evening exterior view"
                 className="absolute inset-0 w-full h-full hero-image-curved"
                 decoding="async"
                 // lowercase: React 18.2 does not know the camelCase prop
@@ -189,7 +189,7 @@ export default function HomePage() {
                 src={HERO_FALLBACK}
                 srcSet={HERO_SRCSET}
                 sizes={HERO_SIZES}
-                alt="Modern aluminium sliding door installation"
+                alt="Modern home with expansive aluminium glazing and curtain walls, evening exterior view"
                 className="w-full h-full object-cover rounded-lg"
                 decoding="async"
                 fetchpriority="high"

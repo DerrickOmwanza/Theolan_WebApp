@@ -4678,3 +4678,24 @@ all three cards distinct files, all 768×1152 WebP). Suite: 245. Frontend-only c
 
 **Note:** the owner's real workshop photo was not used for this card — the owner asked for the AI-generated equivalent instead. It
 remains available if a real photo is wanted here later.
+
+---
+
+### 145. Homepage hero photo replaced (evening exterior with glazing and curtain walls) ⚠️ upscaled from a small source
+
+The owner supplied a new hero photo (a house exterior at dusk, extensive aluminium-framed glazing and glass balustrades — a good
+fit for the site). Regenerated the three WebP widths the existing pipeline uses (640/1024/1536, audit #135), content-hashed, and
+updated `HERO_SRCSET` / `HERO_FALLBACK` in `HomePage.jsx` and the matching `<link rel="preload">` in `index.html` together, as the
+comment there requires. Updated the `alt` text on both hero `<img>` elements (desktop and mobile) — the old text described a sliding
+door, which no longer matches the new photo. Old hero files removed.
+
+**Quality caveat.** The supplied photo is **679×351px** — smaller than two of the three sizes the site serves (1024w and 1536w).
+Those two are upscaled (Lanczos3 + a light sharpen pass to counter the softness), and the 1536w file is a ~2.3× enlargement of the
+source. Viewed the result: acceptable for a background hero behind the curved clip-path and text overlay, noticeably softer than a
+true high-resolution photo under close inspection. All three files stayed well under the 200 KB budget the existing test enforces
+(30–83 KB). **If a higher-resolution original becomes available, it should replace this one** — the pipeline just needs the file
+dropped in and regenerated the same way.
+
+**Tests.** All 11 existing `homepageHero.test.js` tests (audit #135) passed unmodified — they check the preload matches the page
+exactly, every declared width is true, files stay small, and the cache header is set; no new tests were needed since nothing about
+what's being tested changed, only the photo. Suite: 245. Frontend-only change; no backend deploy needed.
