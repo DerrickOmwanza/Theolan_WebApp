@@ -35,9 +35,16 @@ cd backend  && npm run migrate:latest
 
 ## Hard rules — breaking these has cost real time
 
-1. **`SMTP_PORT` must stay `2525`.** Render blocks outbound 25, 465 and 587 on
-   free web services. Setting 587 fails as a silent 120-second timeout with
-   nothing useful in the logs. See audit #41.
+1. **`SMTP_PORT` stays `2525`.** This was originally forced by Render, which blocked
+   outbound 25, 465 and 587 on free web services — setting 587 there failed as a
+   silent 120-second timeout with nothing useful in the logs (audit #41). The
+   backend has since moved to a VPS (audit #148), and **that restriction is
+   verified gone**: a full STARTTLS handshake on 587 and a direct-TLS handshake
+   on 465 both complete cleanly to `smtp-relay.brevo.com` from the VPS (25 is
+   blocked, as it is almost everywhere — irrelevant, since nothing here uses it).
+   **Left on 2525 anyway** — it already works, switching unlocks nothing, and
+   changing a working email path for no functional gain is pure downside. Change
+   this only with a reason, and re-test after.
 
 2. **Never run `npm run seed:run` or `db:reset` against production.** The seed
    begins by deleting products, product_rates, technicians and time_slots. Safe
@@ -123,16 +130,23 @@ cd backend  && npm run migrate:latest
 ## Things that look broken but are not
 
 - **Booking slots maintain themselves.** `ensureSlotCoverage()` extends
-  availability to a rolling 12-week horizon on every availability lookup. No cron
-  — Render's free tier sleeps and scheduled jobs may never fire. Audit #37.
+  availability to a rolling 12-week horizon on every availability lookup. Originally
+  because Render's free tier slept and scheduled jobs might never fire (audit #37).
+  The backend is now on a VPS with real cron (audit #148 set one up, for the
+  database backup and Neon sync) — a scheduled job would work now, but this
+  mechanism isn't broken, so it hasn't been changed just because it could be.
 - **Expired OTPs and refresh tokens are pruned automatically** on login, at most
   once a day, keeping 7 days for audit.
 - **Payments confirm three ways on purpose** — Safaricom's callback (instant),
   a direct status query when the customer's browser polls, and opportunistic
   reconciliation when an admin opens Orders. The redundancy exists because a
   lost callback used to mean money debited with no record. Audit #48.
-- **Render sleeps when idle**, so the first request after a quiet spell takes
-  ~50 seconds. Looks like an outage; isn't.
+- ~~Render sleeps when idle, so the first request after a quiet spell takes
+  ~50 seconds.~~ **No longer true** — the backend has been on a VPS since before
+  audit #148, and the VPS doesn't sleep. What still sleeps is **Neon**, now just
+  the standby database (audit #148) — its compute suspends when idle, so waking
+  it (e.g. the 6-hourly sync, or a manual failover) can take a few seconds to
+  ~50s. That's normal for Neon specifically, not a sign of an outage.
 
 ## Known gaps (deliberate, documented)
 
