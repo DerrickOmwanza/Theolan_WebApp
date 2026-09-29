@@ -4699,3 +4699,20 @@ dropped in and regenerated the same way.
 **Tests.** All 11 existing `homepageHero.test.js` tests (audit #135) passed unmodified — they check the preload matches the page
 exactly, every declared width is true, files stay small, and the cache header is set; no new tests were needed since nothing about
 what's being tested changed, only the photo. Suite: 245. Frontend-only change; no backend deploy needed.
+
+---
+
+### 146. Homepage hero photo replaced again with a proper high-resolution source ✅ (supersedes #145's upscaled version)
+
+The owner supplied a second hero photo at **1536×1024px** — well above what the site serves at any of its three widths, so no
+upscaling was needed this time, unlike audit #145. Cropped the "Made with AI" badge off the top (100px), then generated the same
+640/1024/1536 WebP tiers directly from that full-resolution source. `HERO_SRCSET` / `HERO_FALLBACK` in `HomePage.jsx` and the
+matching `<link rel="preload">` in `index.html` updated together, as before. `alt` text unchanged — still an accurate description of
+this photo too. Old (upscaled) hero files removed.
+
+**One adjustment:** at the same WebP quality used in #145 (80), the 1536w file came to 235 KB, over the 200 KB budget the existing
+test enforces (a real, larger image compresses less than an upscaled one, which is mostly smoothed-over softness). Quality reduced
+per tier (82/78/68 for 640/1024/1536) to fit the budget; viewed the 1536w result and it is sharp, with no visible compression
+artefacts — a clear improvement over #145's upscaled version.
+
+**Tests.** All 11 existing tests (audit #135) passed unmodified. Suite: 245. Frontend-only change; no backend deploy needed.
