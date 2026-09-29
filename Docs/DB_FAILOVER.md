@@ -36,7 +36,7 @@ last sync ran), never a conflicting or merged state.
    Get the connection string from console.neon.tech → the `olan-alumint` project →
    Connection Details. Use the **pooled** connection string if offered one.
 
-2. **Install the two cron jobs** (as root on the VPS):
+2. **Install the three cron jobs** (as root on the VPS):
 
    ```bash
    crontab -e
@@ -45,12 +45,53 @@ last sync ran), never a conflicting or merged state.
    Add:
 
    ```cron
-   # Daily local backup, kept 14 days (deploy/backup-db.sh)
-   0 2 * * * cd /root/theolan-app/backend && bash deploy/backup-db.sh >> /var/log/theolan-backup.log 2>&1
+   # Daily local backup, kept 14 days. Emails info@theolanalumint.co.ke on failure.
+   0 2 * * * cd /root/theolan-app/backend && bash deploy/backup-db.sh >> /var/log/theolan-backup.log 2>&1 || bash deploy/send-alert.sh "[ALERT] Database backup failed" "backup-db.sh exited with an error. Check /var/log/theolan-backup.log on the VPS."
 
-   # Refresh Neon from the VPS four times a day (deploy/sync-to-neon.sh)
-   0 */6 * * * cd /root/theolan-app/backend && bash deploy/sync-to-neon.sh >> /var/log/theolan-sync.log 2>&1
+   # Refresh Neon from the VPS four times a day. Emails on failure.
+   0 */6 * * * cd /root/theolan-app/backend && bash deploy/sync-to-neon.sh >> /var/log/theolan-sync.log 2>&1 || bash deploy/send-alert.sh "[ALERT] Neon sync failed" "sync-to-neon.sh exited with an error. Check /var/log/theolan-sync.log on the VPS."
+
+   # Daily watchdog (09:00, away from the other two): catches the job never having
+   # RUN at all, not just it failing — see deploy/check-cron-health.sh.
+   0 9 * * * cd /root/theolan-app/backend && bash deploy/check-cron-health.sh >> /var/log/theolan-cron-health.log 2>&1
    ```
+
+   **Alerting setup, one time:** `deploy/send-alert.sh` sends through the same
+   Brevo account the app already uses, via `msmtp` — no new account. If
+   `/root/.msmtprc` doesn't already exist:
+
+   ```bash
+   apt-get install -y msmtp msmtp-mta
+   SMTP_PASS=$(grep "^SMTP_PASS=" ~/theolan-app/backend/.env | cut -d= -f2-)
+   cat > /root/.msmtprc <<EOF
+   defaults
+   auth           on
+   tls            on
+   tls_starttls   on
+   tls_trust_file /etc/ssl/certs/ca-certificates.crt
+   logfile        /var/log/msmtp.log
+
+   account        brevo
+   host           smtp-relay.brevo.com
+   port           2525
+   from           noreply@theolanalumint.co.ke
+   user           b3705e001@smtp-brevo.com
+   password       $SMTP_PASS
+
+   account default : brevo
+   EOF
+   chmod 600 /root/.msmtprc
+   ```
+
+   Test it sends: `bash deploy/send-alert.sh "test" "just checking"` and confirm
+   the email arrives at info@theolanalumint.co.ke.
+
+   **Limits of this alerting, honestly:** if cron itself stops running, or the VPS
+   is down, or `check-cron-health.sh`'s own entry gets removed, nothing fires —
+   a local watchdog can't watch itself. A true guarantee against that needs an
+   external, third-party dead-man's-switch service (e.g. healthchecks.io), which
+   wasn't set up here since creating a new account is the owner's call to make,
+   not something to do unasked.
 
 3. **Run each script once by hand** to confirm they work before relying on cron:
 
