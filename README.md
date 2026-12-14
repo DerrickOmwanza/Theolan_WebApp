@@ -132,6 +132,10 @@ See [Docs/04_API_CONTRACT.md](Docs/04_API_CONTRACT.md) for full spec.
 
 | Document | Purpose |
 |----------|---------|
+| [Docs/README.md](Docs/README.md) | Documentation index and current live state |
+| [AUDIT_LOG.md](Docs/AUDIT_LOG.md) | Project memory: bugs, decisions, fixes |
+| [HANDOVER_OPERATIONS.md](Docs/HANDOVER_OPERATIONS.md) | Operations and third-party limits |
+| [VPS_CUTOVER_PLAN.pdf](Docs/VPS_CUTOVER_PLAN.pdf) | Current recovery and future VPS cutover plan |
 | [01_SYSTEM_ANALYSIS.md](Docs/01_SYSTEM_ANALYSIS.md) | Requirements & features |
 | [02_SYSTEM_ARCHITECTURE.md](Docs/02_SYSTEM_ARCHITECTURE.md) | Technical architecture |
 | [03_DATABASE_SCHEMA.md](Docs/03_DATABASE_SCHEMA.md) | Database design |

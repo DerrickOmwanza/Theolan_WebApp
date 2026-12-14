@@ -6,7 +6,7 @@
 **Sources:** live codebase, `Docs/AUDIT_LOG.md` (70 numbered items — the project's memory),
 `Docs/HANDOVER_OPERATIONS.md`, `CLAUDE.md`, deployment configs
 
-> This document supersedes `FULL_SYSTEM_ANALYSIS_REPORT.md` (June 2026), which is
+> This document supersedes `archive/superseded/FULL_SYSTEM_ANALYSIS_REPORT.md` (June 2026), which is
 > now stale in several respects (it names Railway, SendGrid and an active Redis
 > tier that are no longer accurate).
 
@@ -335,7 +335,7 @@ migration, no exceptions** (`CLAUDE.md` rule 8).
 | D | Rate limiting is in-memory | Medium | Per-instance; weakened + reset on restart. Needs Redis before multi-instance — §8. |
 | E | `Cache-Control: no-store` on **all** `/api` responses | Medium | Added to fix an axios 304 bug; now blocks *any* HTTP caching of the public catalogue/gallery. Scope it to authenticated/mutable routes; allow short-TTL + ETag on public GETs. |
 | F | CI deploy job references Railway | Low | Stale; update or remove. |
-| G | Stale docs + repo cruft | Low | `FULL_SYSTEM_ANALYSIS_REPORT.md`, `GO_NO_GO_CHECKLIST.md` (Railway/June), `scripts/002_*.js` (third stale copy of enums), empty `admin-*.json`, `diff_*.txt`, `tmp/`. |
+| G | Stale docs + repo cruft | Low | `archive/superseded/FULL_SYSTEM_ANALYSIS_REPORT.md`, `archive/superseded/GO_NO_GO_CHECKLIST.md` (Railway/June), `scripts/002_*.js` (third stale copy of enums), empty `admin-*.json`, `diff_*.txt`, `tmp/`. |
 | H | PWA half-configured | Low | Finish or remove `vite-plugin-pwa`. |
 | I | Link previews (no SSR/prerender) | Medium (marketing) | WhatsApp/FB/LinkedIn shares show generic preview. Decision needed. |
 | J | `.env.backup` in git history | Low | Credential was for the dead Render DB; rotate-not-delete rule noted. History still carries it. |

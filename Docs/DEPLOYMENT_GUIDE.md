@@ -4,10 +4,12 @@
 > database is **Neon**. The environment-variable tables below are out of date.
 >
 > **Current references:**
-> - **[ENV_VARS.md](ENV_VARS.md)** — the authoritative list of every env var,
+> - **[README.md](README.md)** - documentation index and current live state
+> - **[ENV_VARS.md](ENV_VARS.md)** - the authoritative list of every env var,
 >   where it's set, and what breaks if it's wrong (BL-20)
-> - **[HANDOVER_OPERATIONS.md](HANDOVER_OPERATIONS.md)** — Render specifics,
+> - **[HANDOVER_OPERATIONS.md](HANDOVER_OPERATIONS.md)** - Render specifics,
 >   the migration deploy step (§9), third-party limits
+> - **[VPS_CUTOVER_PLAN.pdf](VPS_CUTOVER_PLAN.pdf)** - current recovery state and future VPS cutover procedure
 > - **[SYSTEM_ANALYSIS_2026-09.md](SYSTEM_ANALYSIS_2026-09.md)** §3.4 / §7 —
 >   deployment mechanics and the hosting plan
 >

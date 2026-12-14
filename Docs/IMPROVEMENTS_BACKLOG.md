@@ -625,7 +625,7 @@ stale but harmless) — future BL-18 expansion.
 
 ### BL-18 — Retire stale analysis docs  ·  P3  ·  S  ·  DONE
 
-`Docs/FULL_SYSTEM_ANALYSIS_REPORT.md` and `Docs/GO_NO_GO_CHECKLIST.md` now open
+`Docs/archive/superseded/FULL_SYSTEM_ANALYSIS_REPORT.md` and `Docs/archive/superseded/GO_NO_GO_CHECKLIST.md` now open
 with a `⚠️ SUPERSEDED` block linking to `SYSTEM_ANALYSIS_2026-09.md`,
 `IMPROVEMENTS_BACKLOG.md` and `AUDIT_LOG.md`. Kept as historical record rather
 than deleted. Audit #75.

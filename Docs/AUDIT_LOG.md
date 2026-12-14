@@ -1664,8 +1664,8 @@ class of artefact can't be committed again.
 and reference the old `002_...` migration numbering. Stale but harmless and
 internal — left for a future BL-18 expansion rather than deleted here.
 
-**BL-18 — stale analysis docs.** `Docs/FULL_SYSTEM_ANALYSIS_REPORT.md` and
-`Docs/GO_NO_GO_CHECKLIST.md` (both June 2026, both naming Railway/SendGrid and a
+**BL-18 — stale analysis docs.** `Docs/archive/superseded/FULL_SYSTEM_ANALYSIS_REPORT.md` and
+`Docs/archive/superseded/GO_NO_GO_CHECKLIST.md` (both June 2026, both naming Railway/SendGrid and a
 "ready to launch" verdict) were **kept as historical record** but now open with a
 prominent `⚠️ SUPERSEDED` block linking to `SYSTEM_ANALYSIS_2026-09.md`,
 `IMPROVEMENTS_BACKLOG.md` and `AUDIT_LOG.md`. Deleting them would lose a

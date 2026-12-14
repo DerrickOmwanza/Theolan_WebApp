@@ -9,7 +9,7 @@
 | Task | Status | Notes |
 |------|--------|-------|
 | Fix npm vulnerabilities (prod deps) | ✅ | All production dependencies clean (0 vulns) - packages already at latest versions |
-| Fix npm vulnerabilities (dev deps) | ✅ | 19 moderate in jest/js-yaml chain - deferred, tracked in WEEK_12_DIAGNOSTICS.md |
+| Fix npm vulnerabilities (dev deps) | ✅ | 19 moderate in jest/js-yaml chain - deferred, tracked in archive/weekly-reports/WEEK_12_DIAGNOSTICS.md |
 | Configure Redis | ✅ | Added ioredis, config, Docker service |
 | Configure Load Balancer | ✅ | Created nginx.conf |
 | Configure Sentry | ✅ | Added initSentry, profiling support |
@@ -97,7 +97,7 @@ node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
 - [ ] Update frontend API URL to production
 - [ ] Test booking flow end-to-end
 - [ ] Test payment flow (M-Pesa STK)
-- [ ] **Maintenance:** Fix 19 dev-dependency js-yaml vulnerabilities (see WEEK_12_DIAGNOSTICS.md)
+- [ ] **Maintenance:** Fix 19 dev-dependency js-yaml vulnerabilities (see archive/weekly-reports/WEEK_12_DIAGNOSTICS.md)
 - [ ] Remove this checklist file from repo
 
 ---

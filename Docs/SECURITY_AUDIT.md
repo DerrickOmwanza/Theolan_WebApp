@@ -49,7 +49,7 @@ The 19 moderate vulnerabilities are in **dev dependencies only** (Jest testing f
 3. No user-controlled input is processed by these packages
 4. Risk only affects CI build times, not production security
 
-See `WEEK_12_DIAGNOSTICS.md` for full details.
+See `archive/weekly-reports/WEEK_12_DIAGNOSTICS.md` for full details.
 
 ---
 
@@ -114,6 +114,6 @@ The application has **zero vulnerabilities in production dependencies**. The 19 
 
 ### Quick Reference
 - **Production Vulnerabilities:** 0
-- **Dev Vulnerabilities:** 19 (non-production, tracked in WEEK_12_DIAGNOSTICS.md)
+- **Dev Vulnerabilities:** 19 (non-production, tracked in archive/weekly-reports/WEEK_12_DIAGNOSTICS.md)
 - **OWASP Score:** 9/10
 - **Recommendations:** Proceed with deployment
