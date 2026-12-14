@@ -8,9 +8,9 @@ import useDocumentTitle from "../hooks/useDocumentTitle.js";
 // is hidden by CSS at any given width) so a visitor downloads one file, not two, and
 // on index.html's <link rel="preload"> — keep all three identical.
 const HERO_SRCSET =
-  "/media/hero/hero-640.7586d153.webp 640w, /media/hero/hero-1024.485662a2.webp 1024w, /media/hero/hero-1536.9b26fec6.webp 1536w";
+  "/media/hero/hero-640.d8733100.webp 640w, /media/hero/hero-1024.d8733100.webp 1024w, /media/hero/hero-1536.d8733100.webp 1536w";
 const HERO_SIZES = "(min-width: 1024px) 600px, 100vw";
-const HERO_FALLBACK = "/media/hero/hero-1024.485662a2.webp";
+const HERO_FALLBACK = "/media/hero/hero-1024.d8733100.webp";
 
 export default function HomePage() {
   useDocumentTitle(
